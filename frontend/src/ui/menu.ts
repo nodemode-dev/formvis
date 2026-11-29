@@ -9,6 +9,11 @@ export type MenuItem = string | '-' | SubMenu;
 export interface SubMenu { label: string; items: MenuItem[] }
 const isSub = (i: MenuItem): i is SubMenu => typeof i === 'object';
 
+/** How tall a menubar menu, or a submenu of one, may be when its top is at `top`: three quarters of the window at most,
+ *  and never past the window's bottom edge. */
+const MENU_SHARE = 0.75, MENU_PAD = 4;
+const menuCap = (top: number): number => Math.max(0, Math.min(Math.floor(window.innerHeight * MENU_SHARE), Math.floor(window.innerHeight - top - MENU_PAD)));
+
 /** Edit > Menus: command ids left out of the menu bar's menus, and the colour name each item is drawn in. */
 let hiddenIds = new Set<string>();
 let itemColors: Record<string, string> = {};
@@ -37,6 +42,8 @@ export class PopupMenu {
   private key = '';
   private openSub: PopupMenu | null = null;
   private subTop = 0;
+  /** Set on a menubar menu: the line it opens on, just under the bar. Neither it nor its submenus go above it. */
+  private floor: number | null = null;
   onClose: (() => void) | null = null;
 
   constructor(private readonly commands: Commands, private readonly parent: PopupMenu | null = null, standalone = false) {
@@ -151,16 +158,35 @@ export class PopupMenu {
     this.panel.style.visibility = '';
   }
 
-  /** A submenu beside its row: to the right, or to the left when the right has no room. */
+  /** A menubar menu: at `x`, its top on `y` just under the bar, and never moved up over the bar however long it is. It is
+   *  at most three quarters of the window tall and stops above the window's bottom edge; the rest scrolls. */
+  openUnder(x: number, y: number): void {
+    this.floor = y;
+    this.refresh();
+    this.panel.style.visibility = 'hidden';
+    this.panel.hidden = false;
+    this.panel.style.maxHeight = `${menuCap(y)}px`;
+    this.panel.scrollTop = 0;
+    const w = this.panel.offsetWidth;
+    const left = Math.max(MENU_PAD, Math.min(x, window.innerWidth - w - MENU_PAD));
+    this.panel.style.left = `${Math.round(left)}px`;
+    this.panel.style.top = `${Math.round(y)}px`;
+    this.panel.style.visibility = '';
+  }
+
+  /** A submenu beside its row: to the right, or to the left when the right has no room. Under a menubar menu it keeps
+   *  below the bar and to the same height cap. */
   private openBeside(row: DOMRect): void {
     this.refresh();
     this.panel.style.visibility = 'hidden';
     this.panel.hidden = false;
+    const floor = this.root().floor, pad = MENU_PAD;
+    this.panel.style.maxHeight = floor === null ? '' : `${menuCap(floor)}px`;
     this.panel.scrollTop = 0;
-    const w = this.panel.offsetWidth, h = this.panel.offsetHeight, pad = 4;
+    const w = this.panel.offsetWidth, h = this.panel.offsetHeight;
     const right = row.right - 2, left = row.left - w + 2;
     const x = right + w <= window.innerWidth - pad ? right : Math.max(pad, left);
-    const y = Math.max(pad, Math.min(row.top - pad, window.innerHeight - h - pad));
+    const y = Math.max(floor ?? pad, Math.min(row.top - pad, window.innerHeight - h - pad));
     this.panel.style.left = `${Math.round(x)}px`;
     this.panel.style.top = `${Math.round(y)}px`;
     this.panel.style.visibility = '';
@@ -335,7 +361,7 @@ export class MenuBar {
     this.openIndex = i;
     setClass(b.btn, 'is-open', true);
     const r = b.btn.getBoundingClientRect();
-    b.menu.openAt(r.left, r.bottom + 4);
+    b.menu.openUnder(r.left, r.bottom + 4);
     if (keyboard) b.menu.items()[0]?.focus();
   }
 

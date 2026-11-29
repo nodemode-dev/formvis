@@ -4,6 +4,15 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.8.3 · 2026-11-29
+
+The menus of the menu bar no longer cover the menu bar.
+
+- On Linux, Windows and in the browser, a menu longer than the room under the menu bar (File and View in a 1080-pixel window) was moved up until it fit, and covered the menu bar. Every menu of the bar now opens just under it and is at most three quarters of the window tall; a longer menu scrolls, and the arrow keys, Home and End scroll it to the row they reach.
+- Submenus of the menu bar's menus stay under the bar too, with the same height.
+- Right-click menus and the other menus that open at the pointer are placed as before.
+- The three browser demos are built again at this version.
+
 ## 2.8.2 · 2026-11-26
 
 On Linux, the rpm now carries the launcher and the library check that the deb has.
