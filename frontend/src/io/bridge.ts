@@ -1,6 +1,13 @@
 import { api, ApiError } from './api';
+import { t } from '../ui/i18n';
 
-export type SlotType = 'text' | 'int' | 'float' | 'bool' | 'seed' | 'choice' | 'image' | 'mask' | 'frames' | 'movie' | 'video' | 'points' | 'keyframes' | 'size';
+export function tf(key: string, vars: Record<string, string | number> = {}): string {
+  let s = t(key);
+  for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
+  return s;
+}
+
+export type SlotType = 'text' | 'int' | 'float' | 'bool' | 'seed' | 'choice' | 'image' | 'media' | 'mask' | 'frames' | 'movie' | 'video' | 'points' | 'keyframes' | 'size';
 export interface BridgeSlot { name: string; type: SlotType; required: boolean; default?: unknown; min?: number; max?: number; step?: number; choices?: string[]; description?: string }
 export interface BridgeOutput { name: string; kind: 'image' | 'frames' | 'movie' | 'mask' | 'matte' | 'text'; description?: string }
 export interface BridgeModel { folder: string; file: string; role?: string; size_mb?: number; gated?: boolean; source?: string; present?: boolean; place?: string }
@@ -22,21 +29,21 @@ const NO_PACK = 'The Comfy-FormBridge-Suite pack is not installed in ComfyUI. Pu
 function words(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
     const { code, info } = err as ApiError & { code?: string; info?: unknown };
-    if (code === 'not_installed') return NO_PACK;
+    if (code === 'not_installed') return t(NO_PACK);
     if (code === 'not_ready' && info && typeof info === 'object' && 'ready' in info) return readinessWords(info as BridgeReadiness).join(' ');
-    if (code === 'comfyui_too_old') return err.message || 'This ComfyUI is too old for the guided tasks.';
-    if (code === 'unreachable') return err.message || 'ComfyUI could not be reached.';
+    if (code === 'comfyui_too_old') return err.message || t('This ComfyUI is too old for the guided tasks.');
+    if (code === 'unreachable') return err.message || t('ComfyUI could not be reached.');
     return err.message;
   }
-  if (err instanceof DOMException && err.name === 'TimeoutError') return 'ComfyUI did not answer in time.';
-  return err instanceof Error && err.message ? err.message : fallback;
+  if (err instanceof DOMException && err.name === 'TimeoutError') return t('ComfyUI did not answer in time.');
+  return err instanceof Error && err.message ? err.message : t(fallback);
 }
 
 export async function bridgeHandshake(target: string): Promise<BridgeHandshake> {
   try {
     const h = await api.bridgeGet<BridgeHandshake>('/handshake', { target }, STATUS_MS);
-    if (!h.installed) return { ...h, message: h.message || NO_PACK };
-    if (h.supported === false || h.comfyui?.supported === false) return { ...h, message: h.message || `This ComfyUI is too old for the guided tasks: version ${h.comfyui?.minimum ?? 'newer'} or later is needed.` };
+    if (!h.installed) return { ...h, message: h.message || t(NO_PACK) };
+    if (h.supported === false || h.comfyui?.supported === false) return { ...h, message: h.message || (h.comfyui?.minimum ? tf('This ComfyUI is too old for the guided tasks: version {min} or later is needed.', { min: h.comfyui.minimum }) : t('This ComfyUI is too old for the guided tasks.')) };
     return h;
   } catch (err) { return { installed: false, message: words(err, 'ComfyUI could not be reached.') }; }
 }
@@ -51,19 +58,20 @@ export async function bridgeReadiness(target: string, id: string): Promise<Bridg
   catch (err) { throw new Error(words(err, 'What the task needs could not be checked.')); }
 }
 
-/** What a workflow still needs, in plain sentences; empty when it can run. */
 export function readinessWords(r: BridgeReadiness): string[] {
   if (r.ready) return [];
   const out: string[] = [];
-  for (const p of r.packs) if (!p.present) out.push(`ComfyUI needs the node pack ${p.name}.`);
+  for (const p of r.packs) if (!p.present) out.push(tf('ComfyUI needs the node pack {name}.', { name: p.name }));
   const nodes = r.nodes.filter((n) => !n.present).map((n) => n.class);
-  if (nodes.length) out.push(`ComfyUI is missing these nodes: ${nodes.join(', ')}.`);
+  if (nodes.length) out.push(tf('ComfyUI is missing these nodes: {list}.', { list: nodes.join(', ') }));
   for (const m of r.models) {
     if (m.present) continue;
-    const size = m.size_mb ? ` (${m.size_mb >= 1024 ? `${(m.size_mb / 1024).toFixed(1)} GB` : `${Math.round(m.size_mb)} MB`})` : '';
-    out.push(`Missing model ${m.file}${size}${m.source ? ` from ${m.source}` : ''}: put it in ${m.place || m.folder}.${m.gated ? ' Accept its terms at the source before downloading.' : ''}`);
+    const size = m.size_mb ? (m.size_mb >= 1024 ? `${(m.size_mb / 1024).toFixed(1)} GB` : `${Math.round(m.size_mb)} MB`) : '';
+    const vars = { file: m.file, size, source: m.source ?? '', place: m.place || m.folder };
+    out.push(tf(size && m.source ? 'Missing model {file} ({size}) from {source}: put it in {place}.' : size ? 'Missing model {file} ({size}): put it in {place}.' : m.source ? 'Missing model {file} from {source}: put it in {place}.' : 'Missing model {file}: put it in {place}.', vars)
+      + (m.gated ? ` ${t('Accept its terms at the source before downloading.')}` : ''));
   }
-  return out.length ? out : ['ComfyUI cannot run this task yet.'];
+  return out.length ? out : [t('ComfyUI cannot run this task yet.')];
 }
 
 export type SlotValues = Record<string, unknown>;
@@ -85,22 +93,20 @@ export async function bridgeCancel(target: string, id: string): Promise<void> {
 
 export const bridgeFile = (target: string, fileId: string): Promise<Blob> => api.bridgeFile(target, fileId);
 
-/** A finished job's failure in one sentence. */
 export function jobFailure(j: BridgeJob): string {
-  if (j.state === 'cancelled' || j.error?.code === 'cancelled') return 'The task was cancelled.';
-  if (j.error?.code === 'out_of_memory') return 'ComfyUI ran out of memory, even after freeing it and trying once more. Try a smaller picture or selection.';
-  return j.error?.message || 'ComfyUI stopped the task with an error.';
+  if (j.state === 'cancelled' || j.error?.code === 'cancelled') return t('The task was cancelled.');
+  if (j.error?.code === 'out_of_memory') return t('ComfyUI ran out of memory, even after freeing it and trying once more. Try a smaller picture or selection.');
+  return j.error?.message || t('ComfyUI stopped the task with an error.');
 }
 
-/** A job's state in words. */
 export function jobState(j: BridgeJob): string {
-  if (j.state === 'queued') return j.queue_position ? `Queued in ComfyUI, ${j.queue_position} ahead.` : 'Queued in ComfyUI.';
+  if (j.state === 'queued') return j.queue_position ? tf('Queued in ComfyUI, {n} ahead.', { n: j.queue_position }) : t('Queued in ComfyUI.');
   const p = j.progress;
-  if (j.state === 'running') return p && p.max > 0 ? `Running, step ${p.value} of ${p.max}${j.retried ? ' (tried again after freeing memory)' : ''}.` : 'Running...';
-  return j.cached ? 'Done: the same task ran before, so its result came back at once.' : 'Done.';
+  if (j.state === 'running') return p && p.max > 0 ? tf(j.retried ? 'Running, step {value} of {max} (tried again after freeing memory).' : 'Running, step {value} of {max}.', { value: p.value, max: p.max }) : t('Running...');
+  return j.cached ? t('Done: the same task ran before, so its result came back at once.') : t('Done.');
 }
 
-const POLL_MS = 1000;
+const POLL_MS = 1500;
 const LONGEST_MS = 3_600_000;
 
 /** Follows a job until it ends; `heard` gets each answer. Throws the failure in words; `stopped` cancels it in ComfyUI. */
@@ -109,7 +115,7 @@ export async function followJob(target: string, id: string, heard: (j: BridgeJob
   let misses = 0;
   while (Date.now() < until) {
     await new Promise((ok) => setTimeout(ok, POLL_MS));
-    if (stopped()) { await bridgeCancel(target, id); throw new Error('Cancelled.'); }
+    if (stopped()) { await bridgeCancel(target, id); throw new Error(t('Cancelled.')); }
     let r: { job: BridgeJob; preview?: BridgePreview };
     try { r = await bridgeJob(target, id); misses = 0; } catch (err) { if (++misses >= 5) throw new Error(words(err, 'Lost touch with ComfyUI.')); continue; }
     heard(r.job, r.preview);
@@ -117,7 +123,7 @@ export async function followJob(target: string, id: string, heard: (j: BridgeJob
     if (r.job.state === 'failed' || r.job.state === 'cancelled') throw new Error(jobFailure(r.job));
   }
   await bridgeCancel(target, id);
-  throw new Error('The task ran for an hour without finishing, and was stopped.');
+  throw new Error(t('The task ran for an hour without finishing, and was stopped.'));
 }
 
 /** The first file of the first output of `kinds`, or null. */
@@ -128,7 +134,7 @@ export function firstOutput(j: BridgeJob, kinds: ReadonlyArray<BridgeOutput['kin
 
 /** The media slots of a workflow that take the picture and the mask. */
 export function mediaSlots(w: BridgeWorkflow): { image: BridgeSlot | undefined; mask: BridgeSlot | undefined } {
-  return { image: w.slots.find((s) => s.type === 'image'), mask: w.slots.find((s) => s.type === 'mask') };
+  return { image: w.slots.find((s) => s.type === 'image' || s.type === 'media'), mask: w.slots.find((s) => s.type === 'mask') };
 }
 
 /** A Fill or Upscale generator for the crop-stitch path: the workflow run on the cropped area (and its mask), its first picture returned. */
@@ -142,7 +148,7 @@ export function bridgeGenerator(target: string, w: BridgeWorkflow, slots: SlotVa
     const done = job.state === 'done' ? job : await followJob(target, job.id, opts.heard ?? (() => {}), opts.stopped ?? (() => false));
     opts.heard?.(done);
     const f = firstOutput(done, ['image']);
-    if (!f) throw new Error('The task finished without a picture.');
+    if (!f) throw new Error(t('The task finished without a picture.'));
     return bridgeFile(target, f.file_id);
   };
 }

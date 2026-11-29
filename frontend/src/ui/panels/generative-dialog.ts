@@ -9,7 +9,7 @@ import { ReferencePicker } from './references';
 import { ReferenceChips } from './reference-chips';
 import { CropStitchSettings } from './crop-stitch-settings';
 import { withCropStitch } from '../../io/crop-stitch-run';
-import { bridgeGenerator, bridgeHandshake, bridgeWorkflows, type BridgeWorkflow } from '../../io/bridge';
+import { bridgeGenerator, bridgeHandshake, bridgeWorkflows, tf, type BridgeWorkflow } from '../../io/bridge';
 import { generatePrompt } from '../../io/prompt-templates';
 import { cappedFill, cappedUpscale, comfyReadiness, resolveReferenceTokens, stoppable, stoppableFill } from './generate-image';
 import { PromptImprover, areaView, referenceViews } from './prompt-improver';
@@ -71,7 +71,7 @@ export class GenerativeDialog extends Dialog {
   private readonly addFile = el<HTMLInputElement>('<input type="file" accept=".json,application/json" aria-label="Add ComfyUI workflow" hidden>');
   private readonly comfyGroup = el<HTMLOptGroupElement>('<optgroup label="ComfyUI upscaler"></optgroup>');
   private comfyListed = '';
-  private readonly bridgeGroup = el<HTMLOptGroupElement>('<optgroup label="Guided Comfy tasks"></optgroup>');
+  private readonly bridgeGroup = Object.assign(document.createElement('optgroup'), { label: tf('Guided Comfy tasks') });
   private bridgeFlows: BridgeWorkflow[] = [];
   private bridgeListed = '';
   private readonly fal = new FalOptions();
@@ -246,6 +246,7 @@ export class GenerativeDialog extends Dialog {
     const ids = this.mode === 'upscale' ? ['still.upscale'] : ['still.erase', 'still.add'];
     for (const o of [...this.bridgeGroup.children] as HTMLOptionElement[]) if (!ids.includes(o.value.slice('bridge:'.length))) o.remove();
     if (!this.bridgeGroup.children.length && this.bridgeGroup.parentElement) this.bridgeGroup.remove();
+    if ((await api.capabilities())?.switches?.noComfy) return;
     const mode = this.mode, url = loadPrefs().comfyuiUrl, h = await bridgeHandshake(url);
     let flows: BridgeWorkflow[] = [];
     if (h.installed && !h.message) { try { flows = (await bridgeWorkflows(url)).filter((w) => ids.includes(w.id)); } catch { flows = []; } }
@@ -258,10 +259,10 @@ export class GenerativeDialog extends Dialog {
     for (const [v, o] of have) if (!flows.some((w) => `bridge:${w.id}` === v)) o.remove();
     for (const w of flows) {
       const o = have.get(`bridge:${w.id}`) ?? this.bridgeGroup.appendChild(Object.assign(document.createElement('option'), { value: `bridge:${w.id}` }));
-      const label = `${w.title} (Comfy task)`;
+      const label = tf('{title} (Comfy task)', { title: w.title });
       if (o.textContent !== label) o.textContent = label;
       o.disabled = w.ready === false;
-      o.title = w.ready === false ? 'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.' : w.description;
+      o.title = w.ready === false ? tf('ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.') : w.description;
     }
     if (flows.length && !this.bridgeGroup.parentElement) this.model.insertBefore(this.bridgeGroup, this.falGroup.parentElement ? this.falGroup : null);
     else if (!flows.length && this.bridgeGroup.parentElement) this.bridgeGroup.remove();
@@ -380,7 +381,7 @@ export class GenerativeDialog extends Dialog {
     const flow = this.bridgeFlow;
     if (flow) {
       setHidden(this.keyRow, true); setHidden(this.forget, true); setHidden(this.refs.el, true);
-      setText(this.state, `${flow.title} runs on ComfyUI at ${loadPrefs().comfyuiUrl} through the FormBridge pack: no key, no cost. ${this.mode === 'upscale' ? 'It enlarges what the scope says.' : 'The result is masked to the selection.'}`);
+      setText(this.state, tf(this.mode === 'upscale' ? '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.' : '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.', { title: flow.title, url: loadPrefs().comfyuiUrl }));
       return;
     }
     if (this.comfy) {   // a workflow needs no fal key

@@ -1,6 +1,7 @@
 import { Raster, type Engine } from '../../engine';
 import { bridgeFile, bridgeGenerator, bridgeHandshake, bridgeReadiness, bridgeRun, bridgeWorkflows, firstOutput, followJob, jobState, mediaSlots, readinessWords,
-  type BridgeJob, type BridgePreview, type BridgeSlot, type BridgeWorkflow, type SlotValues } from '../../io/bridge';
+  tf, type BridgeJob, type BridgePreview, type BridgeSlot, type BridgeWorkflow, type SlotValues } from '../../io/bridge';
+import { t } from '../i18n';
 import { withCropStitch } from '../../io/crop-stitch-run';
 import { Dialog } from '../dialogs';
 import { el, reserve, setClass, setDisabled, setHidden, setText, swapMedia } from '../dom';
@@ -58,10 +59,14 @@ export class BridgeRunDialog extends Dialog {
     const row = (label: string, c: HTMLElement): HTMLElement => { const r = el(`<label class="cv-dialog-row"><span>${label}</span></label>`); r.append(c); return r; };
     this.bar.append(this.fill);
     reserve(this.bar, { height: 6 });
+    this.bar.style.visibility = 'hidden';
+    reserve(this.forms, { minHeight: 120 });
+    reserve(this.ready, { minHeight: 36 });
+    reserve(this.status, { minHeight: 36 });
     reserve(this.preview, { width: 256, height: 256 });
     this.preview.style.objectFit = 'contain';
     this.preview.style.visibility = 'hidden';
-    this.body.append(row('Task', this.pick), this.about, this.ready, this.forms, this.area, this.bar, this.preview, this.status);
+    this.body.append(row(t('Task'), this.pick), this.about, this.ready, this.forms, this.area, this.bar, this.preview, this.status);
     this.pick.addEventListener('change', () => void this.choose());
     this.stopBtn = this.button('Cancel', 'ghost', () => this.cancel());
     this.stopBtn.dataset.automationId = 'bridge-cancel';
@@ -75,29 +80,30 @@ export class BridgeRunDialog extends Dialog {
   private get target(): string { return loadPrefs().comfyuiUrl; }
   private get chosen(): BridgeWorkflow | undefined { return this.workflows.find((w) => w.id === this.pick.value); }
 
-  /** Opens the dialog; `params.workflow` picks a task, `params.slots` fills its form and `params.start` runs it at once. */
-  /** With `start` true (the agent's run) every refusal or failure throws its plain reason and the answer says what landed. */
   async show(params: { workflow?: unknown; slots?: unknown; start?: unknown } = {}): Promise<boolean | Landed> {
     const strict = params.start === true;
     const fail = (text: string): false => { if (strict) throw new Error(text); return false; };
-    if (!this.engine.current) return fail('Open or create a picture first.');
-    if (strict && this.running) return fail('A guided Comfy task is already running.');
-    const t = ++this.ticket;
+    if (!this.engine.current) return fail(t('Open or create a picture first.'));
+    if (strict && this.running) return fail(t('A guided Comfy task is already running.'));
+    const tk = ++this.ticket;
     this.open();
-    if (!this.running) setText(this.status, 'Asking ComfyUI...');
+    if (!this.running) setText(this.status, t('Asking ComfyUI...'));
     const h = await bridgeHandshake(this.target);
-    if (t !== this.ticket) return fail('Another request replaced this one.');
-    if (!h.installed || h.message) { this.offline(h.message ?? 'ComfyUI could not be reached.'); return fail(h.message ?? 'ComfyUI could not be reached.'); }
-    try { this.workflows = (await bridgeWorkflows(this.target)).filter((w) => w.media !== 'video'); } catch (err) { const m = err instanceof Error ? err.message : 'The tasks could not be listed.'; this.offline(m); return fail(m); }
-    if (t !== this.ticket) return fail('Another request replaced this one.');
+    if (tk !== this.ticket) return fail(t('Another request replaced this one.'));
+    if (!h.installed || h.message) { const m = h.message ?? t('ComfyUI could not be reached.'); this.offline(m); return fail(m); }
+    try { this.workflows = (await bridgeWorkflows(this.target)).filter((w) => w.media !== 'video'); } catch (err) { const m = err instanceof Error ? err.message : t('The tasks could not be listed.'); this.offline(m); return fail(m); }
+    if (tk !== this.ticket) return fail(t('Another request replaced this one.'));
     this.list();
     if (typeof params.workflow === 'string') {
-      if (!this.workflows.some((w) => w.id === params.workflow)) { setText(this.status, `ComfyUI offers no task ${params.workflow}.`); return fail(`ComfyUI offers no task ${params.workflow}.`); }
+      if (!this.workflows.some((w) => w.id === params.workflow)) { const m = tf('ComfyUI offers no task {id}.', { id: params.workflow }); setText(this.status, m); return fail(m); }
       this.pick.value = params.workflow;
-    } else if (strict) return fail('Name the task to run (workflow), for example still.erase.');
+    } else if (strict) return fail(t('Name the task to run (workflow), for example still.erase.'));
     await this.choose();
     if (params.slots && typeof params.slots === 'object') { const f = this.form(); for (const x of f?.fields ?? []) if (x.slot.name in (params.slots as SlotValues)) x.write((params.slots as SlotValues)[x.slot.name]); }
-    if (!this.running) setText(this.status, `ComfyUI at ${this.target}${h.pack ? ` with ${h.pack.name} ${h.pack.version}` : ''}${h.device?.name ? ` on ${h.device.name}` : ''}.`);
+    if (!this.running) {
+      const vars = { url: this.target, pack: h.pack?.name ?? '', packv: h.pack?.version ?? '', device: h.device?.name ?? '' };
+      setText(this.status, tf(h.pack && h.device?.name ? 'ComfyUI at {url} with {pack} {packv} on {device}.' : h.pack ? 'ComfyUI at {url} with {pack} {packv}.' : 'ComfyUI at {url}.', vars));
+    }
     if (strict) return this.run(false, true) as Promise<Landed>;
     return true;
   }
@@ -119,7 +125,7 @@ export class BridgeRunDialog extends Dialog {
     this.workflows.forEach((w, i) => {
       let o = have.get(w.id);
       if (!o) o = Object.assign(document.createElement('option'), { value: w.id });
-      const label = w.ready === false ? `${w.title} (not ready)` : w.title;
+      const label = w.ready === false ? tf('{title} (not ready)', { title: w.title }) : w.title;
       if (o.textContent !== label) o.textContent = label;
       if (this.pick.options[i] !== o) this.pick.insertBefore(o, this.pick.options[i] ?? null);
     });
@@ -129,27 +135,27 @@ export class BridgeRunDialog extends Dialog {
   private async choose(): Promise<void> {
     const w = this.chosen;
     for (const [id, f] of this.built) setHidden(f.root, id !== w?.id);
-    if (!w) { setText(this.about, ''); this.offline('ComfyUI offers no still tasks.'); return; }
+    if (!w) { setText(this.about, ''); this.offline(t('ComfyUI offers no still tasks.')); return; }
     setText(this.about, w.description || w.task);
     this.form();
     this.paintArea(w);
-    setText(this.ready, 'Checking what this task needs...');
+    setText(this.ready, t('Checking what this task needs...'));
     try {
       const r = await bridgeReadiness(this.target, w.id);
       if (this.pick.value !== w.id) return;
       const missing = readinessWords(r);
-      setText(this.ready, missing.length ? missing.join(' ') : 'Ready to run.');
+      setText(this.ready, missing.length ? missing.join(' ') : t('Ready to run.'));
       setClass(this.ready, 'is-error', missing.length > 0);
-    } catch (err) { setText(this.ready, err instanceof Error ? err.message : 'What the task needs could not be checked.'); }
+    } catch (err) { setText(this.ready, err instanceof Error ? err.message : t('What the task needs could not be checked.')); }
     this.paintBusy();
   }
 
   private paintArea(w: BridgeWorkflow): void {
     const sel = !!this.engine.current?.selection, k = bridgeKind(w);
-    setText(this.area, k === 'fill' ? (sel ? 'The selection is the painted area; the result lands as a layer masked to it.' : 'Make a selection first: it marks the area the task paints.')
+    setText(this.area, t(k === 'fill' ? (sel ? 'The selection is the painted area; the result lands as a layer masked to it.' : 'Make a selection first: it marks the area the task paints.')
       : k === 'select' ? (sel ? 'The middle of the selection is the point the object is found from; the mask found becomes the selection.' : 'The mask found becomes the selection. Make a selection over the object to point at it, or name it.')
       : k === 'caption' ? 'The words found fill the prompt.'
-      : 'The result lands as a layer, or as a new document when its size differs.');
+      : 'The result lands as a layer, or as a new document when its size differs.'));
   }
 
   /** The form of the chosen task, built once per task and kept. */
@@ -196,7 +202,7 @@ export class BridgeRunDialog extends Dialog {
       }
       case 'seed': {
         const i = num('1');
-        i.min = '-1'; i.max = String(MAX_SEED); i.placeholder = 'Random';
+        i.min = '-1'; i.max = String(MAX_SEED); i.placeholder = t('Random');
         if (typeof s.default === 'number' && s.default >= 0) i.value = String(s.default);
         row.append(i); i.dataset.automationId = id;
         field = { slot: s, read: () => (i.value === '' ? -1 : Math.round(Number(i.value))), write: (v) => { i.value = typeof v === 'number' && v >= 0 ? String(v) : ''; } };
@@ -220,7 +226,7 @@ export class BridgeRunDialog extends Dialog {
       case 'size': {
         const w = num('8'), h = num('8'), d = Array.isArray(s.default) ? s.default as number[] : [];
         if (d.length === 2) { w.value = String(d[0]); h.value = String(d[1]); }
-        w.setAttribute('aria-label', 'Width'); h.setAttribute('aria-label', 'Height');
+        w.setAttribute('aria-label', t('Width')); h.setAttribute('aria-label', t('Height'));
         row.append(w, h); w.dataset.automationId = `${id}-w`; h.dataset.automationId = `${id}-h`;
         const side = (i: HTMLInputElement): number => Math.max(8, Math.round(Number(i.value) / 8) * 8);
         field = { slot: s, read: () => (w.value && h.value ? [side(w), side(h)] : undefined), write: (v) => { if (Array.isArray(v) && v.length === 2) { w.value = String(v[0]); h.value = String(v[1]); } } };
@@ -246,8 +252,8 @@ export class BridgeRunDialog extends Dialog {
     const w = this.chosen;
     setDisabled(this.go, this.running || !w);
     setDisabled(this.again, this.running || !w || !w.slots.some((s) => s.type === 'seed'));
-    setText(this.stopBtn, this.running ? 'Cancel' : 'Close');
-    setHidden(this.bar, !this.running);
+    setText(this.stopBtn, t(this.running ? 'Cancel' : 'Close'));
+    this.bar.style.visibility = this.running ? 'visible' : 'hidden';
     if (!this.running) this.preview.style.visibility = 'hidden';
   }
 
@@ -257,12 +263,12 @@ export class BridgeRunDialog extends Dialog {
     setClass(this.bar, 'is-wait', pct < 0);
     this.fill.style.width = pct >= 0 ? `${pct}%` : '';
     if (pct >= 0) this.bar.setAttribute('aria-valuenow', String(pct)); else this.bar.removeAttribute('aria-valuenow');
-    if (p?.image && this.preview.src !== p.image) { void swapMedia(this.preview, p.image); this.preview.style.visibility = 'visible'; }
+    if (p?.image && this.preview.src !== p.image) swapMedia(this.preview, p.image).then(() => { if (this.running) this.preview.style.visibility = 'visible'; }).catch(() => { /* a broken frame keeps the last one */ });
   };
 
   /** Runs the chosen task; `again` gives every seed a new value and asks for a fresh run. True when it landed. */
   private async run(again: boolean, strict = false): Promise<boolean | Landed> {
-    const fail = (text: string): false => { setText(this.status, text); if (strict) throw new Error(text); return false; };
+    const fail = (english: string): false => { const text = t(english); setText(this.status, text); if (strict) throw new Error(text); return false; };
     const w = this.chosen, p = this.engine.current;
     if (!p) return fail('Open or create a picture first.');
     if (!w) return fail('ComfyUI offers no still tasks.');
@@ -275,7 +281,7 @@ export class BridgeRunDialog extends Dialog {
     if (pts?.required && !sel) return fail('Make a selection over the object first: its middle is the point the object is found from.');
     this.running = true; this.stopped = false; this.last = null; this.lastJob = null;
     this.paintBusy();
-    setText(this.status, 'Sending to ComfyUI...');
+    setText(this.status, t('Sending to ComfyUI...'));
     const heard = (j: BridgeJob, pv?: BridgePreview): void => { this.lastJob = j; this.heard(j, pv); };
     const opts = { reuse, heard, started: (id: string) => { this.job = id; }, stopped: () => this.stopped };
     try {
@@ -314,7 +320,8 @@ export class BridgeRunDialog extends Dialog {
   private last: Omit<Landed, 'workflow'> | null = null;
   private lastJob: BridgeJob | null = null;
 
-  private landed(text: string, w: BridgeWorkflow, what: Omit<Landed, 'workflow'>): void {
+  private landed(english: string, w: BridgeWorkflow, what: Omit<Landed, 'workflow'>): void {
+    const text = t(english);
     setText(this.status, text);
     this.toast(`${w.title}: ${text}`);
     this.last = what;
@@ -361,7 +368,7 @@ export class BridgeRunDialog extends Dialog {
     r.touch();
     const seed = job.seed_used !== undefined ? ` (seed ${job.seed_used})` : '';
     this.engine.insertRasterLayer(r, `${w.title}${seed}`, 0, 0, {}, w.title);
-    this.landed(own ? `The result was added in a new ${W} by ${H} document.` : 'The result was added as a layer.', w, own ? { landed: 'document', width: W, height: H } : { landed: 'layer' });
+    this.landed(own ? tf('The result was added in a new {width} by {height} document.', { width: W, height: H }) : 'The result was added as a layer.', w, own ? { landed: 'document', width: W, height: H } : { landed: 'layer' });
     return true;
   }
 
@@ -369,7 +376,7 @@ export class BridgeRunDialog extends Dialog {
   private cancel(): void {
     if (!this.running) { this.close(); return; }
     this.stopped = true;
-    setText(this.status, 'Cancelling...');
+    setText(this.status, t('Cancelling...'));
   }
 
   close(): void {

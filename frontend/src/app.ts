@@ -196,7 +196,7 @@ import { ModeDialog } from './ui/app-dialogs';
 import { SendDialog } from './ui/panels/send-to';
 import { RunWorkflowDialog } from './ui/panels/comfyui-run';
 import { BridgeRunDialog } from './ui/panels/bridge-run';
-import { bridgeHandshake } from './io/bridge';
+import { bridgeHandshake, tf } from './io/bridge';
 import { GenerateImageDialog, generationsRunning, stopGenerations } from './ui/panels/generate-image';
 import { ModelCanvasDialog } from './ui/panels/model-canvas-dialog';
 import { boxesText } from './engine/boxes';
@@ -4623,7 +4623,8 @@ export function startApp(): void {
     { id: 'bridge-run', label: 'Guided Comfy Task...', enabled: () => has() && !caps?.switches?.noComfy, run: (params) => bridgeRun.show(params ?? {}) },
     { id: 'bridge-status', label: 'Check the FormBridge Pack', enabled: () => !caps?.switches?.noComfy, run: async () => {
       const h = await bridgeHandshake(loadPrefs().comfyuiUrl);
-      toast(h.message ?? `FormBridge ${h.pack?.version ?? ''} is ready in ComfyUI ${h.comfyui?.version ?? ''}${h.device?.name ? ` on ${h.device.name}` : ''}.`, h.message ? 'error' : 'info');
+      const vars = { packv: h.pack?.version ?? '', comfyv: h.comfyui?.version ?? '', device: h.device?.name ?? '' };
+      toast(h.message ?? tf(h.device?.name ? 'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.' : 'FormBridge {packv} is ready in ComfyUI {comfyv}.', vars), h.message ? 'error' : 'info');
       return h;
     } },
     // the File > Close is Cmd-W. A browser keeps Ctrl/Cmd-W for its own tab (the unload guard covers that),

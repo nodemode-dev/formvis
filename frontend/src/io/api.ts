@@ -348,8 +348,7 @@ export const api = {
     return (await (await request('/comfyui/auth', { method: 'POST', body: form({ mode, user, header, ...(secret ? { secret } : {}), ...(forgetSecret ? { forget_secret: 'true' } : {}) }) })).json()) as ComfyAuth;
   },
 
-  /** The guided Comfy tasks (2.9.0): the engine's /comfyui/bridge routes, typed in io/bridge.ts. Status reads are cut short at `ms`. */
-  /** A bridge route's answer; an error carries the engine's `detail.code` and `detail.detail` on the ApiError as `code` and `info`. */
+  /** The engine's /comfyui/bridge routes (2.9.0); an error carries `detail.code` and `detail.detail` as `code` and `info`. */
   async bridgeCall(path: string, init?: RequestInit): Promise<Response> {
     if (!(await serviceReady())) throw new ApiError(NOT_RUNNING, 0);
     let res: Response;
