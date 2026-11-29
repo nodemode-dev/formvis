@@ -164,3 +164,52 @@ def test_opening_a_tab_for_a_missing_or_broken_program_answers_with_the_sentence
     res = client.post("/api/terminal/agent", json={"kind": "antigravity"})
     assert res.status_code == 404 and res.json()["detail"].startswith("Antigravity was not found. Looked in: PATH (/usr/bin:/bin:/usr/sbin:/sbin); ")
     assert set(agent_programs.PROGRAMS) == {"codex", "cursor", "antigravity"} and agent_programs.TABS == ("codex", "cursor", "antigravity")
+
+
+NPM_SHIM = ('@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\nIF EXIST "%dp0%\\node.exe" (\r\n'
+            '  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\n'
+            'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n')
+TYPED = 'Remove the "red car & del /q *.png'
+
+
+def test_on_windows_an_npm_shim_starts_its_script_with_node_and_no_command_interpreter(tmp_path):
+    shim = tmp_path / "claude.cmd"
+    shim.write_text(NPM_SHIM)
+    script = tmp_path / "node_modules" / "@anthropic-ai" / "claude-code" / "cli.js"
+    script.parent.mkdir(parents=True)
+    script.write_text("")
+    node = tmp_path / "node.exe"
+    node.write_text("")
+    argv = agent_lookup.start_argv([str(shim), "--", TYPED], {"COMSPEC": "C:\\Windows\\cmd.exe"}, "win32")
+    assert argv == [str(node), str(script), "--", TYPED]
+    node.unlink()
+    elsewhere = tmp_path / "bin"
+    elsewhere.mkdir()
+    stand_in(elsewhere / "node")
+    assert agent_lookup.start_argv([str(shim), "--version"], {"PATH": str(elsewhere)}, "win32") == [str(elsewhere / "node"), str(script), "--version"]
+
+
+def test_on_windows_an_old_style_shim_to_an_exe_starts_the_exe(tmp_path):
+    shim = tmp_path / "tool.cmd"
+    shim.write_text('@"%~dp0\\vendor\\tool.exe" %*\r\n')
+    (tmp_path / "vendor").mkdir()
+    (tmp_path / "vendor" / "tool.exe").write_text("")
+    assert agent_lookup.start_argv([str(shim), "a b"], {}, "win32") == [str(tmp_path / "vendor" / "tool.exe"), "a b"]
+
+
+@pytest.mark.parametrize("word", [TYPED, "50% brighter", "two\nlines", "a&b", "x|y", "<in", "caret^", "(group)", 'fix "this & that'])
+def test_on_windows_a_word_the_command_interpreter_would_change_is_refused(word):
+    with pytest.raises(agent_lookup.CommandLineRefused):
+        agent_lookup.start_argv(["C:\\npm\\codex.cmd", "--", word], {"COMSPEC": "C:\\Windows\\cmd.exe"}, "win32")
+
+
+@pytest.mark.parametrize("word", ["make the sky blue & the sea green", "keep (this) as it is", 'one "two" & three', claude_code.inapp_mcp_config(8190), "plain"])
+def test_on_windows_words_the_command_interpreter_passes_unchanged_still_go_through_it(word):
+    argv = agent_lookup.start_argv(["C:\\npm\\codex.cmd", "--", word], {"COMSPEC": "C:\\Windows\\cmd.exe"}, "win32")
+    assert argv == ["C:\\Windows\\cmd.exe", "/c", "C:\\npm\\codex.cmd", "--", word]
+
+
+def test_on_windows_a_program_path_with_a_space_is_read_as_the_command_interpreter_may_strip_its_quotes():
+    with pytest.raises(agent_lookup.CommandLineRefused):
+        agent_lookup.start_argv(["C:\\Users\\A B\\npm\\codex.cmd", "--", "red & blue"], {}, "win32")
+    assert agent_lookup.start_argv(["C:\\Users\\A B\\npm\\codex.cmd", "--version"], {}, "win32")[-1] == "--version"
