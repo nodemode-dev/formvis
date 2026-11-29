@@ -241,7 +241,7 @@ def _as_written_before_versions(path):
     import keyring
 
     key = seal._load(False)
-    keyring.get_keyring().store.pop((seal.SERVICE, seal.RECORD), None)
+    keyring.get_keyring().store[(seal.SERVICE, seal.ACCOUNT)] = key.hex()
     seal.reset()
     _edit(path, lambda s: (s.pop(seal.VERSION_FIELD), s.update(seal=seal.digest(s, key, seal.EARLIER))))
     return key
@@ -274,8 +274,8 @@ def test_the_earlier_format_is_refused_once_a_versioned_choice_was_sealed(agents
     import keyring
 
     agents.set_policy("Codex", "allow")
-    assert keyring.get_keyring().store.get((seal.SERVICE, seal.RECORD))
     key = seal._load(False)
+    assert keyring.get_keyring().store[(seal.SERVICE, seal.ACCOUNT)] == f"{key.hex()}:v{seal.VERSION}"
     _edit(path, lambda s: (s.pop(seal.VERSION_FIELD), s.update(seal=seal.digest(s, key, seal.EARLIER))))
     seal.reset()
     _reload(agents)
@@ -310,9 +310,11 @@ def test_an_unsealed_choice_is_broken_once_a_versioned_choice_was_sealed():
     import keyring
 
     with _memory_seal():
-        keyring.set_password(seal.SERVICE, seal.RECORD, str(seal.VERSION))
+        keyring.set_password(seal.SERVICE, seal.ACCOUNT, f":v{seal.VERSION}")
         seal.reset()
         assert seal.check(RESTRICTIVE) == "broken"
+        signed = seal.sign(RESTRICTIVE)
+        assert seal.check(signed) == "ok" and keyring.get_password(seal.SERVICE, seal.ACCOUNT).endswith(f":v{seal.VERSION}")
 
 
 @pytest.mark.parametrize("change", [{"blocked": False}, {"blocked": None}, {"blocked": "yes"}, {"limits": {"roots": []}}, {"limits": {}},
@@ -332,9 +334,11 @@ def test_a_versioned_choice_that_checks_records_that_one_was_sealed():
     with _memory_seal():
         signed = seal.sign(RESTRICTIVE)
         store = keyring.get_keyring().store
-        assert store.pop((seal.SERVICE, seal.RECORD)) == str(seal.VERSION)
+        key_hex = seal._load(False).hex()
+        assert store[(seal.SERVICE, seal.ACCOUNT)] == f"{key_hex}:v{seal.VERSION}"
+        store[(seal.SERVICE, seal.ACCOUNT)] = key_hex
         seal.reset()
-        assert seal.check(signed) == "ok" and store[(seal.SERVICE, seal.RECORD)] == str(seal.VERSION)
+        assert seal.check(signed) == "ok" and store[(seal.SERVICE, seal.ACCOUNT)] == f"{key_hex}:v{seal.VERSION}"
         earlier = {k: v for k, v in signed.items() if k != seal.VERSION_FIELD}
         assert seal.check({**earlier, seal.FIELD: seal.digest(earlier, seal._load(False), seal.EARLIER)}) == "broken"
 
@@ -392,3 +396,51 @@ def test_no_stored_choice_is_a_first_start_with_the_defaults(tmp_path, monkeypat
         _reload(agents)
         state = agents.state()
         assert state["sealBroken"] is False and state["blocked"] is False and state["allowed"] is None
+
+
+def test_a_key_in_the_layout_before_the_record_still_seals_and_any_mark_reads_as_recorded():
+    import keyring
+
+    with _memory_seal():
+        keyring.set_password(seal.SERVICE, seal.ACCOUNT, "ab" * 32)
+        seal.reset()
+        earlier = {k: v for k, v in RESTRICTIVE.items() if k != "blocked"}
+        assert seal.check({**earlier, seal.FIELD: seal.digest(earlier, bytes.fromhex("ab" * 32), seal.EARLIER)}) == "earlier"
+        keyring.set_password(seal.SERVICE, seal.ACCOUNT, "ab" * 32 + ":odd")
+        seal.reset()
+        assert seal.check({**earlier, seal.FIELD: seal.digest(earlier, bytes.fromhex("ab" * 32), seal.EARLIER)}) == "broken"
+        assert seal._load(False) == bytes.fromhex("ab" * 32)
+
+
+def test_when_the_record_cannot_be_written_the_seal_stays_on_and_the_earlier_format_is_refused():
+    import keyring
+
+    with _memory_seal():
+        signed = seal.sign(RESTRICTIVE)
+        key = seal._load(False)
+        backend = keyring.get_keyring()
+        backend.store[(seal.SERVICE, seal.ACCOUNT)] = key.hex()
+        seal.reset()
+
+        def refuse(service, username, password):
+            raise RuntimeError("the keychain refused the write")
+
+        backend.set_password = refuse
+        assert seal.check(signed) == "ok"
+        assert seal.available() is True and seal._load(False) == key
+        earlier = {k: v for k, v in signed.items() if k != seal.VERSION_FIELD}
+        assert seal.check({**earlier, seal.FIELD: seal.digest(earlier, key, seal.EARLIER)}) == "broken"
+        assert seal.check({k: v for k, v in RESTRICTIVE.items()}) == "broken"
+
+
+@pytest.mark.parametrize("item", ["not hex", "zz" * 32 + ":v2", ":", "ab" * 31 + "a"])
+def test_a_damaged_keychain_item_keeps_the_seal_on_and_breaks_stored_choices(item):
+    import keyring
+
+    with _memory_seal():
+        keyring.set_password(seal.SERVICE, seal.ACCOUNT, item)
+        seal.reset()
+        assert seal.available() is True and seal.check(RESTRICTIVE) == "broken"
+        signed = seal.sign(RESTRICTIVE)
+        assert seal.check(signed) == "ok"
+        assert keyring.get_password(seal.SERVICE, seal.ACCOUNT).endswith(f":v{seal.VERSION}")

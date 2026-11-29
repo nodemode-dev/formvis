@@ -6,7 +6,6 @@ import secrets
 
 SERVICE = "formvis"
 ACCOUNT = "agents-seal"
-RECORD = "agents-seal-version"   # kept in the keychain once a versioned file is sealed, so the earlier format is refused after
 FIELD = "seal"
 VERSION_FIELD = "sealVersion"
 VERSION = 2
@@ -20,6 +19,28 @@ def reset() -> None:
     _CACHE.update(tried=False, available=False, key=None, recorded=False)
 
 
+def _item(key_hex: str, recorded: bool) -> str:
+    """The keychain item: the key in hex, followed by `:v2` once a versioned file has been sealed. The key and the record
+    are one item, so neither can be changed without the other. An item with no `:` is the layout from before the record
+    and reads as not recorded; anything after a `:` reads as recorded."""
+    return f"{key_hex}:v{VERSION}" if recorded else key_hex
+
+
+def _parse(stored) -> tuple[bytes | None, bool]:
+    """The key and whether a versioned file was sealed. An item that is there but is not a key in hex reads as no key
+    and recorded, so a damaged item leaves every stored choice broken rather than turning the seal off."""
+    if not stored:
+        return None, False
+    if not isinstance(stored, str):
+        return None, True
+    key_hex, colon, _ = stored.partition(":")
+    try:
+        key = bytes.fromhex(key_hex) if key_hex else None
+    except ValueError:
+        return None, True
+    return (key or None), bool(colon) or key is None
+
+
 def _load(create: bool) -> bytes | None:
     if _CACHE["tried"] and (_CACHE["key"] is not None or not _CACHE["available"] or not create):
         return _CACHE["key"]
@@ -30,12 +51,11 @@ def _load(create: bool) -> bytes | None:
 
         if isinstance(keyring.get_keyring(), (fail.Keyring, null.Keyring)):
             raise RuntimeError("no keychain")
-        stored = keyring.get_password(SERVICE, ACCOUNT)
-        if not stored and create:
-            keyring.set_password(SERVICE, ACCOUNT, secrets.token_hex(32))
-            stored = keyring.get_password(SERVICE, ACCOUNT)
-        key = bytes.fromhex(stored) if stored else None
-        recorded = bool(keyring.get_password(SERVICE, RECORD))
+        key, recorded = _parse(keyring.get_password(SERVICE, ACCOUNT))
+        if key is None and create:
+            keyring.set_password(SERVICE, ACCOUNT, _item(secrets.token_hex(32), recorded))
+            key, again = _parse(keyring.get_password(SERVICE, ACCOUNT))
+            recorded = recorded or again
     except Exception:
         _CACHE.update(available=False, key=None, recorded=False)
         return None
@@ -44,15 +64,19 @@ def _load(create: bool) -> bytes | None:
 
 
 def _record() -> None:
-    """Notes in the keychain that a versioned file has been sealed. It is kept in memory even when the keychain refuses
-    the write, so this session never reads the earlier format again either."""
+    """Notes in the keychain item, beside the key, that a versioned file has been sealed (an item in the earlier layout
+    gains the mark here). It is kept in memory even when the keychain refuses the write, with the key and the keychain
+    still in use, so this session never reads the earlier format again either."""
     if _CACHE["recorded"]:
         return
     _CACHE["recorded"] = True
+    key = _CACHE["key"]
+    if key is None:
+        return
     try:
         import keyring
 
-        keyring.set_password(SERVICE, RECORD, str(VERSION))
+        keyring.set_password(SERVICE, ACCOUNT, _item(key.hex(), True))
     except Exception:
         return
 
