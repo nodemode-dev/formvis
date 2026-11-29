@@ -13,6 +13,8 @@ const isSub = (i: MenuItem): i is SubMenu => typeof i === 'object';
  *  and never past the window's bottom edge. */
 const MENU_SHARE = 0.75, MENU_PAD = 4;
 const menuCap = (top: number): number => Math.max(0, Math.min(Math.floor(window.innerHeight * MENU_SHARE), Math.floor(window.innerHeight - top - MENU_PAD)));
+/** The line a menu opened at a point may not go above: just under the in-window menu bar when one shows, else the window's top. */
+const barFloor = (): number => { const r = document.querySelector('.cv-menubar')?.getBoundingClientRect(); return r && r.height > 0 ? r.bottom + MENU_PAD : MENU_PAD; };
 
 /** Edit > Menus: command ids left out of the menu bar's menus, and the colour name each item is drawn in. */
 let hiddenIds = new Set<string>();
@@ -44,7 +46,8 @@ export class PopupMenu {
   private key = '';
   private openSub: PopupMenu | null = null;
   private subTop = 0;
-  /** Set on a menubar menu: the line it opens on, just under the bar. Neither it nor its submenus go above it. */
+  /** Set when a menu opens: just under the bar (a menubar menu opens on it; a menu opened at a point keeps below it).
+   *  Neither the menu nor its submenus go above it. */
   private floor: number | null = null;
   onClose: (() => void) | null = null;
 
@@ -143,21 +146,24 @@ export class PopupMenu {
     s?.close();
   }
 
-  /** Refreshes labels, checks and enabled states, then shows the menu at `x, y`, kept within the window; a menu taller
-   *  than the window scrolls. */
+  /** Refreshes labels, checks and enabled states, then shows the menu at `x, y`, kept within the window and never above
+   *  the menu bar. Like a menu bar menu it is at most three quarters of the window tall; the rest scrolls. */
   openAt(x: number, y: number): void {
+    this.floor = barFloor();
     this.refresh();
     this.panel.style.visibility = 'hidden';
     this.panel.hidden = false;
+    this.panel.style.maxHeight = `${menuCap(this.floor)}px`;
     this.list.scrollTop = 0;
     const { width: w, height: h } = this.panel.getBoundingClientRect();
     // As native menus: below and right of the pointer when it fits, otherwise above or to the left of it, so the
     // pointer sits at a corner and never over an item (clamping alone could put a submenu under it, opening it).
     const fitsRight = x + w <= window.innerWidth - 4, fitsBelow = y + h <= window.innerHeight - 4;
     const left = Math.max(4, Math.min(fitsRight ? x : x - w, window.innerWidth - w - 4));
-    const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
+    const top = Math.max(this.floor, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));
     this.panel.style.left = `${Math.round(left)}px`;
     this.panel.style.top = `${Math.round(top)}px`;
+    this.showMore(true);
     this.panel.style.visibility = '';
   }
 
@@ -197,8 +203,9 @@ export class PopupMenu {
     this.panel.style.visibility = '';
   }
 
-  /** A menubar menu or a submenu of one: the fade and the pill at the bottom show while rows remain below, go at the last
-   *  row, and come back when the rows are scrolled up again. `instant` (on opening) shows the state with no fade. */
+  /** Any menu or submenu (each has a floor once opened): the fade and the pill at the bottom show while rows remain
+   *  below, go at the last row, and come back when the rows are scrolled up again. `instant` (on opening) shows the state
+   *  with no fade. */
   private showMore(instant = false): void {
     const l = this.list;
     const more = this.root().floor !== null && !this.panel.hidden && l.scrollHeight - l.clientHeight - l.scrollTop > 1;

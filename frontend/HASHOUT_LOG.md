@@ -2,6 +2,14 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Right-click menus keep under the menu bar, take the same cap and show the same hint · _v2.8.4 (ui/menu.ts barFloor, PopupMenu.openAt, PopupMenu.floor, showMore)
+
+- Kind: fix · logged 2026-11-29 · the owner saw the layer right-click menu in a 1280 by 800 window fill the window from top 4, over the menu bar and the title, and asked for it in 2.8.4.
+- Cause: `openAt` (every menu opened at a point: the layer, tab, guide and task bar menus) still used the clamp 2.8.3 took off the bar menus: `const top = Math.max(4, Math.min(fitsBelow ? y : y - h, window.innerHeight - h - 4));`, removed, quoted. Its only cap was the stylesheet's `calc(100vh - 8px)`.
+- Now `openAt` sets `floor` to `barFloor()` (the in-window menu bar's bottom edge plus 4 when the bar shows, else 4, as with the macOS menu bar), sets `max-height` to `menuCap(floor)` before measuring, keeps the pointer-corner placement (below and right, or flipped above or left), and clamps the top to `floor`, so `const top = Math.max(this.floor, ...)`. Its submenus read the same floor through `root()`.
+- `showMore` now runs for every opened menu, since each has a floor: a right-click menu that is cut off shows the fade and the pill like a bar menu.
+- Seen: right-click on the layer row, at 1280 by 800, before: top 4, 792 tall, over the bar; now top 74, 600 tall (three quarters), hint shown. At 1871 by 1080: top 38, 810 tall, hint shown. Right-click high and low on the canvas at 1280 by 800, 1871 by 1080 and 1000 by 480: under the bar, inside the window, no hint where the menu fits. Their last submenus keep under the bar and to the cap. The bar menu checks, the hint checks and vitest (299) still pass. Not seen in the Tauri window, or with the macOS menu bar.
+
 ## A long menu bar menu shows a fade and a pill while rows remain below · _v2.8.4 (ui/menu.ts PopupMenu.list, PopupMenu.showMore, openUnder, openBeside; styles/panels.css .cv-menu-list, .cv-menu-more, --menu-more)
 
 - Kind: feature · logged 2026-11-29 · the person who reported the 2.8.3 overlap asked for a sign that a capped menu has more options below. The owner chose the look from mockups: a fade on the bottom rows and a narrow pill (56 by 12 pixels) with a chevron, at the bottom only, gone at the last row, back when the rows are scrolled up.
