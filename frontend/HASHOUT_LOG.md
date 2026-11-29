@@ -7,6 +7,17 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - Kind: docs · logged 2026-11-29.
 - Licences and notices held only the DNG sentence. A second note now says the licence texts of the third-party software (Python packages, JavaScript packages, Rust crates and the Python runtime) are installed with formvis in its licenses folder, and NOTICE.md in the source lists each one. The DNG sentence is unchanged.
 
+## Guided Comfy tasks through the FormBridge pack · after 2.8.5, unreleased (io/bridge.ts; ui/panels/bridge-run.ts BridgeRunDialog; io/api.ts bridgeGet, bridgePost, bridgeFile, bridgeCall; ui/panels/generative-dialog.ts bridge options; ui/panels/generate-panel.ts ACTS; app.ts bridge-run, bridge-status; automation/command-meta.ts; ui/i18n tables)
+
+- Kind: feature · logged 2026-11-29.
+- **The window polls, the engine follows the websocket.** The dialog asks `/job` once a second (`followJob`, five misses in a row end it with a plain sentence, an hour at most) while the engine keeps the latest progress and preview from ComfyUI's websocket. One poll cadence in the window, no second socket from the browser.
+- **The generic helpers stay one region.** `api.bridgeGet`, `bridgePost` and `bridgeFile` are added to `io/api.ts` as single-region additions; `bridgeCall` reads `{detail: {message, code, detail}}` or a plain string, treats 404 as `not_installed`, and gives `ApiError` its `code` and `info`. The window key rides on the global fetch hook, as for the other ComfyUI calls.
+- **Forms are built once.** Each task's fields are built the first time it is chosen and kept in a Map, then toggled hidden; the status bar and the 256 px preview have their space reserved before the job starts, and the preview is swapped in place. Changing mode prunes the other mode's options synchronously and then patches the list in place, so no stale option shows and nothing flashes.
+- **Fill reuses the existing path.** Erase, add and upscale run through `generativeFill`, `withCropStitch`, `cappedFill` and `stoppableFill`, so the result is one undo step, masked to the selection, and Escape works as it does elsewhere. An image result becomes a layer, or a new document when its size differs; a mask or matte goes to the selection through `applyRefinedSelection`; text fills the prompt slots.
+- **Retry** sends new random seeds with reuse off; a plain Run keeps reuse on, so a task run before comes back at once. Find an object sends the middle of the selection's bounds as the point.
+- **Commands.** `bridge-run` takes `{workflow, slots, start}`; with `start: true` it runs directly and throws plain Errors (no document, pack missing, too old or unreachable, unknown task, no workflow named, no selection, already running, job failure, document changed) and resolves what landed, so an agent reads one result. `bridge-status` returns the handshake. Both are off with `--no-comfy`.
+- Verified: `cd frontend && npx tsc --noEmit && npm run build` passed after lanes B and D; the agents' `counts --commands --check` and `agents sync` are for the integrator. Not run in a window and not run against a ComfyUI with the pack. No tests were added this round, by the owner's decision.
+
 ## A library save compares names without letter case · _v2.8.5 (io/library-names.ts sameLibraryName, libraryHas; app.ts saveCore, the Save a Copy path)
 
 - Kind: fix · logged 2026-11-29.

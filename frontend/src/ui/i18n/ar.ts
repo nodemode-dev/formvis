@@ -142,4 +142,5 @@ export const ar: Record<string, string> = {
   'Fit Layer(s) on Screen': 'ملاءمة الطبقات مع الشاشة', 'Fit Artboard on Screen': 'ملاءمة لوحة العمل مع الشاشة', 'New Guide Layout': 'تخطيط خطوط إرشادية جديد', 'New Guides From Shape': 'خطوط إرشادية جديدة من شكل',
   'Columns': 'الأعمدة', 'Rows': 'الصفوف', 'Column gutter': 'فاصل الأعمدة', 'Row gutter': 'فاصل الصفوف', 'Top margin': 'الهامش العلوي', 'Left margin': 'الهامش الأيسر', 'Bottom margin': 'الهامش السفلي',
   'Right margin': 'الهامش الأيمن', 'Clear existing guides': 'مسح الخطوط الإرشادية الحالية', 'Units': 'الوحدات', 'Resolution (ppi)': 'الدقة (ppi)', 'Constrain proportions': 'تقييد النسب', 'Resample': 'إعادة أخذ العينات',
+  'Guided Comfy Task': 'مهمة Comfy موجَّهة', 'Check the FormBridge Pack': 'فحص حزمة FormBridge', 'Guided Comfy tasks': 'مهام Comfy الموجَّهة', 'Task': 'المهمة', 'Retry with another seed': 'إعادة المحاولة ببذرة أخرى', 'Random': 'عشوائي',
 };

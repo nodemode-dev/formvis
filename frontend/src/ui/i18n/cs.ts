@@ -169,4 +169,5 @@ export const cs: Record<string, string> = {
   'New Guide Layout': 'Nové rozvržení vodítek', 'New Guides From Shape': 'Nová vodítka z tvaru', 'Columns': 'Sloupce', 'Rows': 'Řádky', 'Column gutter': 'Mezera sloupců',
   'Row gutter': 'Mezera řádků', 'Top margin': 'Horní okraj', 'Left margin': 'Levý okraj', 'Bottom margin': 'Dolní okraj', 'Right margin': 'Pravý okraj',
   'Clear existing guides': 'Vymazat stávající vodítka', 'Units': 'Jednotky', 'Resolution (ppi)': 'Rozlišení (ppi)', 'Constrain proportions': 'Omezit proporce', 'Resample': 'Převzorkovat',
+  'Guided Comfy Task': 'Řízená úloha Comfy', 'Check the FormBridge Pack': 'Zkontrolovat balíček FormBridge', 'Guided Comfy tasks': 'Řízené úlohy Comfy', 'Task': 'Úloha', 'Retry with another seed': 'Zkusit znovu s jiným seedem', 'Random': 'Náhodně',
 };

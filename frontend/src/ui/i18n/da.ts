@@ -163,4 +163,5 @@ export const da: Record<string, string> = {
   'Top margin': 'Øverste margen', 'Left margin': 'Venstre margen', 'Bottom margin': 'Nederste margen', 'Right margin': 'Højre margen',
   'Clear existing guides': 'Ryd eksisterende hjælpelinjer', 'Units': 'Enheder', 'Resolution (ppi)': 'Opløsning (ppi)', 'Constrain proportions': 'Begræns proportioner',
   'Resample': 'Gensampl',
+  'Guided Comfy Task': 'Guidet Comfy-opgave', 'Check the FormBridge Pack': 'Tjek FormBridge-pakken', 'Guided Comfy tasks': 'Guidede Comfy-opgaver', 'Task': 'Opgave', 'Retry with another seed': 'Prøv igen med et andet seed', 'Random': 'Tilfældig',
 };

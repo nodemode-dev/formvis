@@ -168,4 +168,5 @@ export const zhTW: Record<string, string> = {
   'New Guide Layout': '新增參考線版面', 'New Guides From Shape': '從形狀新增參考線', 'Columns': '欄', 'Rows': '列', 'Column gutter': '欄間距',
   'Row gutter': '列間距', 'Top margin': '上邊界', 'Left margin': '左邊界', 'Bottom margin': '下邊界', 'Right margin': '右邊界',
   'Clear existing guides': '清除現有參考線', 'Units': '單位', 'Resolution (ppi)': '解析度 (ppi)', 'Constrain proportions': '限制長寬比', 'Resample': '重新取樣',
+  'Guided Comfy Task': '引導式 Comfy 工作', 'Check the FormBridge Pack': '檢查 FormBridge 套件', 'Guided Comfy tasks': '引導式 Comfy 工作', 'Task': '工作', 'Retry with another seed': '換一個種子重試', 'Random': '隨機',
 };

@@ -445,6 +445,40 @@ other modes and depths its menu items are off, with the reason as their tooltip.
   (then "formvis reference 1", "2" and on) take reference layers. A workflow with no Load Image runs on the prompt.
 - Workflows added in Edit > Generative Fill become choices of model there and in Generate Image.
 
+### Guided tasks (the FormBridge pack)
+
+Guided tasks run ready-made ComfyUI graphs without you building or exporting one. They need the Comfy-FormBridge-Suite
+pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
+
+- Install the pack: put the Comfy-FormBridge-Suite folder in ComfyUI's custom_nodes folder and restart ComfyUI. Then
+  Generate > Check the FormBridge Pack says whether it answers at the address in Preferences > Plugins, which pack and
+  ComfyUI versions it found and on what device. If the pack is missing, or this ComfyUI is older than the pack needs,
+  the message says so, with the version that is needed.
+- Generate > Guided Comfy Task opens the dialog (it is also in the Generate panel, and its choices appear in the model
+  lists of Generative Fill and Upscale, marked Comfy task). Pick a task; the dialog lists what it takes and builds its
+  fields once. The tasks:
+  - Erase: paints over the selection so the area looks as if what was there never was. The selection is the painted
+    area, and the result lands as a new layer masked to it, as one undo step. It needs a selection.
+  - Add: paints what you describe into the selection, the same way.
+  - Upscale: enlarges the picture. When the new size differs, the result opens in a new document instead of a layer.
+  - Find an object: the middle of your selection is the point the object is found from, or you name it; the mask found
+    becomes the selection.
+  - Describe the picture (caption): the words found fill the prompt field.
+- Ready or not: the dialog checks what the chosen task needs and says so in plain words before you run it. A task that is
+  not ready shows "(not ready)" in the lists and cannot run. The message names what is missing: a node pack, nodes, or
+  a model, with its file name, size, where it comes from and which ComfyUI folder to put it in. A model marked gated
+  asks you to accept its terms at the source before downloading it. Install what is named, restart ComfyUI if it
+  was a node pack, and open the task again.
+- Progress: a bar and a preview of the picture so far appear while it runs, with "Queued in ComfyUI" and the step
+  count. Cancel (or Escape) stops it in ComfyUI. If ComfyUI runs out of memory it frees it and tries once more, and says so;
+  a smaller picture or selection helps. A task that ran before with the same picture, selection and values comes
+  back at once, marked as such.
+- Retry with another seed runs the same task again with a new random seed and does not reuse the earlier result. Run
+  again after changing a field uses the kept result only when everything is the same.
+- Agents: Claude Code, Codex, Cursor and Antigravity have comfy_bridge_status and comfy_bridge_workflows (read what the
+  pack offers and which tasks are ready, with no window needed) and comfy_bridge_run (runs one task on the open picture,
+  asks you first, and needs the window). The command bridge-run does the same from the command line or palette.
+
 ## NodeMode
 
 - File > Send to NodeMode sends the image, a layer, the selection with its mask, or every layer to NodeMode. Set
@@ -619,7 +653,7 @@ other modes and depths its menu items are off, with the reason as their tooltip.
 - Outside agents (Claude Code, Codex, Cursor, Antigravity): ask them in plain language to edit what is open in formvis. In the
   formvis folder, `./formvis agents install` sets all four up for your account (the MCP server and the editing skill);
   inside the formvis repository they are already set up. formvis starts itself when an agent asks, opens a window if
-  none is open, and asks you in the window before the agent changes anything (see Agents below). They get 140 tools, from opening, saving and exporting files
+  none is open, and asks you in the window before the agent changes anything (see Agents below). They get 143 tools, from opening, saving and exporting files
   to layers, text, selections, filters, the video timeline and generative fill, which uses the models on this computer
   first.
 - Either way, every change is an undoable step, anything that costs money asks you first, your keys are never shown,

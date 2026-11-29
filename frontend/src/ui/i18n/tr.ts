@@ -169,4 +169,5 @@ export const tr: Record<string, string> = {
   'New Guide Layout': 'Yeni Kılavuz Düzeni', 'New Guides From Shape': 'Şekilden Yeni Kılavuzlar', 'Columns': 'Sütunlar', 'Rows': 'Satırlar', 'Column gutter': 'Sütun boşluğu',
   'Row gutter': 'Satır boşluğu', 'Top margin': 'Üst kenar boşluğu', 'Left margin': 'Sol kenar boşluğu', 'Bottom margin': 'Alt kenar boşluğu', 'Right margin': 'Sağ kenar boşluğu',
   'Clear existing guides': 'Mevcut kılavuzları temizle', 'Units': 'Birimler', 'Resolution (ppi)': 'Çözünürlük (ppi)', 'Constrain proportions': 'Oranları kısıtla', 'Resample': 'Yeniden örnekle',
+  'Guided Comfy Task': 'Yönlendirmeli Comfy görevi', 'Check the FormBridge Pack': 'FormBridge paketini denetle', 'Guided Comfy tasks': 'Yönlendirmeli Comfy görevleri', 'Task': 'Görev', 'Retry with another seed': 'Başka bir tohumla yeniden dene', 'Random': 'Rastgele',
 };

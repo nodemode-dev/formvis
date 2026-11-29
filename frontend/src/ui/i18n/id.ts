@@ -168,4 +168,5 @@ export const id: Record<string, string> = {
   'New Guide Layout': 'Tata Letak Pemandu Baru', 'New Guides From Shape': 'Pemandu Baru dari Bentuk', 'Columns': 'Kolom', 'Rows': 'Baris', 'Column gutter': 'Jarak kolom',
   'Row gutter': 'Jarak baris', 'Top margin': 'Margin atas', 'Left margin': 'Margin kiri', 'Bottom margin': 'Margin bawah', 'Right margin': 'Margin kanan',
   'Clear existing guides': 'Hapus pemandu yang ada', 'Units': 'Satuan', 'Resolution (ppi)': 'Resolusi (ppi)', 'Constrain proportions': 'Kunci proporsi', 'Resample': 'Sampel ulang',
+  'Guided Comfy Task': 'Tugas Comfy terpandu', 'Check the FormBridge Pack': 'Periksa paket FormBridge', 'Guided Comfy tasks': 'Tugas Comfy terpandu', 'Task': 'Tugas', 'Retry with another seed': 'Coba lagi dengan seed lain', 'Random': 'Acak',
 };

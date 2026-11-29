@@ -177,4 +177,5 @@ export const ko: Record<string, string> = {
   'New Guide Layout': '새 안내선 레이아웃', 'New Guides From Shape': '모양에서 새 안내선', 'Columns': '열', 'Rows': '행', 'Column gutter': '열 간격',
   'Row gutter': '행 간격', 'Top margin': '위쪽 여백', 'Left margin': '왼쪽 여백', 'Bottom margin': '아래쪽 여백', 'Right margin': '오른쪽 여백',
   'Clear existing guides': '기존 안내선 지우기', 'Units': '단위', 'Resolution (ppi)': '해상도 (ppi)', 'Constrain proportions': '비율 제한', 'Resample': '리샘플링',
+  'Guided Comfy Task': '안내형 Comfy 작업', 'Check the FormBridge Pack': 'FormBridge 팩 확인', 'Guided Comfy tasks': '안내형 Comfy 작업', 'Task': '작업', 'Retry with another seed': '다른 시드로 다시 시도', 'Random': '무작위',
 };

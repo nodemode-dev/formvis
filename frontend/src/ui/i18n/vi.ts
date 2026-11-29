@@ -168,4 +168,5 @@ export const vi: Record<string, string> = {
   'New Guide Layout': 'Bố cục đường dẫn hướng mới', 'New Guides From Shape': 'Đường dẫn hướng mới từ hình', 'Columns': 'Cột', 'Rows': 'Hàng', 'Column gutter': 'Khoảng cách cột',
   'Row gutter': 'Khoảng cách hàng', 'Top margin': 'Lề trên', 'Left margin': 'Lề trái', 'Bottom margin': 'Lề dưới', 'Right margin': 'Lề phải',
   'Clear existing guides': 'Xóa đường dẫn hướng hiện có', 'Units': 'Đơn vị', 'Resolution (ppi)': 'Độ phân giải (ppi)', 'Constrain proportions': 'Ràng buộc tỷ lệ', 'Resample': 'Lấy mẫu lại',
+  'Guided Comfy Task': 'Tác vụ Comfy có hướng dẫn', 'Check the FormBridge Pack': 'Kiểm tra gói FormBridge', 'Guided Comfy tasks': 'Các tác vụ Comfy có hướng dẫn', 'Task': 'Tác vụ', 'Retry with another seed': 'Thử lại với seed khác', 'Random': 'Ngẫu nhiên',
 };
