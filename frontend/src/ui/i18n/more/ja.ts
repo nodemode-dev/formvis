@@ -352,4 +352,5 @@ export const ja: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'この ComfyUI はガイド付きタスクには古すぎます。',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'このタスクに必要なノードまたはモデルが ComfyUI にありません。生成 > ガイド付き Comfy タスクで確認できます。',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'ComfyUI の FormBridge パックで、消去、追加、拡大、オブジェクトの検出、画像の説明ができます。',
+  'Open or create a picture first.': '先に画像を開くか作成してください。',
 };

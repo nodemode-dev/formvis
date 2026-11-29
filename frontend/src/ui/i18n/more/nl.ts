@@ -1432,4 +1432,5 @@ export const nl: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'Deze ComfyUI is te oud voor de begeleide taken.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI mist een node of model dat deze taak nodig heeft: Genereren > Begeleide Comfy-taak zegt welke.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Wissen, toevoegen, opschalen, een object vinden of de afbeelding beschrijven met het FormBridge-pakket in ComfyUI.',
+  'Open or create a picture first.': 'Open of maak eerst een afbeelding.',
 };

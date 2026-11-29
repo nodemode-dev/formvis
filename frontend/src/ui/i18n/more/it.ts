@@ -1432,4 +1432,5 @@ export const it: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'Questo ComfyUI è troppo vecchio per le attività guidate.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'A ComfyUI manca un nodo o un modello necessario all’attività: Genera > Attività Comfy guidata dice quale.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Cancella, aggiungi, ingrandisci, trova un oggetto o descrivi l’immagine con il pacchetto FormBridge in ComfyUI.',
+  'Open or create a picture first.': 'Apri o crea prima un’immagine.',
 };

@@ -1432,4 +1432,5 @@ export const srLatn: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'Ovaj ComfyUI je prestar za vođene zadatke.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI-ju nedostaje čvor ili model koji zadatak traži: Generiši > Vođeni Comfy zadatak kaže koji.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Obrišite, dodajte, uvećajte, pronađite objekat ili opišite sliku pomoću FormBridge paketa u ComfyUI-ju.',
+  'Open or create a picture first.': 'Prvo otvorite ili napravite sliku.',
 };

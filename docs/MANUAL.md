@@ -460,6 +460,7 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   - Erase: paints over the selection so the area looks as if what was there never was. The selection is the painted
     area, and the result lands as a new layer masked to it, as one undo step. It needs a selection.
   - Add: paints what you describe into the selection, the same way.
+  - Relight: works like Add when the pack's relight task has a mask slot: the selection is the painted area.
   - Upscale: enlarges the picture. When the new size differs, the result opens in a new document instead of a layer.
   - Find an object: the middle of your selection is the point the object is found from, or you name it; the mask found
     becomes the selection.
@@ -477,7 +478,8 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   again after changing a field uses the kept result only when everything is the same.
 - Agents: Claude Code, Codex, Cursor and Antigravity have comfy_bridge_status and comfy_bridge_workflows (read what the
   pack offers and which tasks are ready, with no window needed) and comfy_bridge_run (runs one task on the open picture,
-  asks you first, and needs the window). The command bridge-run does the same from the command line or palette.
+  asks you first, and needs the window). They use the ComfyUI the window last used, so they take no address. The
+  command bridge-run does the same from the command line or palette.
 
 ## NodeMode
 

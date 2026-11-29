@@ -1432,4 +1432,5 @@ export const cs: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'Toto ComfyUI je pro řízené úlohy příliš staré.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI chybí uzel nebo model, který úloha potřebuje: řekne to Generovat > Řízená úloha Comfy.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Mazání, přidávání, zvětšení, hledání objektu nebo popis obrázku pomocí balíčku FormBridge v ComfyUI.',
+  'Open or create a picture first.': 'Nejprve otevřete nebo vytvořte obrázek.',
 };

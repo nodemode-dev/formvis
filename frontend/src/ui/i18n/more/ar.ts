@@ -352,4 +352,5 @@ export const ar: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'هذا الإصدار من ComfyUI أقدم من أن يدعم المهام الموجَّهة.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ينقص ComfyUI عقدة أو نموذج تحتاجه هذه المهمة: يوضّح ذلك توليد > مهمة Comfy موجَّهة.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'احذف أو أضف أو كبّر أو اعثر على كائن أو صف الصورة بحزمة FormBridge في ComfyUI.',
+  'Open or create a picture first.': 'افتح صورة أو أنشئ واحدة أولًا.',
 };

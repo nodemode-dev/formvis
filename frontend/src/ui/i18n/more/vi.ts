@@ -352,4 +352,5 @@ export const vi: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'ComfyUI này quá cũ cho các tác vụ có hướng dẫn.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI thiếu node hoặc mô hình mà tác vụ cần: Tạo > Tác vụ Comfy có hướng dẫn sẽ cho biết là gì.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Xóa, thêm, phóng to, tìm đối tượng hoặc mô tả ảnh bằng gói FormBridge trong ComfyUI.',
+  'Open or create a picture first.': 'Hãy mở hoặc tạo một ảnh trước.',
 };

@@ -1432,4 +1432,5 @@ export const uk: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'Цей ComfyUI надто старий для покрокових завдань.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'У ComfyUI немає вузла або моделі, потрібних завданню: які саме, скаже Створення > Покрокове завдання Comfy.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Стирайте, додавайте, збільшуйте, шукайте об’єкт або описуйте зображення з пакетом FormBridge у ComfyUI.',
+  'Open or create a picture first.': 'Спершу відкрийте або створіть зображення.',
 };

@@ -353,4 +353,5 @@ export const th: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'ComfyUI นี้เก่าเกินไปสำหรับงานแบบนำทาง',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI ขาดโหนดหรือโมเดลที่งานนี้ต้องใช้: สร้าง > งาน Comfy แบบนำทาง จะบอกว่าคืออะไร',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'ลบ เพิ่ม ขยาย ค้นหาวัตถุ หรืออธิบายภาพด้วยแพ็ก FormBridge ใน ComfyUI',
+  'Open or create a picture first.': 'เปิดหรือสร้างภาพก่อน',
 };

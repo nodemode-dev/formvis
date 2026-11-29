@@ -1432,4 +1432,5 @@ export const el: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'Αυτό το ComfyUI είναι πολύ παλιό για τις καθοδηγούμενες εργασίες.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'Στο ComfyUI λείπει ένας κόμβος ή ένα μοντέλο που χρειάζεται η εργασία: το Δημιουργία > Καθοδηγούμενη εργασία Comfy λέει ποιο.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Διαγράψτε, προσθέστε, μεγεθύνετε, βρείτε ένα αντικείμενο ή περιγράψτε την εικόνα με το πακέτο FormBridge στο ComfyUI.',
+  'Open or create a picture first.': 'Ανοίξτε ή δημιουργήστε πρώτα μια εικόνα.',
 };

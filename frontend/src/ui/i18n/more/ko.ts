@@ -353,4 +353,5 @@ export const ko: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': '이 ComfyUI는 안내형 작업을 쓰기에 너무 오래되었습니다.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': '이 작업에 필요한 노드나 모델이 ComfyUI에 없습니다. 생성 > 안내형 Comfy 작업에서 무엇인지 알려 줍니다.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'ComfyUI의 FormBridge 팩으로 지우기, 추가, 확대, 개체 찾기, 이미지 설명을 할 수 있습니다.',
+  'Open or create a picture first.': '먼저 이미지를 열거나 만드세요.',
 };

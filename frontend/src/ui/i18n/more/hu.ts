@@ -1432,4 +1432,5 @@ export const hu: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'Ez a ComfyUI túl régi a vezetett feladatokhoz.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'A ComfyUI-ból hiányzik egy csomópont vagy modell, amelyre a feladatnak szüksége van: a Generálás > Vezetett Comfy-feladat megmondja, melyik.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Törlés, hozzáadás, felnagyítás, tárgykeresés vagy képleírás a ComfyUI FormBridge-csomagjával.',
+  'Open or create a picture first.': 'Előbb nyisson meg vagy hozzon létre egy képet.',
 };

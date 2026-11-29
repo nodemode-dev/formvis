@@ -1432,4 +1432,5 @@ export const tr: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': 'Bu ComfyUI yönlendirmeli görevler için çok eski.',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI’da bu görevin ihtiyaç duyduğu bir düğüm ya da model yok: hangisi olduğunu Oluştur > Yönlendirmeli Comfy görevi söyler.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'ComfyUI’daki FormBridge paketiyle silin, ekleyin, büyütün, nesne bulun ya da görüntüyü betimleyin.',
+  'Open or create a picture first.': 'Önce bir görüntü açın veya oluşturun.',
 };

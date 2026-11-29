@@ -353,4 +353,5 @@ export const zhCN: Record<string, string> = {
   'This ComfyUI is too old for the guided tasks.': '此 ComfyUI 版本过旧，无法使用引导式任务。',
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI 缺少此任务所需的节点或模型：生成 > 引导式 Comfy 任务会告诉你缺哪个。',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': '用 ComfyUI 中的 FormBridge 包擦除、添加、放大、查找对象或描述图片。',
+  'Open or create a picture first.': '请先打开或创建一张图片。',
 };
