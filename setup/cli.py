@@ -76,6 +76,7 @@ import base64
 import hmac
 import json
 import os
+import re
 import shutil
 import stat
 import sys
@@ -83,13 +84,74 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 URL = os.environ.get("FORMVIS_URL", f"http://127.0.0.1:{os.environ.get('FORMVIS_PORT', '').lstrip('0') or 8190}").rstrip("/")
+ROOT = Path(__file__).resolve().parent.parent
+KEY_FILE = "cli.key"
+KEY_HEADER = "X-Formvis-Cli-Key"
+KEY_SHAPE = re.compile(r"[A-Za-z0-9_-]{32,128}")
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+def engine_setting(name: str) -> str | None:
+    """A setting as the engine sees it: the environment first, else backend/.env, read with the same rules as
+    backend/app/core/config.py _load_env_file (an empty value is not a setting)."""
+    if os.environ.get(name):
+        return os.environ[name]
+    try:
+        lines = (ROOT / "backend" / ".env").read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    for entry in lines:
+        key, sep, value = entry.strip().partition("=")
+        if sep and not entry.strip().startswith("#") and key.strip() == name and value.strip():
+            return value.strip()
+    return None
+
+
+def data_folder() -> Path:
+    """The engine's data folder, found as backend/app/core/config.py data_dir finds it for an engine run from this
+    folder: FORMVIS_DATA_DIR, the portable folder (FORMVIS_PORTABLE=1), ~/Formvis when it is there, else the
+    platform's own folder; the first two from the environment or backend/.env. Nothing is made here."""
+    raw = engine_setting("FORMVIS_DATA_DIR")
+    if raw:
+        return Path(raw).expanduser()
+    if engine_setting("FORMVIS_PORTABLE") == "1":
+        return ROOT / "backend" / "FormvisData"
+    home = Path.home()
+    if (home / "Formvis").exists():
+        return home / "Formvis"
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "formvis"
+    if sys.platform.startswith("win"):
+        return Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming") / "formvis"
+    base = Path(os.environ.get("XDG_DATA_HOME") or ".")
+    return (base if base.is_absolute() else home / ".local" / "share") / "formvis"
+
+
+def cli_key() -> str | None:
+    """The key the running engine wrote for the command line (core/cli_key.py), read fresh on each call since the
+    engine makes a new one each time it starts. Sent only to an engine on this computer, and only a value of the
+    key's shape is read from the file; None when there is none, and the engine then asks as it does for any agent."""
+    if (urllib.parse.urlsplit(URL).hostname or "") not in LOOPBACK:
+        return None
+    try:
+        with open(data_folder() / KEY_FILE, "rb") as f:
+            value = f.read(129).decode("ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return value if KEY_SHAPE.fullmatch(value) else None
+
+
+def headers() -> dict:
+    key = cli_key()
+    return {"Content-Type": "application/json", "X-Formvis-Client": "formvis-cli", **({KEY_HEADER: key} if key else {})}
 
 
 def call(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(URL + path, data=data, method=method, headers={"Content-Type": "application/json", "X-Formvis-Client": "formvis-cli"})
+    req = urllib.request.Request(URL + path, data=data, method=method, headers=headers())
     wait = float(os.environ.get("FORMVIS_CLI_TIMEOUT") or 660)
     try:
         with urllib.request.urlopen(req, timeout=wait) as r:
@@ -815,6 +877,9 @@ def serve_request(method: str, params: dict, root: str | None):
         name, args = params.get("name"), params.get("arguments") or {}
         if not isinstance(name, str) or not isinstance(args, dict):
             raise RuntimeError("tool.call takes name and arguments.")
+        if name == "run_command":   # the same --yes rule as command.run: the engine does not ask the command line about it
+            returned = command_result(str(args.get("id", "")), args.get("params") or {}, bool(params.get("yes")))
+            return {"message": STEP["said"], "returned": returned}
         method, params = "", args
         tool_name = name
     elif method in TOOL_METHODS:
