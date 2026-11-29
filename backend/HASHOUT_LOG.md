@@ -2,6 +2,16 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The shared finder is 1.1.0: one Windows starter for npm, pnpm and bun shims · after 2.8.4, unreleased (services/agent_lookup.py VERSION, BATCH_ENDINGS, RUNNERS, REFUSAL, plain_name, batch_file, _runner, shim_target, cmd_safe, start_argv; setup/agents.py LOOKUP_HASHES; tests/test_agent_lookup_windows.py new; docs/AGENT_LOOKUP.md new)
+
+- Kind: fix · logged 2026-11-29.
+- Why: the family's copies of the finder had drifted into several different 1.0.2 files, and some apps kept the Windows hardening in wrappers of their own. 1.1.0 is the one canonical file, with the best of those copies, for every app to take unchanged.
+- Now: `batch_file` reads a name as Windows opens it (any letter case, trailing dots or spaces, a `::$DATA` stream name dropped) and `start_argv` uses it for the program and for what a shim names. Before, quoted exactly: `        if not words[0].lower().endswith((".cmd", ".bat")):` and `        if direct and not direct[0].lower().endswith((".cmd", ".bat")):`.
+- `shim_target` also follows pnpm shims (they set `NODE_PATH`, which is now allowed and not carried over) and bun shims (`bun` or the shim's own `bun.exe` in front of the script). The runner is read from the script lines and from `_prog`'s values; a shim whose lines name different runners, or whose `_prog` is anything but node or bun, is not followed. Before, `"%_prog%"` was taken as node without reading `_prog`. Removed, quoted exactly: `_SHIM_SCRIPT = re.compile(r'(?:^|&)[ \t]*@?(?:"%_prog%"|node|"%(?:~dp0|dp0%)\\?node\.exe")[ \t]+' + _DP0.format(ext="(?:js|cjs|mjs)") + r'[ \t]+%\*[ \t\r]*$', re.I | re.M)` and `_SHIM_OWN_VARS = frozenset({"dp0", "_prog", "pathext"})`.
+- `cmd_safe` keeps its character rule and adds the quoting rule FormWeb had: a program path with a space or tab keeps its quotes under `cmd /c` only when it is the one quoted word and holds no `@`, so such a path followed by a word with a space, a tab or an empty word is refused. The refusal text (`REFUSAL`) says to pass long or special text through standard input or a file.
+- `LOOKUP_HASHES` records `1.1.0`: `313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e`. `docs/AGENT_LOOKUP.md` says how other apps copy the file; a test holds it to the file's version and hash.
+- Seen: tests/test_agent_lookup_windows.py (runs on any system with `platform="win32"` and shims in a temporary folder) and tests/test_agent_lookup.py here on macOS. Not run: Windows itself, or a real pnpm or bun install.
+
 ## The command line is known by a key the engine writes, not by its name · after 2.8.3, unreleased (core/cli_key.py new; main.py lifespan; routers/mcp.py _from_cli; setup/cli.py ROOT, KEY_FILE, KEY_HEADER, engine_setting, data_folder, cli_key, headers, call, serve_request; tests/test_cli_key.py new; docs/MANUAL.md; .docs/wiki/Agents.md)
 
 - Kind: fix · logged 2026-11-29.
