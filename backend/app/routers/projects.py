@@ -254,6 +254,15 @@ class FolderBody(BaseModel):
     move: bool = False
 
 
+def _free_beside(folder: Path, stem: str, suffix: str) -> Path:
+    """`stem` in `folder`, or "stem (moved)", "stem (moved 2)" and on, the first name no file there has."""
+    for n in range(1, 1000):
+        dst = folder / (f"{stem}{suffix}" if n == 1 else f"{stem} (moved){suffix}" if n == 2 else f"{stem} (moved {n - 1}){suffix}")
+        if not dst.exists():
+            return dst
+    raise HTTPException(status_code=409, detail=f"Too many projects named {stem} in that folder; nothing more was moved.")
+
+
 @router.put("/folder")
 def set_folder(body: FolderBody) -> dict:
     """The library moved to `folder` (empty: back to the default): made if missing and tested writable; with `move`,
@@ -276,9 +285,7 @@ def set_folder(body: FolderBody) -> dict:
     if body.move and new.resolve() != old.resolve():
         import shutil
         for src in sorted(p for s in (EXT, *OLD_EXTS) for p in old.glob(f"*{s}")):
-            dst = new / src.name
-            if dst.exists():
-                dst = new / f"{src.stem} (moved){src.suffix}"
+            dst = _free_beside(new, src.stem, src.suffix)
             shutil.copy2(src, dst)
             if dst.stat().st_size != src.stat().st_size:
                 raise HTTPException(status_code=500, detail=f"{src.name} did not copy whole; nothing more was moved.")
