@@ -193,7 +193,7 @@ def dock_problems() -> list[str]:
 
 
 LOOKUP = ROOT / "backend" / "app" / "services" / "agent_lookup.py"
-LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "6afeb9842d8c3ea9bb6876697e1c9804a7e49f09c658d2ee5c6ed4213c6ba27d"}   # the family's record: the SHA-256 of the shared finder at each of its versions
+LOOKUP_HASHES = {"1.0.0": "252ea9bb9419d4990f174f91914f09800497bc69e98f849f5643bbf4217cc3f3", "1.0.1": "62667f9b68b7d101e1896ce617240424e33b7e498c560bc79d45f0ab26c77d51", "1.0.2": "39d837d87b04abab6a3439cf21be503a4f3a1516d1d9ef59e5cf29dc5caefd5e"}   # the family's record: the SHA-256 of the shared finder at each of its versions
 
 
 def lookup_problems() -> list[str]:

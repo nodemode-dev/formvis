@@ -363,29 +363,39 @@ class CommandLineRefused(OSError):
     """A word the Windows command interpreter would not pass through to the program as it is."""
 
 
-_SHIM_TARGET = re.compile(r'"%(?:~dp0|dp0%)\\?([^"%\r\n]+?\.(?:js|cjs|mjs|exe))"', re.I)
+_DP0 = r'"%(?:~dp0|dp0%)\\?([^"%\r\n]+?\.{ext})"'
+_SHIM_SCRIPT = re.compile(r'(?:^|&)[ \t]*@?(?:"%_prog%"|node|"%(?:~dp0|dp0%)\\?node\.exe")[ \t]+' + _DP0.format(ext="(?:js|cjs|mjs)") + r'[ \t]+%\*[ \t\r]*$', re.I | re.M)
+_SHIM_EXE = re.compile(r'(?:^|&)[ \t]*@?' + _DP0.format(ext="exe") + r'[ \t]+%\*[ \t\r]*$', re.I | re.M)
+_SHIM_SETS = re.compile(r'\bset[ \t]+"?([A-Za-z_]\w*)=', re.I)
+_SHIM_OWN_VARS = frozenset({"dp0", "_prog", "pathext"})
 _CMD_SPECIAL = frozenset("&|<>^()")
 _CMD_REFUSED = re.compile(r"[\x00-\x1f\x7f%]")
 
 
+def _beside(folder: Path, rel: str) -> Path:
+    return folder.joinpath(*[part for part in rel.replace("\\", "/").split("/") if part])
+
+
 def shim_target(shim: str, env: dict | None = None) -> list[str] | None:
     """The program an npm .cmd shim runs (its script with node, or its .exe), so it can be started without the command
-    interpreter; None when the file is not such a shim or its target is missing."""
+    interpreter; None when the file is not such a shim (it sets anything of its own, or hands %* to anything else) or
+    its target is missing."""
     env = os.environ if env is None else env
     folder = Path(shim).parent
     try:
         text = Path(shim).read_text(encoding="utf-8", errors="replace")[:65536]
     except OSError:
         return None
-    for rel in _SHIM_TARGET.findall(text):
-        target = folder.joinpath(*[part for part in rel.replace("\\", "/").split("/") if part])
-        if target.name.lower() == "node.exe" or not target.is_file():
-            continue
-        if target.suffix.lower() == ".exe":
-            return [str(target)]
+    if any(name.lower() not in _SHIM_OWN_VARS for name in _SHIM_SETS.findall(text)):
+        return None
+    scripts = [_beside(folder, rel) for rel in _SHIM_SCRIPT.findall(text)]
+    exes = [_beside(folder, rel) for rel in _SHIM_EXE.findall(text)]
+    if scripts and not exes and len(set(scripts)) == 1 and scripts[0].is_file():
         node = folder / "node.exe"
         found = str(node) if node.is_file() else shutil.which("node", path=env.get("PATH", ""))
-        return [found, str(target)] if found else None
+        return [found, str(scripts[0])] if found else None
+    if exes and not scripts and len(set(exes)) == 1 and exes[0].name.lower() != "node.exe" and exes[0].is_file():
+        return [str(exes[0])]
     return None
 
 

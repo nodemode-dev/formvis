@@ -213,3 +213,27 @@ def test_on_windows_a_program_path_with_a_space_is_read_as_the_command_interpret
     with pytest.raises(agent_lookup.CommandLineRefused):
         agent_lookup.start_argv(["C:\\Users\\A B\\npm\\codex.cmd", "--", "red & blue"], {}, "win32")
     assert agent_lookup.start_argv(["C:\\Users\\A B\\npm\\codex.cmd", "--version"], {}, "win32")[-1] == "--version"
+
+
+def test_on_windows_an_older_npm_shim_starts_its_script_with_node(tmp_path):
+    shim = tmp_path / "codex.cmd"
+    shim.write_text('@IF EXIST "%~dp0\\node.exe" (\r\n  "%~dp0\\node.exe"  "%~dp0\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n'
+                    ') ELSE (\r\n  @SETLOCAL\r\n  @SET PATHEXT=%PATHEXT:;.JS;=;%\r\n  node  "%~dp0\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n)\r\n')
+    script = tmp_path / "node_modules" / "@openai" / "codex" / "bin" / "codex.js"
+    script.parent.mkdir(parents=True)
+    script.write_text("")
+    (tmp_path / "node.exe").write_text("")
+    assert agent_lookup.start_argv([str(shim), TYPED], {}, "win32") == [str(tmp_path / "node.exe"), str(script), TYPED]
+
+
+def test_on_windows_a_launcher_that_sets_its_own_variables_is_not_read_as_a_shim(tmp_path):
+    shim = tmp_path / "bin" / "agy.cmd"
+    shim.parent.mkdir()
+    shim.write_text('@echo off\r\nsetlocal\r\nset ELECTRON_RUN_AS_NODE=1\r\n"%~dp0..\\App.exe" "%~dp0..\\resources\\app\\out\\cli.js" %*\r\nendlocal\r\n')
+    (tmp_path / "App.exe").write_text("")
+    (tmp_path / "resources" / "app" / "out").mkdir(parents=True)
+    (tmp_path / "resources" / "app" / "out" / "cli.js").write_text("")
+    assert agent_lookup.shim_target(str(shim), {}) is None
+    assert agent_lookup.start_argv([str(shim), "--version"], {"COMSPEC": "C:\\Windows\\cmd.exe"}, "win32")[:2] == ["C:\\Windows\\cmd.exe", "/c"]
+    shim.write_text('@echo off\r\n"%~dp0..\\App.exe" "%~dp0..\\resources\\app\\out\\cli.js" %*\r\n')
+    assert agent_lookup.shim_target(str(shim), {}) is None
