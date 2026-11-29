@@ -2,6 +2,12 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## A library save compares names without letter case · after 2.8.3, unreleased (io/library-names.ts sameLibraryName, libraryHas; app.ts saveCore, the Save a Copy path)
+
+- Kind: fix · logged 2026-11-29.
+- macOS and Windows file systems treat `Poster.fvd` and `poster.fvd` as one file, and the engine's `/projects/save` with no base version replaces what is there. Removed from both places, quoted: `const taken = (await api.library().catch(() => [])).some((i) => i.name === name);`. Save to Library now uses `libraryHas(items, name, p.libraryName ?? null)` (the document's own project is not counted), and Save a Copy `libraryHas(items, name)`; both compare NFC lower case.
+- Seen: `src/io/library-names.test.ts` and `tsc --noEmit`. Not seen in a window.
+
 ## The menu bar's menus open under the bar and are at most three quarters of the window tall · _v2.8.3 (ui/menu.ts MENU_SHARE, MENU_PAD, menuCap, PopupMenu.floor, PopupMenu.openUnder, PopupMenu.openBeside, MenuBar.open)
 
 - Kind: fix · logged 2026-11-28 · a person on Linux reported that menus taller than the screen cover the File menu bar (File and View in a 1080-pixel window).

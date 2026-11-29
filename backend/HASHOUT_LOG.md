@@ -2,6 +2,16 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Hardening of the ComfyUI reads, the agent seal, the agent file writes, the library move and the Windows starter · after 2.8.3, unreleased (routers/comfyui.py status, last_graph, upscale_models_route, job, image; core/seal.py SEALED, EARLIER, check; services/agents.py _load; routers/mcp.py _convert, _run; routers/projects.py _free_beside, set_folder; services/agent_lookup.py shim_target, cmd_safe, start_argv, VERSION; setup/agents.py LOOKUP_HASHES)
+
+- Kind: fix · logged 2026-11-29.
+- **ComfyUI.** The GET routes that reach a ComfyUI server (`/status`, `/graph`, `/upscale-models`, `/job/{job}`, `/image`) attach the sign-in saved in Preferences > Plugins, and GETs pass `WindowKeyGuard`. Each now calls `window_key.require(request)`; the window already sends the key on every request. `upscale_models(target)` stays a plain function for `/upscale`, and the route is `upscale_models_route`.
+- **Seal.** `SEALED` is `("policies", "allowed", "limits", "blocked")`. `check` returns `broken` for a seal that is there and does not match, whatever the values; before, it returned `unsealed` unless `allowed` or a policy was loosened, so a change to Blocked or to the folder limits stood with no note. A file sealed over the earlier three fields (`EARLIER`) reads as `earlier`, and `_load` saves it again so it carries the new seal.
+- **Agent file writes.** `convert_file`, `export_image`, `save_project`, `export_mask`, `export_layer` and `timeline_render` wrote with `path.write_bytes(blob)` (and `dst.write_bytes(blob)`), which empties the file first. They now use `projects._write_atomic`, as the window's saves in `io.py` do.
+- **Library move.** `set_folder` with `move` tried `name` and then `name (moved)`, and `shutil.copy2` replaced a `name (moved)` already there. Removed, quoted: `dst = new / src.name` / `if dst.exists():` / `dst = new / f"{src.stem} (moved){src.suffix}"`. `_free_beside` goes on to `(moved 2)` and on.
+- **Windows starter (finder 1.0.2).** `start_argv` put `cmd.exe /c` in front of every .cmd or .bat. Removed, quoted: `return [env.get("COMSPEC") or "cmd.exe", "/c", *words] if words[0].lower().endswith((".cmd", ".bat")) else words`. Now `shim_target` reads an npm shim and returns its node script with `node.exe` beside it (or `node` on PATH), or its .exe, and that is started directly. Otherwise `cmd_safe` refuses a word with a control character or `%`, and a line where one of `& | < > ^ ( )` is outside quotes in any of the ways cmd.exe may read it (as given, with its first and last quote taken off, and the arguments alone as a batch file's `%*` reads them). `CommandLineRefused` is an `OSError`, so the routes answer with their "could not start" message.
+- Seen: the engine tests for each part, here on macOS. Not run: Windows.
+
 ## The rpm carries the launcher and the library check, as the deb does · 2.8.2 (src-tauri/tauri.conf.json `bundle.linux.rpm`)
 
 - Kind: fix · logged 2026-11-26 · asked after a Linux tester's FormVis, installed from its rpm, closed right after starting.
