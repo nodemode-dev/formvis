@@ -4,6 +4,17 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.8.4 · 2026-11-29
+
+A long menu now shows that it has more options below.
+
+- On Linux, Windows and in the browser, a menu of the menu bar that is longer than the room for it fades out its bottom rows and shows a small pill with a down arrow, so it is clear the menu scrolls.
+- The fade and the pill go when you reach the last row, and fade back in when you scroll up again.
+- Submenus of the menu bar's menus show the same hint when they are cut off. Menus that fit show nothing.
+- When you move through a long menu with the arrow keys, the selected row stays above the fade.
+- Right-click menus (on layers, tabs, guides and the canvas) no longer cover the menu bar in a small window. They still open at the pointer, are at most three quarters of the window tall, and show the same fade and pill when they have more rows below.
+- The three browser demos are built again at this version.
+
 ## 2.8.3 · 2026-11-29
 
 The menus of the menu bar no longer cover the menu bar.
