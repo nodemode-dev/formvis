@@ -140,3 +140,19 @@ def test_a_risky_command_through_tool_call_still_needs_yes(monkeypatch):
     assert sent == []
     cli.serve_request("tool.call", {"name": "run_command", "arguments": {"id": "file.revert"}, "yes": True}, None)
     assert sent == ["run_command"]
+
+
+def test_the_command_line_reads_the_data_folder_set_in_the_engine_env_file(tmp_path, monkeypatch):
+    for name in ("FORMVIS_DATA_DIR", "FORMVIS_PORTABLE"):
+        monkeypatch.delenv(name, raising=False)
+    root = tmp_path / "repo"
+    (root / "backend").mkdir(parents=True)
+    chosen = tmp_path / "chosen"
+    (root / "backend" / ".env").write_text(f"# local settings\nFORMVIS_PORTABLE=\nFORMVIS_DATA_DIR = {chosen}\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "ROOT", root)
+    assert cli.data_folder() == chosen
+    monkeypatch.setenv("FORMVIS_DATA_DIR", str(tmp_path / "from-env"))
+    assert cli.data_folder() == tmp_path / "from-env"
+    monkeypatch.delenv("FORMVIS_DATA_DIR")
+    (root / "backend" / ".env").write_text("FORMVIS_PORTABLE=1\n", encoding="utf-8")
+    assert cli.data_folder() == root / "backend" / "FormvisData"

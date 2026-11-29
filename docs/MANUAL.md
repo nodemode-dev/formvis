@@ -697,8 +697,8 @@ other modes and depths its menu items are off, with the reason as their tooltip.
   reverse runs only with `--yes`, from `run`, `process` and `serve` alike). Everything else it does is asked about as
   for any other program, and Blocked and Deny still refuse it. A program that only calls itself formvis-cli, without
   the key, is treated like any other. The key is sent only to an engine on this computer and is found in the data
-  folder the engine uses (`FORMVIS_DATA_DIR` when you set one); with no key the command line still works and is
-  asked about like any other program.
+  folder the engine uses (`FORMVIS_DATA_DIR` when you set one, in the environment or in `backend/.env`); with no key
+  the command line still works and is asked about like any other program.
 - The window has to be open (`./formvis boot`); with Outside agents on Ask (Preferences > Plugins) formvis asks you in
   the window when a command arrives that needs it. Or add `--headless` to
   `list`, `describe`, `run`, `process`, `batch`, `droplet`, `serve` or `convert`: a window with no screen (Playwright's Chromium,

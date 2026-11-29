@@ -94,14 +94,30 @@ KEY_SHAPE = re.compile(r"[A-Za-z0-9_-]{32,128}")
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 
 
+def engine_setting(name: str) -> str | None:
+    """A setting as the engine sees it: the environment first, else backend/.env, read with the same rules as
+    backend/app/core/config.py _load_env_file (an empty value is not a setting)."""
+    if os.environ.get(name):
+        return os.environ[name]
+    try:
+        lines = (ROOT / "backend" / ".env").read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    for entry in lines:
+        key, sep, value = entry.strip().partition("=")
+        if sep and not entry.strip().startswith("#") and key.strip() == name and value.strip():
+            return value.strip()
+    return None
+
+
 def data_folder() -> Path:
     """The engine's data folder, found as backend/app/core/config.py data_dir finds it for an engine run from this
     folder: FORMVIS_DATA_DIR, the portable folder (FORMVIS_PORTABLE=1), ~/Formvis when it is there, else the
-    platform's own folder. Nothing is made here."""
-    raw = os.environ.get("FORMVIS_DATA_DIR")
+    platform's own folder; the first two from the environment or backend/.env. Nothing is made here."""
+    raw = engine_setting("FORMVIS_DATA_DIR")
     if raw:
         return Path(raw).expanduser()
-    if os.environ.get("FORMVIS_PORTABLE") == "1":
+    if engine_setting("FORMVIS_PORTABLE") == "1":
         return ROOT / "backend" / "FormvisData"
     home = Path.home()
     if (home / "Formvis").exists():
