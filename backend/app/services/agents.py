@@ -55,16 +55,19 @@ def _restrict() -> None:
 
 
 def _apply(data: dict) -> bool:
-    """Applies a stored choice; returns whether it is in the earlier seal format and should be sealed again."""
+    """Applies a stored choice; returns whether it is in the earlier seal format and should be sealed again. The earlier
+    seal does not cover blocked, so a file in that format keeps the restrictive values for blocked and allowed until it
+    is sealed again; its policies and limits, which that seal covers, stand."""
     if not isinstance(data, dict):
         raise ValueError("the stored agent choice is not an object")
     state = seal.check(data)
     _seal["state"] = state
     broken = state == "broken"
+    restrict = broken or state == "earlier"
     policies = data.get("policies") or {}
     _policies.update({str(k): ("ask" if broken and v == "allow" else v) for k, v in policies.items() if v in POLICIES})
-    _stored["allowed"] = False if broken else data.get("allowed") if isinstance(data.get("allowed"), bool) else None
-    _stored["blocked"] = True if broken else data.get("blocked") is True
+    _stored["allowed"] = False if restrict else data.get("allowed") if isinstance(data.get("allowed"), bool) else None
+    _stored["blocked"] = True if restrict else data.get("blocked") is True
     saved = data.get("limits") or {}
     _limits["roots"] = [str(r) for r in saved.get("roots", []) if isinstance(r, str) and r.strip()][:32]
     for key, (low, high) in LIMIT_RANGES.items():

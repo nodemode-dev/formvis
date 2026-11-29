@@ -236,15 +236,107 @@ def test_a_hand_edit_of_the_agent_folders_is_caught(agents, path):
     assert agents.state()["sealBroken"] is True
 
 
+def _as_written_before_versions(path):
+    """Turns the stored choice into one sealed in the earlier format, by a keychain that never sealed a versioned file."""
+    import keyring
+
+    key = seal._load(False)
+    keyring.get_keyring().store.pop((seal.SERVICE, seal.RECORD), None)
+    seal.reset()
+    _edit(path, lambda s: (s.pop(seal.VERSION_FIELD), s.update(seal=seal.digest(s, key, seal.EARLIER))))
+    return key
+
+
 @_with_memory_keychain
 def test_a_choice_sealed_before_blocked_was_sealed_stands_and_is_sealed_again(agents, path):
     agents.set_policy("Codex", "allow")
-    key = seal._load(False)
-    _edit(path, lambda s: (s.pop(seal.VERSION_FIELD), s.update(seal=seal.digest(s, key, seal.EARLIER))))
+    key = _as_written_before_versions(path)
     _reload(agents)
     assert agents.state()["seal"] == "ok" and agents.policy_of("Codex") == "allow"
     resealed = json.loads(path.read_text())
     assert resealed[seal.VERSION_FIELD] == seal.VERSION and resealed["seal"] == seal.digest(resealed, key)
+
+
+@_with_memory_keychain
+def test_a_choice_in_the_earlier_format_keeps_blocked_and_allowed_restrictive(agents, path):
+    agents.set_policy("Codex", "allow")
+    key = _as_written_before_versions(path)
+    _edit(path, lambda s: (s.update(blocked=False, allowed=True), s.update(seal=seal.digest(s, key, seal.EARLIER))))
+    _reload(agents)
+    state = agents.state()
+    assert state["blocked"] is True and state["allowed"] is False and agents.policy_of("Codex") == "allow"
+    resealed = json.loads(path.read_text())
+    assert resealed["blocked"] is True and resealed["allowed"] is False and seal.check(resealed) == "ok"
+
+
+@_with_memory_keychain
+def test_the_earlier_format_is_refused_once_a_versioned_choice_was_sealed(agents, path):
+    import keyring
+
+    agents.set_policy("Codex", "allow")
+    assert keyring.get_keyring().store.get((seal.SERVICE, seal.RECORD))
+    key = seal._load(False)
+    _edit(path, lambda s: (s.pop(seal.VERSION_FIELD), s.update(seal=seal.digest(s, key, seal.EARLIER))))
+    seal.reset()
+    _reload(agents)
+    state = agents.state()
+    assert state["sealBroken"] is True and state["blocked"] is True and state["allowed"] is False
+    assert agents.policy_of("Codex") == "ask"
+
+
+@_with_memory_keychain
+def test_a_choice_with_its_seal_removed_is_broken_once_a_seal_key_exists(agents, path):
+    agents.set_blocked(True)
+    agents.set_limits({"roots": [str(path.parent / "work")]})
+    _edit(path, lambda s: (s.pop(seal.FIELD), s.pop(seal.VERSION_FIELD)))
+    _reload(agents)
+    state = agents.state()
+    assert state["sealBroken"] is True and state["blocked"] is True and state["allowed"] is False
+
+
+RESTRICTIVE = {"policies": {"Codex": "ask"}, "allowed": None, "limits": {"roots": ["/work"]}, "blocked": True}
+
+
+def test_an_unsealed_choice_is_broken_once_a_seal_key_exists():
+    import keyring
+
+    with _memory_seal():
+        keyring.set_password(seal.SERVICE, seal.ACCOUNT, "ab" * 32)
+        seal.reset()
+        assert seal.check(RESTRICTIVE) == "broken"
+
+
+def test_an_unsealed_choice_is_broken_once_a_versioned_choice_was_sealed():
+    import keyring
+
+    with _memory_seal():
+        keyring.set_password(seal.SERVICE, seal.RECORD, str(seal.VERSION))
+        seal.reset()
+        assert seal.check(RESTRICTIVE) == "broken"
+
+
+@pytest.mark.parametrize("change", [{"blocked": False}, {"blocked": None}, {"blocked": "yes"}, {"limits": {"roots": []}}, {"limits": {}},
+                                    {"limits": {"roots": ["  "]}}, {"limits": {"roots": "/work"}}, {"limits": {"roots": ["/work", 3]}},
+                                    {"limits": {"roots": [f"/w{i}" for i in range(33)]}}, {"limits": None}])
+def test_an_unsealed_choice_that_lets_more_through_is_broken(change):
+    with _memory_seal():
+        assert seal.check(RESTRICTIVE) == "unsealed"
+        assert seal.check({**RESTRICTIVE, **change}) == "broken"
+        without_blocked = {k: v for k, v in RESTRICTIVE.items() if k != "blocked"}
+        assert seal.check(without_blocked) == "broken"
+
+
+def test_a_versioned_choice_that_checks_records_that_one_was_sealed():
+    import keyring
+
+    with _memory_seal():
+        signed = seal.sign(RESTRICTIVE)
+        store = keyring.get_keyring().store
+        assert store.pop((seal.SERVICE, seal.RECORD)) == str(seal.VERSION)
+        seal.reset()
+        assert seal.check(signed) == "ok" and store[(seal.SERVICE, seal.RECORD)] == str(seal.VERSION)
+        earlier = {k: v for k, v in signed.items() if k != seal.VERSION_FIELD}
+        assert seal.check({**earlier, seal.FIELD: seal.digest(earlier, seal._load(False), seal.EARLIER)}) == "broken"
 
 
 @_with_memory_keychain

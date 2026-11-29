@@ -627,8 +627,9 @@ other modes and depths its menu items are off, with the reason as their tooltip.
 - Only the formvis window can change what agents may do, answer their questions and approvals, or use the terminal
   dock: the engine gives the window a key when it starts and refuses those requests from anything else ("Only the
   formvis window can do this"). The saved choice is sealed; if the file is changed outside formvis, the choice reads as
-  Ask again and formvis says so once. formvis's own command line (`./formvis cli`, `./formvis headless`) is asked
-  about like any other outside agent.
+  Ask again and formvis says so once. A choice saved in the older sealed format is sealed again the first time a
+  newer formvis starts, with Outside agents set to Blocked; set it back in Preferences > Plugins if you had it open.
+  formvis's own command line (`./formvis cli`, `./formvis headless`) is asked about like any other outside agent.
 
 ## Terminal
 
