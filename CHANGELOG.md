@@ -4,6 +4,18 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.9.0 · 2026-11-29
+
+Guided Comfy tasks: erase, add, upscale, find an object or describe the picture with ready-made graphs in your own ComfyUI.
+
+- Generate > Guided Comfy Task runs a task from the Comfy-FormBridge-Suite pack in ComfyUI: put the pack in ComfyUI's custom_nodes folder and restart ComfyUI. No key and no cost.
+- Erase and Add paint the area you selected and land as a layer masked to it, in one undo step. Upscale opens a new document when the size changes. Find an object turns the mask it finds into your selection, and Describe puts its words in the prompt.
+- The dialog says in plain words what a task still needs (a node pack, nodes, or a model with its size, source and folder) before you run it, and tasks that are not ready are marked "(not ready)".
+- A bar and a preview show progress while it runs. Cancel stops it in ComfyUI, Retry with another seed runs it again with a new seed, and a task that ran before comes back at once.
+- Generative Fill and Upscale list the guided tasks among their models, and the Generate panel has a Guided Comfy Task button.
+- Generate > Check the FormBridge Pack says whether the pack answers, with its version and your device, or why it cannot be used.
+- Agents get comfy_bridge_status and comfy_bridge_workflows to read what the pack offers, and comfy_bridge_run, which asks you first, to run a task on the open picture (143 tools now).
+
 ## 2.8.5 · 2026-11-29
 
 Hardening of how outside agents and formvis's own command line reach the engine, safer file writes, and two fixes to library names.
