@@ -1,0 +1,3 @@
+flatbuffers 25.12.19 carries no licence file in its distribution, so its text is not here.
+Licence (from its metadata): Apache 2.0
+Source: https://google.github.io/flatbuffers/

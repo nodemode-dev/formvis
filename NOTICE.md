@@ -879,7 +879,7 @@ The Linux AppImage that `tauri build` makes (`"targets": "all"`) bundles the sys
 
 ## Keeping this file current
 
-The licence texts themselves are in `licenses/` at the repository root, bundled into every installer through `bundle.resources` in `src-tauri/tauri.conf.json`; `setup/collect_licenses.py` regenerates them (see `licenses/README.md`). flatbuffers, antlr4-python3-runtime and cuda-toolkit ship no licence file in their wheels, so their texts are not in that folder yet.
+The licence texts themselves are in `licenses/` at the repository root, bundled into every installer through `bundle.resources` in `src-tauri/tauri.conf.json`; `setup/collect_licenses.py` regenerates them and `setup/collect_licenses.py --check` (run in CI) fails when one is missing (see `licenses/README.md`). The Rust crates are in `licenses/rust-crates.txt` with each crate's own licence files; the Python interpreter's licence is `licenses/python-runtime/LICENSE.txt`, and `licenses/ffmpeg.txt` points to the downloaded FFmpeg build's own notices and LGPL text. flatbuffers, antlr4-python3-runtime and cuda-toolkit ship no licence file in their wheels, so their texts are not in that folder; flatbuffers' folder records its licence and source instead.
 
 After any dependency change, regenerate the tables above:
 

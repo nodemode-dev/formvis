@@ -96,6 +96,8 @@ jobs:
             backend/requirements-test.txt
       - name: Engine and test dependencies
         run: pip install -r backend/requirements.txt -r backend/requirements-test.txt
+      - name: Licence texts cover what ships
+        run: python setup/collect_licenses.py --check
       - name: Engine tests, family layers included (no network, model tests skip)
         working-directory: backend
         run: python -m pytest -q -rs -p no:cacheprovider tests

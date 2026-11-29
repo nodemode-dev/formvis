@@ -2,6 +2,15 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## licenses/ covers every crate, the Python runtime and the downloaded FFmpeg, and CI checks it · after 2.8.4, unreleased (setup/collect_licenses.py HAND_KEPT, RUST_FILE, FFMPEG_FILE, FFMPEG_NOTE, NO_FILE, dist_licence, dist_source, copy_dist, do_python, do_npm, do_rust, do_runtime, check, main; setup/licenses_rust.py new; tests/test_licence_texts.py new; licenses/; NOTICE.md; .github/workflows/ci.yml test job)
+
+- Kind: fix · logged 2026-11-29.
+- Why: the crate pages made with cargo-about on 2026-10-19 had fallen behind the lock files (25 crates of the shell and 137 of the renderer's lock file were not on them), fzstd and opentype.js shipped in the window with no folder under licenses/npm, and nothing said so. The Python interpreter's own licence and the FFmpeg build the engine downloads were not in the folder either.
+- Now: `do_rust` writes `licenses/rust-crates.txt` (setup/licenses_rust.py): every registry crate reachable from `formvis` and `formvis-render` in their Cargo.lock files, every target, with each crate's licence files from the cargo registry (and folders named in FORMVIS_CRATE_SOURCES), shared texts printed once; a crate with no file, or with no source here, is listed with its SPDX licence and repository and a note. 658 crates, 69 of them carry no licence file. The two HTML pages, `src-tauri/about.toml` and `src-tauri/about.hbs` are removed. `do_runtime` copies the interpreter's LICENSE.txt to `licenses/python-runtime/` and writes `licenses/ffmpeg.txt` for release `RELEASE` of `app/ffmpeg_record.py`.
+- `do_python` no longer empties `licenses/python` and `licenses/python-ml` first: each package's folder is replaced on its own, so packages collected on another system or with the ML extras stay; `pillow-heif` (written by hand) is left alone. A package with no licence file gets `NO-LICENCE-FILE.txt` with its licence and source (flatbuffers now); npm does the same.
+- `--check` fails on a package installed from backend/requirements.txt, an npm production package of package-lock.json, or a crate of either Cargo.lock that has no texts, on a crate listed that is no longer locked, and on a missing runtime licence or an FFmpeg note for another release. The CI test job runs it before the engine tests. `tests/test_licence_texts.py` (4) runs it and checks that it names what is taken away.
+- Regenerated here: python (macOS venv; ml-dtypes, numpy and tifffile texts changed), npm, rust (65 crates for other systems were read from their crates.io archives), runtime. Not regenerated: python-ml (the ML extras are not installed here).
+
 ## The shared finder is 1.1.0: one Windows starter for npm, pnpm and bun shims · after 2.8.4, unreleased (services/agent_lookup.py VERSION, BATCH_ENDINGS, RUNNERS, REFUSAL, plain_name, batch_file, _runner, shim_target, cmd_safe, start_argv; setup/agents.py LOOKUP_HASHES; tests/test_agent_lookup_windows.py new; docs/AGENT_LOOKUP.md new)
 
 - Kind: fix · logged 2026-11-29.
