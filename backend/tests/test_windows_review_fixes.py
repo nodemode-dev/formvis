@@ -90,3 +90,30 @@ def test_a_new_file_converts_with_no_window(tmp_path, monkeypatch):
 def test_convert_file_says_when_it_needs_the_window():
     tool = next(t for t in M.TOOLS if t["name"] == "convert_file")
     assert "fails at once when no window is open" in tool["description"]
+
+
+def test_a_write_that_fails_part_way_leaves_the_file_it_replaces(tmp_path, monkeypatch):
+    import errno
+    import pathlib
+
+    from PIL import Image
+
+    src, dst = tmp_path / "in.png", tmp_path / "out.jpg"
+    Image.new("RGB", (4, 3), (200, 10, 10)).save(src)
+    dst.write_bytes(b"the earlier picture")
+
+    def full_disk(*_args, **_kwargs):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    def half_written(self, data):
+        with open(self, "wb") as out:
+            out.write(data[: len(data) // 2])
+        full_disk()
+
+    monkeypatch.setattr(pathlib.Path, "write_bytes", half_written)
+    monkeypatch.setattr(os, "fsync", full_disk)
+    monkeypatch.setattr(agents, "policy_of", lambda client: "allow")
+    out = asyncio.run(M._agent_call("test-agent", "convert_file", {"path": str(src), "output_path": str(dst), "overwrite": True}))
+    assert out["isError"]
+    assert dst.read_bytes() == b"the earlier picture"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["in.png", "out.jpg"]

@@ -2,6 +2,12 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## A library save compares names without letter case · after 2.8.4, unreleased (io/library-names.ts sameLibraryName, libraryHas; app.ts saveCore, the Save a Copy path)
+
+- Kind: fix · logged 2026-11-29.
+- macOS and Windows file systems treat `Poster.fvd` and `poster.fvd` as one file, and the engine's `/projects/save` with no base version replaces what is there. Removed from both places, quoted: `const taken = (await api.library().catch(() => [])).some((i) => i.name === name);`. Save to Library now uses `libraryHas(items, name, p.libraryName ?? null)` (the document's own project is not counted), and Save a Copy `libraryHas(items, name)`; both compare NFC lower case with the ends trimmed, as the engine trims a library name.
+- Seen: `src/io/library-names.test.ts` and `tsc --noEmit`. Not seen in a window.
+
 ## Right-click menus keep under the menu bar, take the same cap and show the same hint · _v2.8.4 (ui/menu.ts barFloor, PopupMenu.openAt, PopupMenu.floor, showMore)
 
 - Kind: fix · logged 2026-11-29 · the owner saw the layer right-click menu in a 1280 by 800 window fill the window from top 4, over the menu bar and the title, and asked for it in 2.8.4.

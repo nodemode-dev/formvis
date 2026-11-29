@@ -164,3 +164,93 @@ def test_opening_a_tab_for_a_missing_or_broken_program_answers_with_the_sentence
     res = client.post("/api/terminal/agent", json={"kind": "antigravity"})
     assert res.status_code == 404 and res.json()["detail"].startswith("Antigravity was not found. Looked in: PATH (/usr/bin:/bin:/usr/sbin:/sbin); ")
     assert set(agent_programs.PROGRAMS) == {"codex", "cursor", "antigravity"} and agent_programs.TABS == ("codex", "cursor", "antigravity")
+
+
+NPM_SHIM = ('@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\nIF EXIST "%dp0%\\node.exe" (\r\n'
+            '  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\n'
+            'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n')
+TYPED = 'Remove the "red car & del /q *.png'
+
+
+def test_on_windows_an_npm_shim_starts_its_script_with_node_and_no_command_interpreter(tmp_path):
+    shim = tmp_path / "claude.cmd"
+    shim.write_text(NPM_SHIM)
+    script = tmp_path / "node_modules" / "@anthropic-ai" / "claude-code" / "cli.js"
+    script.parent.mkdir(parents=True)
+    script.write_text("")
+    node = tmp_path / "node.exe"
+    node.write_text("")
+    argv = agent_lookup.start_argv([str(shim), "--", TYPED], {"COMSPEC": "C:\\Windows\\cmd.exe"}, "win32")
+    assert argv == [str(node), str(script), "--", TYPED]
+    node.unlink()
+    elsewhere = tmp_path / "bin"
+    elsewhere.mkdir()
+    stand_in(elsewhere / "node")
+    assert agent_lookup.start_argv([str(shim), "--version"], {"PATH": str(elsewhere)}, "win32") == [str(elsewhere / "node"), str(script), "--version"]
+
+
+def test_on_windows_an_old_style_shim_to_an_exe_starts_the_exe(tmp_path):
+    shim = tmp_path / "tool.cmd"
+    shim.write_text('@"%~dp0\\vendor\\tool.exe" %*\r\n')
+    (tmp_path / "vendor").mkdir()
+    (tmp_path / "vendor" / "tool.exe").write_text("")
+    assert agent_lookup.start_argv([str(shim), "a b"], {}, "win32") == [str(tmp_path / "vendor" / "tool.exe"), "a b"]
+
+
+@pytest.mark.parametrize("word", [TYPED, "50% brighter", "two\nlines", "tab\there", "del\x7f", "a&b", "x|y", "<in", "out>", "caret^", "(group)",
+                                  "wow!", 'say "hi"', '"quoted & safe"', "make the sky blue & the sea green", "keep (this) as it is",
+                                  claude_code.inapp_mcp_config(8190)])
+def test_on_windows_a_word_with_a_command_interpreter_character_is_refused_quoted_or_not(word):
+    with pytest.raises(agent_lookup.CommandLineRefused, match="standard input or a file"):
+        agent_lookup.start_argv(["C:\\npm\\codex.cmd", "--", word], {"COMSPEC": "C:\\Windows\\cmd.exe"}, "win32")
+
+
+@pytest.mark.parametrize("word", ["plain", "two words", "--flag=value", "C:\\Users\\A B\\file.txt", "a,b;c", "it's fine"])
+def test_on_windows_plain_words_still_go_through_the_command_interpreter(word):
+    argv = agent_lookup.start_argv(["C:\\npm\\codex.cmd", "--", word], {"COMSPEC": "C:\\Windows\\cmd.exe"}, "win32")
+    assert argv == ["C:\\Windows\\cmd.exe", "/c", "C:\\npm\\codex.cmd", "--", word]
+
+
+def test_on_windows_the_program_path_is_held_to_the_same_rule():
+    assert agent_lookup.start_argv(["C:\\Users\\A B\\npm\\codex.cmd", "--version"], {}, "win32")[-1] == "--version"
+    for path in ("C:\\Program Files (x86)\\tool\\tool.cmd", "C:\\100%\\tool.cmd", "C:\\a&b\\tool.bat"):
+        with pytest.raises(agent_lookup.CommandLineRefused, match="path of this program"):
+            agent_lookup.start_argv([path, "--version"], {}, "win32")
+
+
+def test_on_windows_a_shim_whose_node_is_itself_a_batch_file_is_not_started_directly(tmp_path, monkeypatch):
+    shim = tmp_path / "codex.cmd"
+    shim.write_text(NPM_SHIM)
+    script = tmp_path / "node_modules" / "@anthropic-ai" / "claude-code" / "cli.js"
+    script.parent.mkdir(parents=True)
+    script.write_text("")
+    node_cmd = str(tmp_path / "elsewhere" / "node.cmd")
+    monkeypatch.setattr(agent_lookup.shutil, "which", lambda name, path=None: node_cmd if name == "node" else None)
+    assert agent_lookup.shim_target(str(shim), {}) == [node_cmd, str(script)]
+    with pytest.raises(agent_lookup.CommandLineRefused):
+        agent_lookup.start_argv([str(shim), "--", TYPED], {}, "win32")
+    assert agent_lookup.start_argv([str(shim), "--version"], {"COMSPEC": "cmd.exe"}, "win32") == ["cmd.exe", "/c", str(shim), "--version"]
+
+
+def test_on_windows_an_older_npm_shim_starts_its_script_with_node(tmp_path):
+    shim = tmp_path / "codex.cmd"
+    shim.write_text('@IF EXIST "%~dp0\\node.exe" (\r\n  "%~dp0\\node.exe"  "%~dp0\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n'
+                    ') ELSE (\r\n  @SETLOCAL\r\n  @SET PATHEXT=%PATHEXT:;.JS;=;%\r\n  node  "%~dp0\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n)\r\n')
+    script = tmp_path / "node_modules" / "@openai" / "codex" / "bin" / "codex.js"
+    script.parent.mkdir(parents=True)
+    script.write_text("")
+    (tmp_path / "node.exe").write_text("")
+    assert agent_lookup.start_argv([str(shim), TYPED], {}, "win32") == [str(tmp_path / "node.exe"), str(script), TYPED]
+
+
+def test_on_windows_a_launcher_that_sets_its_own_variables_is_not_read_as_a_shim(tmp_path):
+    shim = tmp_path / "bin" / "agy.cmd"
+    shim.parent.mkdir()
+    shim.write_text('@echo off\r\nsetlocal\r\nset ELECTRON_RUN_AS_NODE=1\r\n"%~dp0..\\App.exe" "%~dp0..\\resources\\app\\out\\cli.js" %*\r\nendlocal\r\n')
+    (tmp_path / "App.exe").write_text("")
+    (tmp_path / "resources" / "app" / "out").mkdir(parents=True)
+    (tmp_path / "resources" / "app" / "out" / "cli.js").write_text("")
+    assert agent_lookup.shim_target(str(shim), {}) is None
+    assert agent_lookup.start_argv([str(shim), "--version"], {"COMSPEC": "C:\\Windows\\cmd.exe"}, "win32")[:2] == ["C:\\Windows\\cmd.exe", "/c"]
+    shim.write_text('@echo off\r\n"%~dp0..\\App.exe" "%~dp0..\\resources\\app\\out\\cli.js" %*\r\n')
+    assert agent_lookup.shim_target(str(shim), {}) is None

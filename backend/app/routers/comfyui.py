@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
 
-from app.core import config
+from app.core import config, window_key
 from app.routers.terminal import require_local
 from app.services import comfyui_auth, outbound
 
@@ -119,8 +119,9 @@ def recipe_file_delete(name: str, request: Request) -> dict:
 
 
 @router.get("/status")
-def status(target: str) -> dict:
+def status(target: str, request: Request) -> dict:
     """Whether ComfyUI answers at `target`, and its version when it says."""
+    window_key.require(request)
     base = _base(target)
     try:
         with _request(base + "/system_stats", timeout=3, probe=True) as r:
@@ -137,8 +138,9 @@ def status(target: str) -> dict:
 
 
 @router.get("/graph")
-def last_graph(target: str) -> dict:
+def last_graph(target: str, request: Request) -> dict:
     """The graph of the newest job ComfyUI ran, in the API format its history keeps, to save as a recipe. 404 when it has run nothing."""
+    window_key.require(request)
     base = _base(target)
     try:
         with _request(base + "/history?max_items=1", timeout=10) as r:
@@ -552,6 +554,11 @@ UPSCALE_NODES = ("UpscaleModelLoader", "ImageUpscaleWithModel")
 
 
 @router.get("/upscale-models")
+def upscale_models_route(target: str, request: Request) -> dict:
+    window_key.require(request)
+    return upscale_models(target)
+
+
 def upscale_models(target: str) -> dict:
     """The upscaler files ComfyUI lists in its upscale_models folder (.pth, .safetensors, .onnx and the rest it loads), and
     whether it has the two nodes that run one."""
@@ -584,8 +591,9 @@ def upscale(target: str = Form(...), model: str = Form(...), image: UploadFile =
 
 
 @router.get("/job/{job}")
-def job(job: str, target: str) -> dict:
+def job(job: str, target: str, request: Request) -> dict:
     """queued (with how many are ahead), running, done (with the output images) or failed."""
+    window_key.require(request)
     base = _base(target)
     try:
         with _request(f"{base}/history/{urllib.parse.quote(job)}", timeout=5) as r:
@@ -611,8 +619,9 @@ def job(job: str, target: str) -> dict:
 
 
 @router.get("/image")
-def image(target: str, filename: str, subfolder: str = "") -> Response:
+def image(target: str, filename: str, request: Request, subfolder: str = "") -> Response:
     """One output image, fetched through ComfyUI's /view (only from its output folder)."""
+    window_key.require(request)
     base = _base(target)
     q = urllib.parse.urlencode({"filename": filename, "subfolder": subfolder, "type": "output"})
     try:

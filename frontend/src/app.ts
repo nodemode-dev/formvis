@@ -13,6 +13,7 @@ import { DataSetsDialog, DefineVariablesDialog } from './ui/panels/variables-dia
 import { ArtboardPdfDialog, type ArtboardPdfSettings } from './ui/panels/artboard-pdf-dialog';
 import { DEFAULT_LAYER_EXPORT, dataSetFiles, layerCompFiles, layerFileLoss, layerFiles, safeName, selectedLayerFiles, type LayerExportSettings } from './io/layer-export';
 import { loadExportPrefs } from './io/export-prefs';
+import { libraryHas } from './io/library-names';
 import { ExportPrefsDialog } from './ui/panels/export-prefs-dialog';
 import { GuideDialog } from './ui/panels/guide-dialog';
 import { EditGuidesDialog } from './ui/panels/guide-edit-dialog';
@@ -1432,7 +1433,7 @@ export function startApp(): void {
       name = await promptName(saveAs ? 'Save As' : 'Save to Library', p.libraryName ?? p.name, 'Save');
       if (!name) return false;
       if (name !== p.libraryName) {
-        const taken = (await api.library().catch(() => [])).some((i) => i.name === name);
+        const taken = libraryHas(await api.library().catch(() => []), name, p.libraryName ?? null);
         if (taken && !(await confirmAction('Replace project?', `${name} already exists in the library.`, 'Replace', true))) return false;
       }
     }
@@ -1518,7 +1519,7 @@ export function startApp(): void {
         return;
       }
     }
-    const taken = (await api.library().catch(() => [])).some((i) => i.name === name);
+    const taken = libraryHas(await api.library().catch(() => []), name);
     if (taken && !(await confirmAction('Replace project?', `${name} already exists in the library.`, 'Replace', true))) return;
     await engine.task(async () => {
       try {

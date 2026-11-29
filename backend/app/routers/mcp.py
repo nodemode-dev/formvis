@@ -25,6 +25,7 @@ from fastapi.responses import StreamingResponse
 from app import __version__
 from app.services import agents, fal_run
 from app.routers.mcp_pack import PACK_DECLARED, PACK_TOOLS, PACK_USE_WHEN
+from app.routers.projects import _write_atomic
 from app.routers.terminal import server_port
 
 router = APIRouter()
@@ -849,7 +850,7 @@ def _convert(args: dict) -> dict:
         blob = imaging.encode(png, fmt, int(round(float(args.get("quality", 0.92)) * 100)), int(args.get("dpi", 72)), None, options)
     except imaging.DecodeError as exc:
         raise ValueError(str(exc)) from exc
-    dst.write_bytes(blob)
+    _write_atomic(dst, blob)
     return {"path": str(dst), "source": str(src), "format": fmt, "width": width, "height": height, "bytes": len(blob)}
 
 
@@ -1069,7 +1070,7 @@ async def _run(name: str, args: dict) -> dict:
             if not data:
                 return out if out.get("isError") else _fail("formvis rendered nothing.")
             blob = await asyncio.to_thread(base64.b64decode, data)
-            await asyncio.to_thread(path.write_bytes, blob)
+            await asyncio.to_thread(_write_atomic, path, blob)
             return {"content": [{"type": "text", "text": f"Wrote {path} ({len(blob):,} bytes)."}], "structuredContent": {"path": str(path), "bytes": len(blob)}}
         if name in ("export_mask", "export_layer"):
             path = _path(args.get("path"), _FILES[name][0], False, args.get("overwrite"))
@@ -1078,7 +1079,7 @@ async def _run(name: str, args: dict) -> dict:
             if not data:
                 return out if out.get("isError") else _fail("formvis gave nothing to write.")
             blob = await asyncio.to_thread(base64.b64decode, data)
-            await asyncio.to_thread(path.write_bytes, blob)
+            await asyncio.to_thread(_write_atomic, path, blob)
             return {"content": [{"type": "text", "text": f"Wrote {path} ({len(blob):,} bytes)."}], "structuredContent": {"path": str(path), "bytes": len(blob)}}
         if name in ("save_project", "export_image"):
             path = _path(args.get("path"), _FILES[name][0], False, args.get("overwrite"))
@@ -1100,7 +1101,7 @@ async def _run(name: str, args: dict) -> dict:
                     blob = await asyncio.to_thread(imaging.encode, blob, kind, int(round(float(args.get("quality", 0.92)) * 100)), int(args.get("dpi", 72)), None, dict(args.get("options") or {}))
                 except imaging.DecodeError as exc:
                     return _fail(str(exc))
-            await asyncio.to_thread(path.write_bytes, blob)
+            await asyncio.to_thread(_write_atomic, path, blob)
             return {"content": [{"type": "text", "text": f"Wrote {path} ({len(blob):,} bytes)."}], "structuredContent": {"path": str(path), "bytes": len(blob)}}
     except ValueError as exc:
         return _fail(str(exc))
