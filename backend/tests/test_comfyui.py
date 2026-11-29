@@ -54,3 +54,23 @@ def test_comfyui_not_running_or_a_bad_address(client):
     items = json.dumps([{"name": "x", "kind": "image"}])
     assert client.post("/api/comfyui/send", data={"target": "http://127.0.0.1:9", "items": items}, files=[("files", ("a.png", png_bytes((4, 4)), "image/png"))]).status_code == 502
     assert client.post("/api/comfyui/send", data={"target": "javascript:x", "items": items}, files=[("files", ("a.png", png_bytes((4, 4)), "image/png"))]).status_code == 422
+
+
+def test_comfyui_reads_with_a_target_need_the_window_key(bare):
+    server, base, seen = _stand_in()
+    hits = []
+    handler = server.RequestHandlerClass
+    original = handler.do_GET
+
+    def counted(self):
+        hits.append(self.path)
+        return original(self)
+
+    handler.do_GET = counted
+    try:
+        for path, params in (("/api/comfyui/status", {}), ("/api/comfyui/graph", {}), ("/api/comfyui/upscale-models", {}),
+                             ("/api/comfyui/job/j1", {}), ("/api/comfyui/image", {"filename": "a.png"})):
+            assert bare.get(path, params={"target": base, **params}).status_code == 403, path
+        assert hits == []
+    finally:
+        server.shutdown()
