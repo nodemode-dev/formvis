@@ -8,6 +8,7 @@ describe('library names', () => {
     expect(libraryHas(items, 'poster')).toBe(true);
     expect(libraryHas(items, 'POSTER')).toBe(true);
     expect(libraryHas(items, 'Café')).toBe(true);
+    expect(libraryHas(items, ' Poster ')).toBe(true);
     expect(libraryHas(items, 'Flyer')).toBe(false);
   });
 
