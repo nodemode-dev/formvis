@@ -43,27 +43,54 @@ def _file():
     return config.data_dir() / "agents.json"
 
 
+def _restrict() -> None:
+    """The values a stored choice that cannot be read or checked leaves: outside agents blocked, nothing allowed without
+    asking, and the broken seal reported."""
+    _seal["state"] = "broken"
+    for name, value in list(_policies.items()):
+        if value == "allow":
+            _policies[name] = "ask"
+    _stored["allowed"] = False
+    _stored["blocked"] = True
+
+
+def _apply(data: dict) -> bool:
+    """Applies a stored choice; returns whether it is in the earlier seal format and should be sealed again."""
+    if not isinstance(data, dict):
+        raise ValueError("the stored agent choice is not an object")
+    state = seal.check(data)
+    _seal["state"] = state
+    broken = state == "broken"
+    policies = data.get("policies") or {}
+    _policies.update({str(k): ("ask" if broken and v == "allow" else v) for k, v in policies.items() if v in POLICIES})
+    _stored["allowed"] = False if broken else data.get("allowed") if isinstance(data.get("allowed"), bool) else None
+    _stored["blocked"] = True if broken else data.get("blocked") is True
+    saved = data.get("limits") or {}
+    _limits["roots"] = [str(r) for r in saved.get("roots", []) if isinstance(r, str) and r.strip()][:32]
+    for key, (low, high) in LIMIT_RANGES.items():
+        if isinstance(saved.get(key), int) and low <= saved[key] <= high:
+            _limits[key] = saved[key]
+    return state == "earlier"
+
+
 def _load() -> None:
+    """Reads the stored choice once. No file is a first start (the defaults); a file that cannot be read, parsed or
+    checked is treated as a broken seal, with restrictive values."""
     global _loaded
     if _loaded:
         return
     _loaded = True
     try:
-        data = json.loads(_file().read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            return
-        _seal["state"] = seal.check(data)
-        broken = _seal["state"] == "broken"
-        earlier = _seal["state"] == "earlier"
-        _policies.update({k: ("ask" if broken and v == "allow" else v) for k, v in (data.get("policies") or {}).items() if v in POLICIES})
-        _stored["allowed"] = False if broken else data.get("allowed") if isinstance(data.get("allowed"), bool) else None
-        _stored["blocked"] = data.get("blocked") is True
-        saved = data.get("limits") or {}
-        _limits["roots"] = [str(r) for r in saved.get("roots", []) if isinstance(r, str) and r.strip()][:32]
-        for key, (low, high) in LIMIT_RANGES.items():
-            if isinstance(saved.get(key), int) and low <= saved[key] <= high:
-                _limits[key] = saved[key]
-    except (OSError, ValueError, AttributeError):
+        raw = _file().read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError):
+        _restrict()
+        return
+    try:
+        earlier = _apply(json.loads(raw))
+    except Exception:
+        _restrict()
         return
     if earlier:
         _save()

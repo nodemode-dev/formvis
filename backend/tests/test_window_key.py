@@ -1,3 +1,4 @@
+import contextlib
 import json
 
 import pytest
@@ -98,6 +99,33 @@ class _Memory:
 
     def set_password(self, service, username, password):
         self.store[(service, username)] = password
+
+
+@contextlib.contextmanager
+def _memory_seal():
+    import keyring
+    from keyring.backend import KeyringBackend
+
+    class Memory(_Memory, KeyringBackend):
+        pass
+
+    previous = keyring.get_keyring()
+    keyring.set_keyring(Memory())
+    seal.reset()
+    try:
+        yield
+    finally:
+        keyring.set_keyring(previous)
+        seal.reset()
+
+
+def _reload_clean(agents, folder):
+    for name in ("agents.json",):
+        target = folder / name
+        if target.exists():
+            target.unlink()
+    agents._limits.update(text_chars=200_000, image_bytes=12 * 1024 * 1024)
+    _reload(agents)
 
 
 def _reload(agents):
@@ -212,7 +240,63 @@ def test_a_hand_edit_of_the_agent_folders_is_caught(agents, path):
 def test_a_choice_sealed_before_blocked_was_sealed_stands_and_is_sealed_again(agents, path):
     agents.set_policy("Codex", "allow")
     key = seal._load(False)
-    _edit(path, lambda s: s.update(seal=seal.digest(s, key, seal.EARLIER)))
+    _edit(path, lambda s: (s.pop(seal.VERSION_FIELD), s.update(seal=seal.digest(s, key, seal.EARLIER))))
     _reload(agents)
     assert agents.state()["seal"] == "ok" and agents.policy_of("Codex") == "allow"
-    assert json.loads(path.read_text())["seal"] == seal.digest(json.loads(path.read_text()), key)
+    resealed = json.loads(path.read_text())
+    assert resealed[seal.VERSION_FIELD] == seal.VERSION and resealed["seal"] == seal.digest(resealed, key)
+
+
+@_with_memory_keychain
+def test_a_versioned_choice_is_never_read_in_the_earlier_format(agents, path):
+    agents.set_policy("Codex", "allow")
+    key = seal._load(False)
+    _edit(path, lambda s: s.update(seal=seal.digest(s, key, seal.EARLIER)))
+    _reload(agents)
+    state = agents.state()
+    assert state["sealBroken"] is True and state["blocked"] is True and agents.policy_of("Codex") == "ask"
+
+
+@pytest.mark.parametrize("version", [1, 3, "2", True, None])
+def test_a_seal_with_another_version_is_broken(version):
+    with _memory_seal():
+        signed = seal.sign({"policies": {"Codex": "allow"}, "allowed": None, "limits": {}, "blocked": False})
+        assert signed[seal.VERSION_FIELD] == seal.VERSION and seal.check(signed) == "ok"
+        assert seal.check({**signed, seal.VERSION_FIELD: version}) == "broken"
+        assert seal.check({k: v for k, v in signed.items() if k != seal.FIELD}) == "broken"
+
+
+@pytest.mark.parametrize("mark", ["\u00e9" * 64, "A" * 64, "0" * 63, "g" * 64, 12, ["x"], {"a": 1}, True])
+def test_an_odd_seal_mark_is_broken_and_never_raises(mark):
+    with _memory_seal():
+        signed = seal.sign({"policies": {}, "allowed": None, "limits": {}, "blocked": False})
+        assert seal.check({**signed, seal.FIELD: mark}) == "broken"
+        earlier = {k: v for k, v in signed.items() if k != seal.VERSION_FIELD}
+        assert seal.check({**earlier, seal.FIELD: mark}) == "broken"
+
+
+@pytest.mark.parametrize("text", ["{not json", "[1, 2]", '"text"', '{"policies": ["allow"]}', '{"policies": {"Codex": "allow"}, "limits": []}',
+                                  '{"seal": "\u00e9", "policies": {"Codex": "allow"}}', "\udcff"])
+def test_a_stored_choice_that_cannot_be_read_or_checked_blocks_outside_agents(tmp_path, monkeypatch, text):
+    from app.services import agents
+
+    monkeypatch.setenv("FORMVIS_DATA_DIR", str(tmp_path))
+    with _memory_seal():
+        (tmp_path / "agents.json").write_text(text, encoding="utf-8", errors="surrogateescape")
+        try:
+            _reload(agents)
+            state = agents.state()
+            assert state["sealBroken"] is True and state["blocked"] is True and state["allowed"] is False
+            assert agents.blocked() is True and agents.policy_of("Codex") == "ask"
+        finally:
+            _reload_clean(agents, tmp_path)
+
+
+def test_no_stored_choice_is_a_first_start_with_the_defaults(tmp_path, monkeypatch):
+    from app.services import agents
+
+    monkeypatch.setenv("FORMVIS_DATA_DIR", str(tmp_path))
+    with _memory_seal():
+        _reload(agents)
+        state = agents.state()
+        assert state["sealBroken"] is False and state["blocked"] is False and state["allowed"] is None

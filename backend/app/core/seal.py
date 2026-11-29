@@ -1,13 +1,17 @@
 import hashlib
 import hmac
 import json
+import re
 import secrets
 
 SERVICE = "formvis"
 ACCOUNT = "agents-seal"
 FIELD = "seal"
-SEALED = ("policies", "allowed", "limits", "blocked")
+VERSION_FIELD = "sealVersion"
+VERSION = 2
+SEALED = ("policies", "allowed", "limits", "blocked", VERSION_FIELD)
 EARLIER = ("policies", "allowed", "limits")
+_MARK = re.compile(r"[0-9a-f]{64}")
 _CACHE: dict = {"tried": False, "available": False, "key": None}
 
 
@@ -52,26 +56,37 @@ def loosened(values: dict) -> bool:
     return values.get("allowed") is True or any(v == "allow" for v in policies.values())
 
 
+def _matches(mark: str, values: dict, key: bytes, fields: tuple) -> bool:
+    return hmac.compare_digest(mark.encode("ascii"), digest(values, key, fields).encode("ascii"))
+
+
 def check(stored: dict) -> str:
-    """ok, earlier (sealed before Blocked was, to be sealed again), unsealed (no seal and nothing loosened, so the
-    values stand), broken (a seal that does not match, or no seal on loosened values), or unavailable (no keychain: the
-    values stand)."""
+    """ok, earlier (a file in the format from before the seal carried a version, to be sealed again), unsealed (no seal
+    and nothing loosened, so the values stand), broken (a seal that does not match, is not a 64 character hex mark, or
+    has a version other than this one; a version with no seal; or no seal on loosened values), or unavailable (no
+    keychain: the values stand). A file that carries a version is only ever checked against the current seal, so it can
+    not be passed off as the earlier format."""
     key = _load(False)
     if not _CACHE["available"]:
         return "unavailable"
-    mark = stored.get(FIELD)
-    if key is not None and isinstance(mark, str):
-        if hmac.compare_digest(mark, digest(stored, key)):
-            return "ok"
-        if hmac.compare_digest(mark, digest(stored, key, EARLIER)):
-            return "earlier"
-    if isinstance(mark, str) and mark:
+    if not isinstance(stored, dict):
         return "broken"
-    return "broken" if loosened(stored) else "unsealed"
+    mark = stored.get(FIELD)
+    versioned = VERSION_FIELD in stored
+    if mark is None or mark == "":
+        return "broken" if versioned or loosened(stored) else "unsealed"
+    if key is None or not isinstance(mark, str) or not _MARK.fullmatch(mark):
+        return "broken"
+    if versioned:
+        version = stored.get(VERSION_FIELD)
+        current = isinstance(version, int) and not isinstance(version, bool) and version == VERSION
+        return "ok" if current and _matches(mark, stored, key, SEALED) else "broken"
+    return "earlier" if _matches(mark, stored, key, EARLIER) else "broken"
 
 
 def sign(values: dict) -> dict:
     key = _load(True)
     if key is None:
-        return {k: v for k, v in values.items() if k != FIELD}
-    return {**values, FIELD: digest(values, key)}
+        return {k: v for k, v in values.items() if k not in (FIELD, VERSION_FIELD)}
+    versioned = {**{k: v for k, v in values.items() if k != FIELD}, VERSION_FIELD: VERSION}
+    return {**versioned, FIELD: digest(versioned, key)}
