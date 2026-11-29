@@ -1,0 +1,262 @@
+"""The engine's client for the FormBridge pack inside the user's ComfyUI server (contract 1): handshake, workflows,
+readiness, inputs, jobs, files, and one websocket follower per ComfyUI address that keeps the latest progress and
+preview of each job in memory."""
+
+import json
+import mimetypes
+import threading
+import time
+import urllib.error
+import urllib.parse
+import uuid
+from pathlib import Path
+
+from app import __version__
+from app.core import config
+from app.services import comfyui_auth, outbound
+
+try:
+    from websockets.sync.client import connect as _ws_connect
+except ImportError:
+    _ws_connect = None
+
+PREFIX = "/formbridge/v1"
+CONTRACT = "1"
+CLIENT_ID = "formvis-" + uuid.uuid4().hex[:16]
+PACK = "Comfy-FormBridge-Suite"
+NOT_INSTALLED = (f"The {PACK} pack is not installed in this ComfyUI. Put it in ComfyUI's custom_nodes folder, "
+                 "restart ComfyUI, then try again.")
+STATUS_TIMEOUT = 3
+LONG_TIMEOUT = 600
+MOVIE = {".mp4", ".mov", ".mkv", ".webm"}
+
+_lock = threading.Lock()
+_progress: dict[str, dict] = {}
+_preview: dict[str, dict] = {}
+_followers: dict[str, threading.Event] = {}
+_active: dict[str, float] = {}
+
+
+class BridgeError(Exception):
+    def __init__(self, status: int, message: str, code: str = "", detail=None):
+        super().__init__(message)
+        self.status, self.code, self.detail = status, code, detail
+
+
+def base(target: str) -> str:
+    return outbound.base(target, "ComfyUI", "http://127.0.0.1:8188")
+
+
+def _headers(extra: dict | None = None) -> dict:
+    return {**comfyui_auth.headers(), "X-FormBridge-Contract": CONTRACT,
+            "X-FormBridge-Client": f"formvis/{__version__}", **(extra or {})}
+
+
+def _plain(status: int, raw: bytes) -> BridgeError:
+    try:
+        err = json.loads(raw or b"{}").get("error") or {}
+    except (ValueError, AttributeError):
+        err = {}
+    code, message = str(err.get("code") or ""), str(err.get("message") or "")
+    if status in (404, 405) and not code:
+        return BridgeError(404, NOT_INSTALLED, "not_installed")
+    if code == "unsupported_contract":
+        message = "This ComfyUI's FormBridge pack does not serve contract 1. Update the pack."
+    return BridgeError(status, message or f"ComfyUI answered with status {status}.", code, err.get("detail"))
+
+
+def _open(url: str, data: bytes | None, headers: dict, method: str, timeout: float):
+    try:
+        return outbound.request(url, data, headers, method, timeout)
+    except urllib.error.HTTPError as exc:
+        raise _plain(exc.code, exc.read()) from None
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        detail = outbound.unreachable("ComfyUI", url.split(PREFIX)[0], "Preferences > Plugins", exc).detail
+        raise BridgeError(502, str(detail), "unreachable") from None
+
+
+def call(target: str, method: str, path: str, body: dict | None = None, timeout: float = STATUS_TIMEOUT) -> dict:
+    data = json.dumps(body).encode() if body is not None else None
+    extra = {"Content-Type": "application/json"} if data is not None else None
+    with _open(base(target) + PREFIX + path, data, _headers(extra), method, timeout) as r:
+        try:
+            return json.loads(r.read() or b"{}")
+        except ValueError:
+            raise BridgeError(502, "ComfyUI sent an answer formvis could not read.", "bad_answer") from None
+
+
+def handshake(target: str) -> dict:
+    try:
+        hs = call(target, "GET", "/handshake")
+    except BridgeError as exc:
+        if exc.code == "not_installed":
+            return {"installed": False, "message": NOT_INSTALLED}
+        raise
+    comfy = hs.get("comfyui") or {}
+    out = {"installed": True, "pack": hs.get("pack"), "contract": hs.get("contract"), "comfyui": comfy,
+           "supported": bool(comfy.get("supported")), "memory_profile": hs.get("memory_profile"), "device": hs.get("device")}
+    if 1 not in (hs.get("contract") or []):
+        out["message"] = "This ComfyUI's FormBridge pack does not serve contract 1. Update the pack."
+    elif not out["supported"]:
+        out["message"] = (f"This ComfyUI ({comfy.get('version') or 'unknown version'}) is too old for the FormBridge pack. "
+                          f"Update ComfyUI to {comfy.get('minimum') or 'a newer version'} or later.")
+    return out
+
+
+def readiness(target: str, workflow: str) -> dict:
+    return call(target, "GET", f"/workflows/{urllib.parse.quote(workflow, safe='')}/readiness")
+
+
+def workflows(target: str) -> dict:
+    items = call(target, "GET", "/workflows").get("workflows") or []
+
+    def ready(entry: dict) -> dict:
+        try:
+            return {**entry, "ready": bool(readiness(target, str(entry.get("id"))).get("ready"))}
+        except BridgeError:
+            return {**entry, "ready": False}
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return {"workflows": list(pool.map(ready, [w for w in items if isinstance(w, dict)]))}
+
+
+def _kind(names: list[str]) -> str:
+    if any(Path(n).suffix.lower() in MOVIE for n in names):
+        return "movie"
+    return "sequence" if len(names) > 1 else "still"
+
+
+def upload(target: str, files: list[tuple[str, bytes, str]]) -> dict:
+    boundary = uuid.uuid4().hex
+    kind = _kind([n for n, _, _ in files])
+    parts = [f"--{boundary}\r\nContent-Disposition: form-data; name=\"kind\"\r\n\r\n{kind}\r\n".encode()]
+    for name, blob, ctype in files:
+        safe = name.replace('"', "").replace("\r", "").replace("\n", "") or "input.png"
+        ctype = ctype or mimetypes.guess_type(safe)[0] or "application/octet-stream"
+        parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"{safe}\"\r\n"
+                     f"Content-Type: {ctype}\r\n\r\n".encode() + blob + b"\r\n")
+    body = b"".join(parts) + f"--{boundary}--\r\n".encode()
+    headers = _headers({"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with _open(base(target) + PREFIX + "/inputs", body, headers, "POST", LONG_TIMEOUT) as r:
+        return (json.loads(r.read() or b"{}").get("input") or {})
+
+
+def run(target: str, workflow: str, slots: dict, media: dict[str, list[tuple[str, bytes, str]]], reuse: bool) -> dict:
+    filled = dict(slots)
+    for slot, files in media.items():
+        filled[slot] = upload(target, files).get("id")
+    job = call(target, "POST", "/jobs", {"workflow": workflow, "slots": filled, "client_id": CLIENT_ID, "reuse": reuse},
+               timeout=30).get("job") or {}
+    if job.get("id") and job.get("state") not in ("done", "failed", "cancelled"):
+        _watch(target, str(job["id"]))
+    return job
+
+
+def job(target: str, job_id: str) -> dict:
+    j = call(target, "GET", f"/jobs/{urllib.parse.quote(job_id, safe='')}").get("job") or {}
+    out: dict = {"job": j}
+    with _lock:
+        live, shot = _progress.get(job_id), _preview.get(job_id)
+        if j.get("state") in ("done", "failed", "cancelled"):
+            _active.pop(job_id, None)
+            _progress.pop(job_id, None)
+            _preview.pop(job_id, None)
+        else:
+            _active[job_id] = time.monotonic()
+    if live and j.get("state") == "running":
+        j["progress"] = live
+    if shot and j.get("state") == "running":
+        out["preview"] = shot
+    if j.get("state") not in ("done", "failed", "cancelled"):
+        _watch(target, job_id)
+    return out
+
+
+def cancel(target: str, job_id: str) -> dict:
+    return call(target, "POST", f"/jobs/{urllib.parse.quote(job_id, safe='')}/cancel", {}, timeout=10).get("job") or {}
+
+
+def _cache_dir() -> Path:
+    folder = config.data_dir() / "formbridge"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def file(target: str, file_id: str) -> tuple[Path, str]:
+    if not (file_id.startswith("f_") and len(file_id) == 34 and all(c in "0123456789abcdef" for c in file_id[2:])):
+        raise BridgeError(400, "That is not a FormBridge file id.", "bad_request")
+    folder = _cache_dir()
+    kept = next(folder.glob(file_id + ".*"), None) or (folder / file_id if (folder / file_id).exists() else None)
+    if kept:
+        return kept, mimetypes.guess_type(kept.name)[0] or "application/octet-stream"
+    with _open(base(target) + PREFIX + "/files/" + file_id, None, _headers(), "GET", LONG_TIMEOUT) as r:
+        ctype = r.headers.get("Content-Type", "application/octet-stream")
+        ext = mimetypes.guess_extension(ctype.split(";")[0].strip()) or ""
+        dest = folder / (file_id + ext)
+        part = dest.with_suffix(dest.suffix + ".part")
+        with open(part, "wb") as fh:
+            while chunk := r.read(1 << 20):
+                fh.write(chunk)
+        part.replace(dest)
+    return dest, ctype
+
+
+def _watch(target: str, job_id: str) -> None:
+    with _lock:
+        _active[job_id] = time.monotonic()
+        root = base(target)
+        if _ws_connect is None or root in _followers:
+            return
+        stop = threading.Event()
+        _followers[root] = stop
+    threading.Thread(target=_follow, args=(root, stop), daemon=True, name="formbridge-ws").start()
+
+
+def _idle() -> bool:
+    now = time.monotonic()
+    with _lock:
+        for k, seen in list(_active.items()):
+            if now - seen > 600:
+                _active.pop(k, None)
+        return not _active
+
+
+def _follow(root: str, stop: threading.Event) -> None:
+    url = ("wss" if root.startswith("https") else "ws") + root[root.index(":"):] + "/ws?clientId=" + CLIENT_ID
+    try:
+        while not stop.is_set() and not _idle():
+            try:
+                with _ws_connect(url, additional_headers=comfyui_auth.headers() or None, open_timeout=3, max_size=2**25) as ws:
+                    while not stop.is_set() and not _idle():
+                        try:
+                            msg = ws.recv(timeout=1)
+                        except TimeoutError:
+                            continue
+                        if isinstance(msg, str):
+                            _take(msg)
+            except Exception:
+                stop.wait(2)
+    finally:
+        with _lock:
+            _followers.pop(root, None)
+
+
+def _take(msg: str) -> None:
+    try:
+        m = json.loads(msg)
+        kind, data = m.get("type"), m.get("data") or {}
+        jid = str(data.get("job") or "")
+    except (ValueError, AttributeError):
+        return
+    if not jid:
+        return
+    with _lock:
+        if jid not in _active:
+            return
+        if kind == "formbridge.progress":
+            _progress[jid] = {"value": data.get("value"), "max": data.get("max"), "node": data.get("node")}
+        elif kind == "formbridge.preview" and isinstance(data.get("image"), str):
+            mime = str(data.get("mime") or "image/jpeg")
+            _preview[jid] = {"step": data.get("step"), "steps": data.get("steps"),
+                             "image": f"data:{mime};base64,{data['image']}"}

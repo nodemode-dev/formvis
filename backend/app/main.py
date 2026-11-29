@@ -110,6 +110,8 @@ app.include_router(_fal_router.router, prefix="/api/fal")
 app.include_router(nodemode.router)   # Send to NodeMode, standalone (1.50.8); its prefix is its own
 if runtime.switches()["noComfy"] is False:   # --no-comfy leaves Send to ComfyUI out
     app.include_router(comfyui.router)   # Send to ComfyUI (1.50.9); its prefix is its own
+    from app.routers import comfy_bridge  # noqa: E402  (the FormBridge pack in ComfyUI, 2.9.0)
+    app.include_router(comfy_bridge.router)
 app.include_router(llm.router)   # prompt improvement (1.51.5); its prefix is its own
 app.include_router(mcp.router)   # the MCP server at /mcp and the window's bridge (1.52.1)
 from app.routers import commands as _commands  # noqa: E402  (the command catalogue, DEV_PLAN 28.3)
