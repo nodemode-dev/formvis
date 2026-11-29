@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
 
 from app import ffmpeg_fetch
-from app.core import config, runtime
+from app.core import cli_key, config, runtime
 from app.core.local_guard import LocalGuard
 from app.core import window_key
 from app.routers import fal as _fal_router
@@ -26,9 +26,11 @@ ffmpeg_fetch.start()
 async def lifespan(_: FastAPI):
     data = config.data_dir()
     runtime.start_logging(data)
+    cli_key.issue(data)
     asyncio.get_running_loop().run_in_executor(None, sessions.prune)
     _terminal_service.bind(asyncio.get_running_loop())
     yield
+    cli_key.revoke()
     _claude_service.stop(quiet=True)
     _terminal_service.close_all()
     runtime.stop_logging()

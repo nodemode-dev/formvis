@@ -629,7 +629,8 @@ other modes and depths its menu items are off, with the reason as their tooltip.
   formvis window can do this"). The saved choice is sealed; if the file is changed outside formvis, the choice reads as
   Ask again and formvis says so once. A choice saved in the older sealed format is sealed again the first time a
   newer formvis starts, with Outside agents set to Blocked; set it back in Preferences > Plugins if you had it open.
-  formvis's own command line (`./formvis cli`, `./formvis headless`) is asked about like any other outside agent.
+  formvis's own command line (`./formvis cli`, `./formvis headless`) is asked about like any other outside agent,
+  except for the steps it confirms itself (see The command line below).
 
 ## Terminal
 
@@ -689,8 +690,17 @@ other modes and depths its menu items are off, with the reason as their tooltip.
   commands (`--group Filter` narrows by menu), `./formvis cli describe <id>` says what one does and what it takes,
   and `./formvis cli run <id> key=value ...` runs it in the open window as an undoable step. A command whose result
   undo cannot reverse (a file overwritten, say) runs only with `--yes`.
+- What the command line is asked about. Each time the engine starts it makes a new command line key and writes it to
+  `cli.key` in its data folder, a file only your account can read; it is removed when the engine stops. `./formvis cli`
+  reads it and sends it with each request. A request with that key is not asked about in the window for `convert` (you
+  name the files, and a file is replaced only with `--overwrite`) or for running a command (a command that undo cannot
+  reverse runs only with `--yes`, from `run`, `process` and `serve` alike). Everything else it does is asked about as
+  for any other program, and Blocked and Deny still refuse it. A program that only calls itself formvis-cli, without
+  the key, is treated like any other. The key is sent only to an engine on this computer and is found in the data
+  folder the engine uses (`FORMVIS_DATA_DIR` when you set one); with no key the command line still works and is
+  asked about like any other program.
 - The window has to be open (`./formvis boot`); with Outside agents on Ask (Preferences > Plugins) formvis asks you in
-  the window when a command arrives. Or add `--headless` to
+  the window when a command arrives that needs it. Or add `--headless` to
   `list`, `describe`, `run`, `process`, `batch`, `droplet`, `serve` or `convert`: a window with no screen (Playwright's Chromium,
   as `./formvis bench` uses) is started for that run and is closed when the command ends. It follows the choice you saved
   in formvis and cannot change it: set Outside agents to Allowed in the window first, because with no screen nobody can

@@ -18,7 +18,7 @@ import os
 import time
 import urllib.parse
 
-from app.core import config, window_key
+from app.core import cli_key, config, window_key
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import StreamingResponse
 
@@ -1286,9 +1286,10 @@ def _client_of(request: Request, params: dict, sid: str | None) -> tuple[str, st
 
 
 def _from_cli(request: Request, params: dict, sid: str | None) -> bool:
-    """The command line's own HTTP call: named formvis-cli by its header, with no MCP session or clientInfo, through which any agent can claim that name."""
+    """The command line's own HTTP call: it carries this run's command line key (core/cli_key.py, read from the data
+    folder) and no MCP session or clientInfo. A name alone, in a header or in clientInfo, is any agent's claim."""
     info = (params.get("_meta") or {}).get("io.modelcontextprotocol/clientInfo") or params.get("clientInfo")
-    return request.headers.get("x-formvis-client") == "formvis-cli" and not info and not sid
+    return cli_key.valid(request.headers.get(cli_key.HEADER)) and not info and not sid
 
 
 # Live resources: the same state the read tools give, as documents a client can attach.
