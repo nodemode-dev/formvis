@@ -368,8 +368,7 @@ _SHIM_SCRIPT = re.compile(r'(?:^|&)[ \t]*@?(?:"%_prog%"|node|"%(?:~dp0|dp0%)\\?n
 _SHIM_EXE = re.compile(r'(?:^|&)[ \t]*@?' + _DP0.format(ext="exe") + r'[ \t]+%\*[ \t\r]*$', re.I | re.M)
 _SHIM_SETS = re.compile(r'\bset[ \t]+"?([A-Za-z_]\w*)=', re.I)
 _SHIM_OWN_VARS = frozenset({"dp0", "_prog", "pathext"})
-_CMD_SPECIAL = frozenset("&|<>^()")
-_CMD_REFUSED = re.compile(r"[\x00-\x1f\x7f%]")
+_CMD_REFUSED = re.compile(r'[&|<>^()!%"\x00-\x1f\x7f]')
 
 
 def _beside(folder: Path, rel: str) -> Path:
@@ -399,29 +398,16 @@ def shim_target(shim: str, env: dict | None = None) -> list[str] | None:
     return None
 
 
-def _cmd_unquoted(line: str) -> bool:
-    quoted = False
-    for ch in line:
-        if ch == '"':
-            quoted = not quoted
-        elif not quoted and ch in _CMD_SPECIAL:
-            return True
-    return False
-
-
 def cmd_safe(words: list[str]) -> None:
-    """Raises CommandLineRefused unless every word reaches the program unchanged through cmd.exe /c and a batch file's %*:
-    no control characters and no %, and none of & | < > ^ ( ) outside quotes, read the ways cmd.exe may read the line."""
-    for word in words:
+    """Raises CommandLineRefused unless every word, the program's path included, is free of the characters cmd.exe /c
+    or a batch file's %* may act on: & | < > ^ ( ) ! % " and control characters. Quotes do not protect a word there, so
+    no word is let through because it is quoted or has no spaces."""
+    for index, word in enumerate(words):
         if _CMD_REFUSED.search(word):
-            raise CommandLineRefused("A word for this program has a line break, a control character or %, which the Windows command interpreter would change.")
-    line = subprocess.list2cmdline(words)
-    readings = [line, subprocess.list2cmdline(words[1:])]
-    if line.startswith('"'):
-        last = line.rfind('"')
-        readings.append(line[1:last] + line[last + 1:])
-    if any(_cmd_unquoted(reading) for reading in readings):
-        raise CommandLineRefused("A word for this program has an unmatched quote or one of & | < > ^ ( ) that the Windows command interpreter would act on.")
+            what = "The path of this program" if index == 0 else "A word for this program"
+            raise CommandLineRefused(f"{what} has one of & | < > ^ ( ) ! % \" or a control character, which the Windows command "
+                                     "interpreter that starts it could change. Pass long or special text through standard input or a file "
+                                     "if the program supports it, or install the program so it starts without the command interpreter.")
 
 
 def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) -> list[str]:
@@ -434,7 +420,7 @@ def start_argv(cmd: list, env: dict | None = None, platform: str | None = None) 
         if not words[0].lower().endswith((".cmd", ".bat")):
             return words
         direct = shim_target(words[0], env)
-        if direct:
+        if direct and not direct[0].lower().endswith((".cmd", ".bat")):
             return [*direct, *words[1:]]
         cmd_safe(words)
         return [env.get("COMSPEC") or "cmd.exe", "/c", *words]
