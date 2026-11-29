@@ -1,6 +1,6 @@
 # formvis commands
 
-Generated from the window's command catalogue (1674 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
+Generated from the window's command catalogue (1677 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
 
 ## Contents
 
@@ -8,7 +8,7 @@ Generated from the window's command catalogue (1674 commands) by `./formvis agen
 - Extensions: 3
 - File: 102
 - Filter: 142
-- Generate: 6
+- Generate: 8
 - Help: 5
 - Image: 122
 - Layer: 282
@@ -19,7 +19,7 @@ Generated from the window's command catalogue (1674 commands) by `./formvis agen
 - Tools: 53
 - Type: 66
 - View: 102
-- Window: 156
+- Window: 157
 
 ## Edit
 
@@ -409,6 +409,8 @@ Generated from the window's command catalogue (1674 commands) by `./formvis agen
 | `boxes-copy` | Copy Box Rows |  | Copies the layout boxes as plain text rows, one line per box with its kind, rectangle in pixels and description. (changes the picture) |
 | `boxes-from-selection` | Selection to Box |  | Makes a New box over the bounds of the selection and switches to the Boxes tool. (changes the picture) |
 | `boxes-tool` | Boxes Tool |  | Switches to the Boxes tool: drag on the picture to draw layout boxes, each with a kind and a description. (changes the picture) |
+| `bridge-run` | Guided Comfy Task... |  | Opens the Guided Comfy Task dialog, which runs one of the FormBridge pack's still tasks in ComfyUI (erase, add, relight, find an object, upscale, describe); params workflow (a task id such as still.erase), slots (values by slot name) and start (true runs it at once). A fill lands as a layer masked to the selection, a found object becomes the selection, a description fills the prompt. (changes the picture) (asks first) |
+| `bridge-status` | Check the FormBridge Pack |  | Checks whether the FormBridge pack answers in the ComfyUI at the address in Preferences, and returns its handshake: pack and ComfyUI versions, device and memory profile, or the reason it cannot be used. |
 | `generate-panel` | Generate Panel |  | Shows the Generate panel and puts the cursor in its prompt. |
 | `generate-remove` | Remove / Repair |  | Fills the selection from its surroundings, or switches to the Remove tool when nothing is selected. (changes the picture) |
 
@@ -1804,6 +1806,7 @@ Generated from the window's command catalogue (1674 commands) by `./formvis agen
 | `terminal.toggle` | Terminal | Mod+J | Shows or hides the terminal dock. |
 | `theme-adwaita-dark` | Theme: Adwaita Dark |  | Switches the window to the Adwaita Dark theme; nothing in the window is rebuilt. |
 | `theme-adwaita-light` | Theme: Adwaita Light |  | Switches the window to the Adwaita Light theme; nothing in the window is rebuilt. |
+| `theme-amoled` | Theme: AMOLED Black |  | Switches the window to the AMOLED Black theme; nothing in the window is rebuilt. |
 | `theme-breeze-dark` | Theme: Breeze Dark |  | Switches the window to the Breeze Dark theme; nothing in the window is rebuilt. |
 | `theme-classic` | Theme: Classic |  | Switches the window to the Classic theme; nothing in the window is rebuilt. |
 | `theme-contrast` | Theme: High Contrast |  | Switches the window to the High Contrast theme; nothing in the window is rebuilt. |

@@ -16,7 +16,7 @@ Generated from the engine's catalogue by `./formvis agents sync`; do not edit by
 - History: `undo`, `redo`
 - Files without the window, and jobs: `file_info`, `improve_prompt`, `convert_file`, `jobs_list`, `jobs_cancel`
 - The window itself: `ui_inspect`, `ui_state`, `ui_screenshot`, `ui_menu_list`, `ui_menu_invoke`, `ui_set`, `ui_dialog`, `ui_pointer`, `ui_key`, `ui_window`, `control_call`, `file_roots`
-- Other: `close_document`, `ping`, `list_plugins`, `extensions_list`, `extension_command`, `select_feather`, `select_grow`, `select_point`, `timeline_get`, `timeline_create`, `timeline_delete`, `timeline_set`, `timeline_go_to`, `timeline_clip`, `timeline_split`, `timeline_keyframe`, `timeline_transition`, `timeline_frame_image`, `timeline_render`, `command_job`, `select_mask`, `list_settings`, `list_fonts`, `set_settings`, `boxes_list`, `boxes_add`, `boxes_set`, `boxes_remove`, `boxes_from_selection`, `boxes_clear`, `sample_box`, `frequency_separation`, `sample_depth`, `depth_edit`, `set_crop`, `export_mask`, `list_recipes`, `set_active_layer`, `select_color`, `select_shape`, `select_range`, `sample_mean_color`, `align_layers`, `group_layers`, `set_group`, `set_mask`, `set_text`, `list_history`, `take_snapshot`, `restore_snapshot`, `delete_snapshot`, `extend_canvas`, `export_layer`, `read_log`, `list_brush_tips`, `set_brush`, `add_filter`, `set_filter`, `apply_preset`, `depth_from_layer`, `select_by_depth`, `match_edges`, `realism_pass`, `compare`, `set_status`, `ailabel_add`, `ailabel_remove`, `ailabel_info`, `film_looks`, `film_apply_look`, `film_add_point`, `film_copy_points`, `film_paste_points`, `glb_place`, `glb_edit`, `glb_info`
+- Other: `close_document`, `ping`, `list_plugins`, `extensions_list`, `extension_command`, `select_feather`, `select_grow`, `select_point`, `timeline_get`, `timeline_create`, `timeline_delete`, `timeline_set`, `timeline_go_to`, `timeline_clip`, `timeline_split`, `timeline_keyframe`, `timeline_transition`, `timeline_frame_image`, `timeline_render`, `command_job`, `select_mask`, `list_settings`, `list_fonts`, `set_settings`, `boxes_list`, `boxes_add`, `boxes_set`, `boxes_remove`, `boxes_from_selection`, `boxes_clear`, `sample_box`, `frequency_separation`, `sample_depth`, `depth_edit`, `set_crop`, `export_mask`, `list_recipes`, `set_active_layer`, `select_color`, `select_shape`, `select_range`, `sample_mean_color`, `align_layers`, `group_layers`, `set_group`, `set_mask`, `set_text`, `list_history`, `take_snapshot`, `restore_snapshot`, `delete_snapshot`, `extend_canvas`, `export_layer`, `read_log`, `list_brush_tips`, `set_brush`, `add_filter`, `set_filter`, `apply_preset`, `depth_from_layer`, `select_by_depth`, `match_edges`, `realism_pass`, `compare`, `set_status`, `comfy_bridge_status`, `comfy_bridge_workflows`, `comfy_bridge_run`, `ailabel_add`, `ailabel_remove`, `ailabel_info`, `film_looks`, `film_apply_look`, `film_add_point`, `film_copy_points`, `film_paste_points`, `glb_place`, `glb_edit`, `glb_info`
 
 ## get_document
 
@@ -1216,6 +1216,30 @@ Puts a short note in the formvis status bar for the person to read (at most 160 
 
 - `text`: string; required
 - `seconds`: number; default 60
+
+## comfy_bridge_status
+
+Asks the ComfyUI server whether the FormBridge pack answers there: installed, the pack and ComfyUI versions, whether this ComfyUI is new enough, the device and memory profile, or a plain sentence saying what to install or update. Changes nothing; works with no window open. It asks the ComfyUI the window last used (else http://127.0.0.1:8188). Use when you need to know whether the ComfyUI server has the FormBridge pack and is new enough, before offering a guided task.
+
+- no parameters
+
+Note: read-only, may use fal.
+
+## comfy_bridge_workflows
+
+Lists the guided tasks the FormBridge pack offers in ComfyUI (for example still.erase, still.add, still.upscale, still.snap, text.caption): id, title, version, the slots each takes (name, kind, required) and ready, whether the server has what that task needs. Changes nothing; works with no window open. It asks the ComfyUI the window last used (else http://127.0.0.1:8188). Use when you need the guided tasks ComfyUI offers, their slots and whether each is ready.
+
+- no parameters
+
+Note: read-only, may use fal.
+
+## comfy_bridge_run
+
+Runs one guided FormBridge task on the open document through the formvis window and waits for it (a fill lands as a new layer masked to the selection, a found object becomes the selection, a description fills the prompt). Select the region first for erase and add. The ComfyUI at the address in Preferences does the work, so the person is asked first. Check comfy_bridge_workflows for the task id, its slots and ready. Use when a guided ComfyUI task (erase, add, upscale, find an object, describe) should edit the open picture.
+
+- `workflow`: string; required; A task id from comfy_bridge_workflows, such as still.erase.
+- `slots`: object; Values for the task's non-picture slots by their names from comfy_bridge_workflows, for example {prompt: 'a lamp post'}; the picture and the mask come from the document and its selection.
+- `wait`: boolean; default true; false: start it in the background and return a job id; ask command_job for the result and do not edit the document until it is done.
 
 ## ailabel_add
 

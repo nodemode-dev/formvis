@@ -1,6 +1,6 @@
 # Tool map
 
-Generated from the MCP catalogue (140 tools, `TOOLS` in `backend/app/routers/mcp.py`) and the `formvis-driving` sub-skills by `./formvis agents sync`; do not edit by hand. A tool no sub-skill names reads `none` and needs a line in the sub-skill that covers its family.
+Generated from the MCP catalogue (143 tools, `TOOLS` in `backend/app/routers/mcp.py`) and the `formvis-driving` sub-skills by `./formvis agents sync`; do not edit by hand. A tool no sub-skill names reads `none` and needs a line in the sub-skill that covers its family.
 
 ## Contents
 
@@ -139,6 +139,9 @@ Generated from the MCP catalogue (140 tools, `TOOLS` in `backend/app/routers/mcp
 | `realism_pass` | adds or changes | none |
 | `compare` | reads only | none |
 | `set_status` | adds or changes | none |
+| `comfy_bridge_status` | reads only | none |
+| `comfy_bridge_workflows` | reads only | none |
+| `comfy_bridge_run` | adds or changes | none |
 | `ailabel_add` | adds or changes | none |
 | `ailabel_remove` | replaces or removes | none |
 | `ailabel_info` | reads only | none |
