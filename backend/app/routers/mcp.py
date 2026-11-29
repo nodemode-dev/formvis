@@ -405,6 +405,14 @@ TOOLS = [
            "position": {"type": "number", "minimum": 5, "maximum": 95, "default": 50, "description": "Where the split line sits, percent from the left."}, "max_size": {"type": "integer", "minimum": 64, "maximum": 2048, "default": 1024}}, reach="document", read=True, idempotent=True),
     _tool("set_status", "Puts a short note in the formvis status bar for the person to read (at most 160 characters), for seconds (1 to 600, default 60), or clears it with empty text. An error still shows first. Changes nothing in the document.",
           {"text": {"type": "string", "maxLength": 160}, "seconds": {"type": "number", "minimum": 1, "maximum": 600, "default": 60}}, ["text"], reach="app", idempotent=True),
+    _tool("comfy_bridge_status", "Asks the ComfyUI server whether the FormBridge pack answers there: installed, the pack and ComfyUI versions, whether this ComfyUI is new enough, the device and memory profile, or a plain sentence saying what to install or update. Changes nothing; works with no window open.",
+          {"address": {"type": "string", "maxLength": 300, "default": "http://127.0.0.1:8188", "description": "The ComfyUI address (http or https), as Preferences > Plugins shows it."}}, reach="app", read=True, idempotent=True, headless=True, open=True),
+    _tool("comfy_bridge_workflows", "Lists the guided tasks the FormBridge pack offers in ComfyUI (for example still.erase, still.add, still.upscale, still.snap, text.caption): id, title, version, the slots each takes (name, kind, required) and ready, whether the server has what that task needs. Changes nothing; works with no window open.",
+          {"address": {"type": "string", "maxLength": 300, "default": "http://127.0.0.1:8188", "description": "The ComfyUI address (http or https), as Preferences > Plugins shows it."}}, reach="app", read=True, idempotent=True, headless=True, open=True),
+    _tool("comfy_bridge_run", "Runs one guided FormBridge task on the open document through the formvis window and waits for it (a fill lands as a new layer masked to the selection, a found object becomes the selection, a description fills the prompt). Select the region first for erase and add. The ComfyUI at the address in Preferences does the work, so the person is asked first. Check comfy_bridge_workflows for the task id, its slots and ready.",
+          {"workflow": {"type": "string", "minLength": 1, "maxLength": 120, "description": "A task id from comfy_bridge_workflows, such as still.erase."},
+           "slots": {"type": "object", "description": "Values for the task's non-picture slots by their names from comfy_bridge_workflows, for example {prompt: 'a lamp post'}; the picture and the mask come from the document and its selection."},
+           "wait": {"type": "boolean", "default": True, "description": "false: start it in the background and return a job id; ask command_job for the result and do not edit the document until it is done."}}, ["workflow"], reach="document", asks="runs a task on the ComfyUI server"),
 ]
 USE_WHEN = {
     "get_document": "you need the document's size, mode, layer ids or documents before any edit.",
@@ -536,6 +544,9 @@ USE_WHEN = {
     "compare": "you want to see what the last step or steps changed, before beside after.",
     "set_status": "the person should be told in the formvis window what you are doing.",
     "command_job": "you started a command with wait false and need its result.",
+    "comfy_bridge_status": "you need to know whether the ComfyUI server has the FormBridge pack and is new enough, before offering a guided task.",
+    "comfy_bridge_workflows": "you need the guided tasks ComfyUI offers, their slots and whether each is ready.",
+    "comfy_bridge_run": "a guided ComfyUI task (erase, add, upscale, find an object, describe) should edit the open picture.",
 }
 TOOLS.extend(PACK_TOOLS)
 DECLARED.update(PACK_DECLARED)
@@ -1022,6 +1033,26 @@ async def _run(name: str, args: dict) -> dict:
         if name == "convert_file":
             made = await asyncio.to_thread(_convert, args)
             return {"content": [{"type": "text", "text": f"Wrote {made['path']} ({made['bytes']:,} bytes, {made['width']} by {made['height']}, {made['format']})."}], "structuredContent": made}
+        if name in ("comfy_bridge_status", "comfy_bridge_workflows"):
+            from fastapi import HTTPException
+            from app.services import formbridge
+            where = str(args.get("address") or "http://127.0.0.1:8188")
+            try:
+                if name == "comfy_bridge_status":
+                    data = await asyncio.to_thread(formbridge.handshake, where)
+                    said = data.get("message") or f"FormBridge {(data.get('pack') or {}).get('version', '')} is ready in ComfyUI {(data.get('comfyui') or {}).get('version', '')}."
+                else:
+                    data = await asyncio.to_thread(formbridge.workflows, where)
+                    rows = data["workflows"]
+                    said = f"{len(rows)} task{'' if len(rows) == 1 else 's'}. {json.dumps(rows)}"
+            except formbridge.BridgeError as exc:
+                return _fail(str(exc))
+            except HTTPException as exc:
+                return _fail(str(exc.detail))
+            return {"content": [{"type": "text", "text": said}], "structuredContent": data}
+        if name == "comfy_bridge_run":
+            wanted = {"id": "bridge-run", "params": {"workflow": args["workflow"], "slots": args.get("slots") or {}, "start": True}}
+            return await _call("run_command", {**wanted, **({"wait": False} if args.get("wait") is False else {})})
         if name == "jobs_list":
             rows = _jobs_listing(args.get("status", "all"), int(args.get("limit", 50)))
             if _live() and (_allowed or _inapp_call.get()) and args.get("status", "all") != "finished":
@@ -1172,6 +1203,8 @@ async def _risk(name: str, args: dict) -> str | None:
     """Why a call cannot be undone (a file written, or a catalogue command marked risky); None when Undo covers it."""
     said = DECLARED.get(name) or {}
     asks, when = said.get("asks"), said.get("asks_if")
+    if asks and name == "comfy_bridge_run":
+        return f"{name} {asks} at {args.get('workflow', 'a task')} and uses the person's ComfyUI"
     if asks and (not when or when == "overwrite" and args.get("overwrite") is True):
         return f"{name} {asks} at {args.get('output_path') or args.get('path', 'a path')}, which Undo cannot restore"
     if asks and when == "quit" and args.get("action") == "quit":
