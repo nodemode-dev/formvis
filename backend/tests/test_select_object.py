@@ -1,7 +1,6 @@
 import io
 import json
 import os
-from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw
@@ -19,9 +18,11 @@ def need_sam_model():
 
 
 @pytest.fixture(autouse=True)
-def shared_models(monkeypatch):
-    # One verified checkpoint for every test run, not one per temporary data folder.
-    monkeypatch.setenv("FORMVIS_MODELS_DIR", os.environ.get("FORMVIS_MODELS_DIR") or str(Path.home() / ".cache" / "formvis-models"))
+def shared_models(monkeypatch, tmp_path_factory):
+    # One verified checkpoint for every test in a run, not one per temporary data folder, kept beside pytest's own
+    # temporary folders rather than in the home folder. FORMVIS_MODELS_DIR points the tests at a folder already filled.
+    shared = tmp_path_factory.getbasetemp().parent / "formvis-models"
+    monkeypatch.setenv("FORMVIS_MODELS_DIR", os.environ.get("FORMVIS_MODELS_DIR") or str(shared))
 
 
 def _scene() -> tuple[bytes, object, object]:

@@ -1,10 +1,42 @@
 import io
 import os
+import shutil
+import tempfile
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+
+
+HOME_VARIABLES = ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME")
+
+
+def _stand_in_home() -> tuple[Path, dict]:
+    """Points the home folder and the per-user folders of macOS, Windows and Linux at a temporary folder, before any
+    test module is imported, so the default data folder (read once at import by localgen.paths), the shared ffmpeg
+    folder and anything else reached through the home folder never land in the person's own folders. A test that wants
+    another home sets HOME itself."""
+    home = Path(tempfile.mkdtemp(prefix="formvis-tests-home-")).resolve()
+    places = {"HOME": home, "USERPROFILE": home, "LOCALAPPDATA": home / "AppData" / "Local", "APPDATA": home / "AppData" / "Roaming",
+              "XDG_DATA_HOME": home / ".local" / "share", "XDG_CONFIG_HOME": home / ".config", "XDG_CACHE_HOME": home / ".cache",
+              "XDG_STATE_HOME": home / ".local" / "state"}
+    before = {name: os.environ.get(name) for name in HOME_VARIABLES}
+    os.environ.update({name: str(places[name]) for name in HOME_VARIABLES})
+    return home, before
+
+
+STAND_IN_HOME, _HOME_BEFORE = _stand_in_home()
+
+
+def pytest_unconfigure(config):
+    for name, value in _HOME_BEFORE.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+    shutil.rmtree(STAND_IN_HOME, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)
