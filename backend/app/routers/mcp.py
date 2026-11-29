@@ -405,10 +405,10 @@ TOOLS = [
            "position": {"type": "number", "minimum": 5, "maximum": 95, "default": 50, "description": "Where the split line sits, percent from the left."}, "max_size": {"type": "integer", "minimum": 64, "maximum": 2048, "default": 1024}}, reach="document", read=True, idempotent=True),
     _tool("set_status", "Puts a short note in the formvis status bar for the person to read (at most 160 characters), for seconds (1 to 600, default 60), or clears it with empty text. An error still shows first. Changes nothing in the document.",
           {"text": {"type": "string", "maxLength": 160}, "seconds": {"type": "number", "minimum": 1, "maximum": 600, "default": 60}}, ["text"], reach="app", idempotent=True),
-    _tool("comfy_bridge_status", "Asks the ComfyUI server whether the FormBridge pack answers there: installed, the pack and ComfyUI versions, whether this ComfyUI is new enough, the device and memory profile, or a plain sentence saying what to install or update. Changes nothing; works with no window open.",
-          {"address": {"type": "string", "maxLength": 300, "default": "http://127.0.0.1:8188", "description": "The ComfyUI address (http or https), as Preferences > Plugins shows it."}}, reach="app", read=True, idempotent=True, headless=True, open=True),
-    _tool("comfy_bridge_workflows", "Lists the guided tasks the FormBridge pack offers in ComfyUI (for example still.erase, still.add, still.upscale, still.snap, text.caption): id, title, version, the slots each takes (name, kind, required) and ready, whether the server has what that task needs. Changes nothing; works with no window open.",
-          {"address": {"type": "string", "maxLength": 300, "default": "http://127.0.0.1:8188", "description": "The ComfyUI address (http or https), as Preferences > Plugins shows it."}}, reach="app", read=True, idempotent=True, headless=True, open=True),
+    _tool("comfy_bridge_status", "Asks the ComfyUI server whether the FormBridge pack answers there: installed, the pack and ComfyUI versions, whether this ComfyUI is new enough, the device and memory profile, or a plain sentence saying what to install or update. Changes nothing; works with no window open. It asks the ComfyUI the window last used (else http://127.0.0.1:8188).",
+          {}, reach="app", read=True, idempotent=True, headless=True, open=True),
+    _tool("comfy_bridge_workflows", "Lists the guided tasks the FormBridge pack offers in ComfyUI (for example still.erase, still.add, still.upscale, still.snap, text.caption): id, title, version, the slots each takes (name, kind, required) and ready, whether the server has what that task needs. Changes nothing; works with no window open. It asks the ComfyUI the window last used (else http://127.0.0.1:8188).",
+          {}, reach="app", read=True, idempotent=True, headless=True, open=True),
     _tool("comfy_bridge_run", "Runs one guided FormBridge task on the open document through the formvis window and waits for it (a fill lands as a new layer masked to the selection, a found object becomes the selection, a description fills the prompt). Select the region first for erase and add. The ComfyUI at the address in Preferences does the work, so the person is asked first. Check comfy_bridge_workflows for the task id, its slots and ready.",
           {"workflow": {"type": "string", "minLength": 1, "maxLength": 120, "description": "A task id from comfy_bridge_workflows, such as still.erase."},
            "slots": {"type": "object", "description": "Values for the task's non-picture slots by their names from comfy_bridge_workflows, for example {prompt: 'a lamp post'}; the picture and the mask come from the document and its selection."},
@@ -1036,7 +1036,10 @@ async def _run(name: str, args: dict) -> dict:
         if name in ("comfy_bridge_status", "comfy_bridge_workflows"):
             from fastapi import HTTPException
             from app.services import formbridge
-            where = str(args.get("address") or "http://127.0.0.1:8188")
+            from app.core import runtime
+            if runtime.switches().get("noComfy"):
+                return _fail("Send to ComfyUI is switched off (--no-comfy).")
+            where = formbridge.last_target()
             try:
                 if name == "comfy_bridge_status":
                     data = await asyncio.to_thread(formbridge.handshake, where)

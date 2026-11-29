@@ -35,6 +35,11 @@ _progress: dict[str, dict] = {}
 _preview: dict[str, dict] = {}
 _followers: dict[str, threading.Event] = {}
 _active: dict[str, float] = {}
+_inputs: dict[str, list[str]] = {}
+_last: dict[str, str] = {}
+DEFAULT_TARGET = "http://127.0.0.1:8188"
+CACHE_DAYS = 7
+SIGN_IN_HINT = "Something at {base} asks for the sign-in set up in Preferences > Plugins; formvis signs in when it sends a job."
 
 
 class BridgeError(Exception):
@@ -44,15 +49,44 @@ class BridgeError(Exception):
 
 
 def base(target: str) -> str:
-    return outbound.base(target, "ComfyUI", "http://127.0.0.1:8188")
+    return outbound.base(target, "ComfyUI", DEFAULT_TARGET)
 
 
-def _headers(extra: dict | None = None) -> dict:
-    return {**comfyui_auth.headers(), "X-FormBridge-Contract": CONTRACT,
+def _target_file() -> Path:
+    return _cache_dir() / "target.json"
+
+
+def remember(target: str) -> None:
+    root = base(target)
+    with _lock:
+        if _last.get("target") == root:
+            return
+        _last["target"] = root
+    try:
+        _target_file().write_text(json.dumps({"target": root}), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def last_target() -> str:
+    with _lock:
+        if _last.get("target"):
+            return _last["target"]
+    try:
+        saved = json.loads(_target_file().read_text(encoding="utf-8")).get("target")
+        return base(saved) if isinstance(saved, str) else DEFAULT_TARGET
+    except Exception:
+        return DEFAULT_TARGET
+
+
+def _headers(extra: dict | None = None, probe: bool = False) -> dict:
+    return {**comfyui_auth.headers(probe), "X-FormBridge-Contract": CONTRACT,
             "X-FormBridge-Client": f"formvis/{__version__}", **(extra or {})}
 
 
-def _plain(status: int, raw: bytes) -> BridgeError:
+def _plain(status: int, raw: bytes, root: str = "") -> BridgeError:
+    if status in (401, 403) and comfyui_auth.needs_sign_in():
+        return BridgeError(status, SIGN_IN_HINT.format(base=root), "sign_in")
     try:
         err = json.loads(raw or b"{}").get("error") or {}
     except (ValueError, AttributeError):
@@ -69,16 +103,16 @@ def _open(url: str, data: bytes | None, headers: dict, method: str, timeout: flo
     try:
         return outbound.request(url, data, headers, method, timeout)
     except urllib.error.HTTPError as exc:
-        raise _plain(exc.code, exc.read()) from None
+        raise _plain(exc.code, exc.read(), url.split(PREFIX)[0]) from None
     except (urllib.error.URLError, OSError, ValueError) as exc:
         detail = outbound.unreachable("ComfyUI", url.split(PREFIX)[0], "Preferences > Plugins", exc).detail
         raise BridgeError(502, str(detail), "unreachable") from None
 
 
-def call(target: str, method: str, path: str, body: dict | None = None, timeout: float = STATUS_TIMEOUT) -> dict:
+def call(target: str, method: str, path: str, body: dict | None = None, timeout: float = STATUS_TIMEOUT, probe: bool = False) -> dict:
     data = json.dumps(body).encode() if body is not None else None
     extra = {"Content-Type": "application/json"} if data is not None else None
-    with _open(base(target) + PREFIX + path, data, _headers(extra), method, timeout) as r:
+    with _open(base(target) + PREFIX + path, data, _headers(extra, probe), method, timeout) as r:
         try:
             return json.loads(r.read() or b"{}")
         except ValueError:
@@ -87,7 +121,7 @@ def call(target: str, method: str, path: str, body: dict | None = None, timeout:
 
 def handshake(target: str) -> dict:
     try:
-        hs = call(target, "GET", "/handshake")
+        hs = call(target, "GET", "/handshake", probe=True)
     except BridgeError as exc:
         if exc.code == "not_installed":
             return {"installed": False, "message": NOT_INSTALLED}
@@ -104,7 +138,7 @@ def handshake(target: str) -> dict:
 
 
 def readiness(target: str, workflow: str) -> dict:
-    return call(target, "GET", f"/workflows/{urllib.parse.quote(workflow, safe='')}/readiness")
+    return call(target, "GET", f"/workflows/{urllib.parse.quote(workflow, safe='')}/readiness", probe=True)
 
 
 def workflows(target: str) -> dict:
@@ -143,27 +177,49 @@ def upload(target: str, files: list[tuple[str, bytes, str]]) -> dict:
 
 
 def run(target: str, workflow: str, slots: dict, media: dict[str, list[tuple[str, bytes, str]]], reuse: bool) -> dict:
-    filled = dict(slots)
-    for slot, files in media.items():
-        filled[slot] = upload(target, files).get("id")
-    job = call(target, "POST", "/jobs", {"workflow": workflow, "slots": filled, "client_id": CLIENT_ID, "reuse": reuse},
-               timeout=30).get("job") or {}
-    if job.get("id") and job.get("state") not in ("done", "failed", "cancelled"):
+    filled, sent = dict(slots), []
+    try:
+        for slot, files in media.items():
+            filled[slot] = upload(target, files).get("id")
+            if filled[slot]:
+                sent.append(str(filled[slot]))
+        job = call(target, "POST", "/jobs", {"workflow": workflow, "slots": filled, "client_id": CLIENT_ID, "reuse": reuse},
+                   timeout=30).get("job") or {}
+    except BridgeError:
+        _drop_inputs(target, sent)
+        raise
+    if not job.get("id") or job.get("state") in ("done", "failed", "cancelled"):
+        _drop_inputs(target, sent)
+    else:
+        with _lock:
+            _inputs[str(job["id"])] = sent
         _watch(target, str(job["id"]))
     return job
+
+
+def _drop_inputs(target: str, ids: list[str]) -> None:
+    for input_id in ids:
+        try:
+            call(target, "DELETE", f"/inputs/{urllib.parse.quote(input_id, safe='')}", timeout=STATUS_TIMEOUT)
+        except BridgeError:
+            pass
 
 
 def job(target: str, job_id: str) -> dict:
     j = call(target, "GET", f"/jobs/{urllib.parse.quote(job_id, safe='')}").get("job") or {}
     out: dict = {"job": j}
+    spent: list[str] = []
     with _lock:
         live, shot = _progress.get(job_id), _preview.get(job_id)
         if j.get("state") in ("done", "failed", "cancelled"):
             _active.pop(job_id, None)
             _progress.pop(job_id, None)
             _preview.pop(job_id, None)
+            spent = _inputs.pop(job_id, [])
         else:
             _active[job_id] = time.monotonic()
+    if spent:
+        _drop_inputs(target, spent)
     if live and j.get("state") == "running":
         j["progress"] = live
     if shot and j.get("state") == "running":
@@ -187,19 +243,31 @@ def file(target: str, file_id: str) -> tuple[Path, str]:
     if not (file_id.startswith("f_") and len(file_id) == 34 and all(c in "0123456789abcdef" for c in file_id[2:])):
         raise BridgeError(400, "That is not a FormBridge file id.", "bad_request")
     folder = _cache_dir()
-    kept = next(folder.glob(file_id + ".*"), None) or (folder / file_id if (folder / file_id).exists() else None)
+    kept = next((p for p in folder.glob(file_id + "*") if not p.name.endswith(".part")), None)
     if kept:
         return kept, mimetypes.guess_type(kept.name)[0] or "application/octet-stream"
+    _sweep(folder)
     with _open(base(target) + PREFIX + "/files/" + file_id, None, _headers(), "GET", LONG_TIMEOUT) as r:
         ctype = r.headers.get("Content-Type", "application/octet-stream")
         ext = mimetypes.guess_extension(ctype.split(";")[0].strip()) or ""
         dest = folder / (file_id + ext)
         part = dest.with_suffix(dest.suffix + ".part")
+        part.unlink(missing_ok=True)
         with open(part, "wb") as fh:
             while chunk := r.read(1 << 20):
                 fh.write(chunk)
         part.replace(dest)
     return dest, ctype
+
+
+def _sweep(folder: Path) -> None:
+    cutoff = time.time() - CACHE_DAYS * 86400
+    for p in folder.glob("f_*"):
+        try:
+            if p.stat().st_mtime < cutoff:
+                p.unlink()
+        except OSError:
+            pass
 
 
 def _watch(target: str, job_id: str) -> None:

@@ -23,6 +23,7 @@ def _fail(exc: formbridge.BridgeError) -> HTTPException:
 @router.get("/handshake")
 def handshake(target: str, request: Request) -> dict:
     window_key.require(request)
+    formbridge.remember(target)
     try:
         return formbridge.handshake(target)
     except formbridge.BridgeError as exc:
@@ -32,6 +33,7 @@ def handshake(target: str, request: Request) -> dict:
 @router.get("/workflows")
 def workflows(target: str, request: Request) -> dict:
     window_key.require(request)
+    formbridge.remember(target)
     try:
         return formbridge.workflows(target)
     except formbridge.BridgeError as exc:
@@ -41,6 +43,7 @@ def workflows(target: str, request: Request) -> dict:
 @router.get("/workflows/{workflow}/readiness")
 def readiness(workflow: str, target: str, request: Request) -> dict:
     window_key.require(request)
+    formbridge.remember(target)
     try:
         return formbridge.readiness(target, workflow)
     except formbridge.BridgeError as exc:
@@ -50,6 +53,7 @@ def readiness(workflow: str, target: str, request: Request) -> dict:
 @router.post("/run")
 async def run(request: Request, target: str = Form(...), workflow: str = Form(...), slots: str = Form("{}"),
               reuse: str = Form("true")) -> dict:
+    formbridge.remember(target)
     try:
         values = json.loads(slots or "{}")
     except ValueError:
@@ -72,6 +76,7 @@ async def run(request: Request, target: str = Form(...), workflow: str = Form(..
 @router.get("/job/{job_id}")
 def job(job_id: str, target: str, request: Request) -> dict:
     window_key.require(request)
+    formbridge.remember(target)
     try:
         return formbridge.job(target, job_id)
     except formbridge.BridgeError as exc:
@@ -81,6 +86,7 @@ def job(job_id: str, target: str, request: Request) -> dict:
 @router.get("/file")
 def file(file_id: str, target: str, request: Request) -> FileResponse:
     window_key.require(request)
+    formbridge.remember(target)
     try:
         path, ctype = formbridge.file(target, file_id)
     except formbridge.BridgeError as exc:
@@ -90,6 +96,7 @@ def file(file_id: str, target: str, request: Request) -> FileResponse:
 
 @router.post("/cancel/{job_id}")
 def cancel(job_id: str, target: str = Form(...)) -> dict:
+    formbridge.remember(target)
     try:
         return {"job": formbridge.cancel(target, job_id)}
     except formbridge.BridgeError as exc:
