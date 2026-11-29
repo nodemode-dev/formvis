@@ -104,6 +104,8 @@ def _reload(agents):
     agents._loaded = False
     agents._policies.clear()
     agents._stored["allowed"] = None
+    agents._stored["blocked"] = False
+    agents._limits["roots"] = []
     agents._seal["state"] = "unsealed"
     agents._load()
 
@@ -155,3 +157,62 @@ def test_with_no_keychain_the_stored_choice_stands(tmp_path, monkeypatch):
         keyring.set_keyring(previous)
         seal.reset()
         _reload(agents)
+
+
+def _with_memory_keychain(test):
+    def run(tmp_path, monkeypatch):
+        import keyring
+        from keyring.backend import KeyringBackend
+
+        from app.services import agents
+
+        class Memory(_Memory, KeyringBackend):
+            pass
+
+        monkeypatch.setenv("FORMVIS_DATA_DIR", str(tmp_path))
+        previous = keyring.get_keyring()
+        keyring.set_keyring(Memory())
+        seal.reset()
+        try:
+            test(agents, tmp_path / "agents.json")
+        finally:
+            keyring.set_keyring(previous)
+            seal.reset()
+            _reload(agents)
+    return run
+
+
+def _edit(path, change):
+    stored = json.loads(path.read_text())
+    change(stored)
+    path.write_text(json.dumps(stored))
+
+
+@_with_memory_keychain
+def test_a_hand_edit_that_lifts_blocked_is_caught(agents, path):
+    agents.set_blocked(True)
+    _reload(agents)
+    assert agents.state()["seal"] == "ok" and agents.state()["blocked"] is True
+    _edit(path, lambda s: s.update(blocked=False))
+    _reload(agents)
+    assert agents.state()["sealBroken"] is True
+
+
+@_with_memory_keychain
+def test_a_hand_edit_of_the_agent_folders_is_caught(agents, path):
+    agents.set_limits({"roots": [str(path.parent / "work")]})
+    _reload(agents)
+    assert agents.state()["seal"] == "ok"
+    _edit(path, lambda s: s["limits"].update(roots=[]))
+    _reload(agents)
+    assert agents.state()["sealBroken"] is True
+
+
+@_with_memory_keychain
+def test_a_choice_sealed_before_blocked_was_sealed_stands_and_is_sealed_again(agents, path):
+    agents.set_policy("Codex", "allow")
+    key = seal._load(False)
+    _edit(path, lambda s: s.update(seal=seal.digest(s, key, seal.EARLIER)))
+    _reload(agents)
+    assert agents.state()["seal"] == "ok" and agents.policy_of("Codex") == "allow"
+    assert json.loads(path.read_text())["seal"] == seal.digest(json.loads(path.read_text()), key)

@@ -54,6 +54,7 @@ def _load() -> None:
             return
         _seal["state"] = seal.check(data)
         broken = _seal["state"] == "broken"
+        earlier = _seal["state"] == "earlier"
         _policies.update({k: ("ask" if broken and v == "allow" else v) for k, v in (data.get("policies") or {}).items() if v in POLICIES})
         _stored["allowed"] = False if broken else data.get("allowed") if isinstance(data.get("allowed"), bool) else None
         _stored["blocked"] = data.get("blocked") is True
@@ -64,6 +65,8 @@ def _load() -> None:
                 _limits[key] = saved[key]
     except (OSError, ValueError, AttributeError):
         return
+    if earlier:
+        _save()
 
 
 def _save() -> None:

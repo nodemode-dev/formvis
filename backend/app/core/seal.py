@@ -6,7 +6,8 @@ import secrets
 SERVICE = "formvis"
 ACCOUNT = "agents-seal"
 FIELD = "seal"
-SEALED = ("policies", "allowed", "limits")
+SEALED = ("policies", "allowed", "limits", "blocked")
+EARLIER = ("policies", "allowed", "limits")
 _CACHE: dict = {"tried": False, "available": False, "key": None}
 
 
@@ -41,8 +42,8 @@ def available() -> bool:
     return _CACHE["available"]
 
 
-def digest(values: dict, key: bytes) -> str:
-    body = json.dumps({k: values.get(k) for k in SEALED}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+def digest(values: dict, key: bytes, fields: tuple = SEALED) -> str:
+    body = json.dumps({k: values.get(k) for k in fields}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hmac.new(key, body.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
@@ -52,13 +53,20 @@ def loosened(values: dict) -> bool:
 
 
 def check(stored: dict) -> str:
-    """ok, unsealed (nothing loosened, so the values stand), broken, or unavailable (no keychain: the values stand)."""
+    """ok, earlier (sealed before Blocked was, to be sealed again), unsealed (no seal and nothing loosened, so the
+    values stand), broken (a seal that does not match, or no seal on loosened values), or unavailable (no keychain: the
+    values stand)."""
     key = _load(False)
     if not _CACHE["available"]:
         return "unavailable"
     mark = stored.get(FIELD)
-    if key is not None and isinstance(mark, str) and hmac.compare_digest(mark, digest(stored, key)):
-        return "ok"
+    if key is not None and isinstance(mark, str):
+        if hmac.compare_digest(mark, digest(stored, key)):
+            return "ok"
+        if hmac.compare_digest(mark, digest(stored, key, EARLIER)):
+            return "earlier"
+    if isinstance(mark, str) and mark:
+        return "broken"
     return "broken" if loosened(stored) else "unsealed"
 
 
