@@ -1,0 +1,14 @@
+FFmpeg 7.1.5-2 (LGPL-2.1-or-later), downloaded, not bundled
+
+formvis does not ship FFmpeg. When no ffmpeg is installed (and FORMVIS_FFMPEG is not
+set), the engine downloads this LGPL build (--disable-gpl --disable-nonfree; libopus
+and libvpx BSD-3-Clause) on first use from
+
+    https://github.com/nodemode-dev/formai-binaries/releases/tag/ffmpeg-7.1.5-2
+
+checks each file against backend/app/ffmpeg_record.py and runs it as a separate
+program. That release carries its own THIRD-PARTY-NOTICES.txt (the licences of
+everything in the build), LGPL-2.1.txt (the licence text) and the source code, and
+the engine keeps those files beside the program it downloads. The LGPL-2.1 text is
+also at https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt. An ffmpeg already
+installed is used instead and keeps its own licence.

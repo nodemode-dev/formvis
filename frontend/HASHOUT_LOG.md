@@ -2,6 +2,11 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The About box says where the licence texts are · after 2.8.4, unreleased (ui/app-dialogs.ts the About dialog's Licences and notices)
+
+- Kind: docs · logged 2026-11-29.
+- Licences and notices held only the DNG sentence. A second note now says the licence texts of the third-party software (Python packages, JavaScript packages, Rust crates and the Python runtime) are installed with formvis in its licenses folder, and NOTICE.md in the source lists each one. The DNG sentence is unchanged.
+
 ## A library save compares names without letter case · _v2.8.5 (io/library-names.ts sameLibraryName, libraryHas; app.ts saveCore, the Save a Copy path)
 
 - Kind: fix · logged 2026-11-29.
