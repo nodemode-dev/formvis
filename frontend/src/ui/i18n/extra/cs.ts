@@ -325,4 +325,5 @@ export const cs: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.': '{title} běží v ComfyUI na {url} přes balíček FormBridge: bez klíče a zdarma. Zvětší to, co určuje rozsah.',
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} běží v ComfyUI na {url} přes balíček FormBridge: bez klíče a zdarma. Výsledek se maskuje na výběr.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} je připraven v ComfyUI {comfyv} na zařízení {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} je připraven v ComfyUI {comfyv}.',
+  'The work area has {count} frames; the task uses the first {used}.': 'Pracovní oblast má {count} snímků; úloha použije prvních {used}.', '{task} matte': 'Matte: {task}',
 };

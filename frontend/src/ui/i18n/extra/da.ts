@@ -325,4 +325,5 @@ export const da: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.': '{title} kører på ComfyUI på {url} via FormBridge-pakken: ingen nøgle, ingen pris. Den forstørrer det, området angiver.',
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} kører på ComfyUI på {url} via FormBridge-pakken: ingen nøgle, ingen pris. Resultatet maskeres til markeringen.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} er klar i ComfyUI {comfyv} på {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} er klar i ComfyUI {comfyv}.',
+  'The work area has {count} frames; the task uses the first {used}.': 'Arbejdsområdet har {count} billeder; opgaven bruger de første {used}.', '{task} matte': '{task}-matte',
 };

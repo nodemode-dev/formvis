@@ -325,4 +325,5 @@ export const nb: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.': '{title} kjører på ComfyUI på {url} via FormBridge-pakken: ingen nøkkel, ingen kostnad. Den forstørrer det området angir.',
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} kjører på ComfyUI på {url} via FormBridge-pakken: ingen nøkkel, ingen kostnad. Resultatet maskeres til utvalget.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} er klar i ComfyUI {comfyv} på {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} er klar i ComfyUI {comfyv}.',
+  'The work area has {count} frames; the task uses the first {used}.': 'Arbeidsområdet har {count} ruter; oppgaven bruker de første {used}.', '{task} matte': '{task}-matte',
 };

@@ -170,4 +170,5 @@ export const hu: Record<string, string> = {
   'Row gutter': 'Sorköz', 'Top margin': 'Felső margó', 'Left margin': 'Bal margó', 'Bottom margin': 'Alsó margó', 'Right margin': 'Jobb margó',
   'Clear existing guides': 'Meglévő segédvonalak törlése', 'Units': 'Mértékegységek', 'Resolution (ppi)': 'Felbontás (ppi)', 'Constrain proportions': 'Arányok megtartása', 'Resample': 'Újramintavételezés',
   'Guided Comfy Task': 'Vezetett Comfy-feladat', 'Check the FormBridge Pack': 'A FormBridge-csomag ellenőrzése', 'Guided Comfy tasks': 'Vezetett Comfy-feladatok', 'Task': 'Feladat', 'Retry with another seed': 'Újra másik maggal', 'Random': 'Véletlen',
+  'Still tasks': 'Állóképes feladatok', 'Video tasks': 'Videós feladatok', 'Strokes layer': 'Vonásréteg',
 };

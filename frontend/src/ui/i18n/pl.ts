@@ -170,4 +170,5 @@ export const pl: Record<string, string> = {
   'Row gutter': 'Odstęp wierszy', 'Top margin': 'Margines górny', 'Left margin': 'Margines lewy', 'Bottom margin': 'Margines dolny', 'Right margin': 'Margines prawy',
   'Clear existing guides': 'Wyczyść istniejące prowadnice', 'Units': 'Jednostki', 'Resolution (ppi)': 'Rozdzielczość (ppi)', 'Constrain proportions': 'Ogranicz proporcje', 'Resample': 'Ponowne próbkowanie',
   'Guided Comfy Task': 'Prowadzone zadanie Comfy', 'Check the FormBridge Pack': 'Sprawdź pakiet FormBridge', 'Guided Comfy tasks': 'Prowadzone zadania Comfy', 'Task': 'Zadanie', 'Retry with another seed': 'Spróbuj ponownie z innym ziarnem', 'Random': 'Losowo',
+  'Still tasks': 'Zadania dla obrazów statycznych', 'Video tasks': 'Zadania wideo', 'Strokes layer': 'Warstwa pociągnięć',
 };

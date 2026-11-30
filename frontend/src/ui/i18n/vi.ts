@@ -169,4 +169,5 @@ export const vi: Record<string, string> = {
   'Row gutter': 'Khoảng cách hàng', 'Top margin': 'Lề trên', 'Left margin': 'Lề trái', 'Bottom margin': 'Lề dưới', 'Right margin': 'Lề phải',
   'Clear existing guides': 'Xóa đường dẫn hướng hiện có', 'Units': 'Đơn vị', 'Resolution (ppi)': 'Độ phân giải (ppi)', 'Constrain proportions': 'Ràng buộc tỷ lệ', 'Resample': 'Lấy mẫu lại',
   'Guided Comfy Task': 'Tác vụ Comfy có hướng dẫn', 'Check the FormBridge Pack': 'Kiểm tra gói FormBridge', 'Guided Comfy tasks': 'Các tác vụ Comfy có hướng dẫn', 'Task': 'Tác vụ', 'Retry with another seed': 'Thử lại với seed khác', 'Random': 'Ngẫu nhiên',
+  'Still tasks': 'Tác vụ ảnh tĩnh', 'Video tasks': 'Tác vụ video', 'Strokes layer': 'Lớp nét vẽ',
 };

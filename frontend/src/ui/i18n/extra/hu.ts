@@ -325,4 +325,5 @@ export const hu: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.': 'A(z) {title} a ComfyUI-ban fut a(z) {url} címen a FormBridge-csomagon át: kulcs és költség nélkül. Felnagyítja azt, amit a tartomány megad.',
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': 'A(z) {title} a ComfyUI-ban fut a(z) {url} címen a FormBridge-csomagon át: kulcs és költség nélkül. Az eredmény a kijelölésre van maszkolva.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'A FormBridge {packv} kész a ComfyUI {comfyv} alatt, eszköz: {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'A FormBridge {packv} kész a ComfyUI {comfyv} alatt.',
+  'The work area has {count} frames; the task uses the first {used}.': 'A munkaterületen {count} képkocka van; a feladat az első {used}-t használja.', '{task} matte': '{task} matte',
 };

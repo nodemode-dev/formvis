@@ -325,4 +325,5 @@ export const ko: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.': '{title}은(는) FormBridge 팩을 통해 {url}의 ComfyUI에서 실행됩니다. 키도 비용도 없습니다. 범위가 가리키는 것을 확대합니다.',
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title}은(는) FormBridge 팩을 통해 {url}의 ComfyUI에서 실행됩니다. 키도 비용도 없습니다. 결과는 선택 영역으로 마스크됩니다.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv}이(가) ComfyUI {comfyv}({device})에서 준비되었습니다.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv}이(가) ComfyUI {comfyv}에서 준비되었습니다.',
+  'The work area has {count} frames; the task uses the first {used}.': '작업 영역에 프레임이 {count}개 있습니다. 작업은 처음 {used}개를 사용합니다.', '{task} matte': '{task} 매트',
 };

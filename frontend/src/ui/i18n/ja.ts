@@ -169,4 +169,5 @@ export const ja: Record<string, string> = {
   'Row gutter': '行の間隔', 'Top margin': '上マージン', 'Left margin': '左マージン', 'Bottom margin': '下マージン', 'Right margin': '右マージン',
   'Clear existing guides': '既存のガイドを消去', 'Units': '単位', 'Resolution (ppi)': '解像度 (ppi)', 'Constrain proportions': '縦横比を固定', 'Resample': '再サンプル',
   'Guided Comfy Task': 'ガイド付き Comfy タスク', 'Check the FormBridge Pack': 'FormBridge パックを確認', 'Guided Comfy tasks': 'ガイド付き Comfy タスク', 'Task': 'タスク', 'Retry with another seed': '別のシードで再試行', 'Random': 'ランダム',
+  'Still tasks': '静止画タスク', 'Video tasks': 'ビデオタスク', 'Strokes layer': 'ストロークレイヤー',
 };

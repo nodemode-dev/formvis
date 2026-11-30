@@ -164,4 +164,5 @@ export const nb: Record<string, string> = {
   'Clear existing guides': 'Tøm eksisterende hjelpelinjer', 'Units': 'Enheter', 'Resolution (ppi)': 'Oppløsning (ppi)', 'Constrain proportions': 'Begrens proporsjoner',
   'Resample': 'Prøv på nytt',
   'Guided Comfy Task': 'Veiledet Comfy-oppgave', 'Check the FormBridge Pack': 'Sjekk FormBridge-pakken', 'Guided Comfy tasks': 'Veiledede Comfy-oppgaver', 'Task': 'Oppgave', 'Retry with another seed': 'Prøv på nytt med et annet seed', 'Random': 'Tilfeldig',
+  'Still tasks': 'Bildeoppgaver', 'Video tasks': 'Videooppgaver', 'Strokes layer': 'Strøklag',
 };

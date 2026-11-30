@@ -209,4 +209,5 @@ export const ar: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.': 'يعمل {title} على ComfyUI في {url} عبر حزمة FormBridge: بلا مفتاح وبلا تكلفة. يكبّر ما يحدده النطاق.',
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': 'يعمل {title} على ComfyUI في {url} عبر حزمة FormBridge: بلا مفتاح وبلا تكلفة. تُقنَّع النتيجة بحسب التحديد.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} جاهزة في ComfyUI {comfyv} على {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} جاهزة في ComfyUI {comfyv}.',
+  'The work area has {count} frames; the task uses the first {used}.': 'تحتوي منطقة العمل على {count} إطارًا؛ وتستخدم المهمة أول {used}.', '{task} matte': 'قناع {task} الشفاف',
 };

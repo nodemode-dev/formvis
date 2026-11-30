@@ -325,4 +325,5 @@ export const ptBR: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.': '{title} roda no ComfyUI em {url} pelo pacote FormBridge: sem chave e sem custo. Ele amplia o que o escopo indica.',
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} roda no ComfyUI em {url} pelo pacote FormBridge: sem chave e sem custo. O resultado é mascarado pela seleção.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'O FormBridge {packv} está pronto no ComfyUI {comfyv} em {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'O FormBridge {packv} está pronto no ComfyUI {comfyv}.',
+  'The work area has {count} frames; the task uses the first {used}.': 'A área de trabalho tem {count} quadros; a tarefa usa os primeiros {used}.', '{task} matte': 'Matte de {task}',
 };

@@ -169,4 +169,5 @@ export const id: Record<string, string> = {
   'Row gutter': 'Jarak baris', 'Top margin': 'Margin atas', 'Left margin': 'Margin kiri', 'Bottom margin': 'Margin bawah', 'Right margin': 'Margin kanan',
   'Clear existing guides': 'Hapus pemandu yang ada', 'Units': 'Satuan', 'Resolution (ppi)': 'Resolusi (ppi)', 'Constrain proportions': 'Kunci proporsi', 'Resample': 'Sampel ulang',
   'Guided Comfy Task': 'Tugas Comfy terpandu', 'Check the FormBridge Pack': 'Periksa paket FormBridge', 'Guided Comfy tasks': 'Tugas Comfy terpandu', 'Task': 'Tugas', 'Retry with another seed': 'Coba lagi dengan seed lain', 'Random': 'Acak',
+  'Still tasks': 'Tugas gambar diam', 'Video tasks': 'Tugas video', 'Strokes layer': 'Layer goresan',
 };

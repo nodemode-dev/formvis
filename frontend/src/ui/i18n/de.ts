@@ -164,4 +164,5 @@ export const de: Record<string, string> = {
   'Clear existing guides': 'Vorhandene Hilfslinien löschen', 'Units': 'Einheiten', 'Resolution (ppi)': 'Auflösung (ppi)', 'Constrain proportions': 'Proportionen beibehalten',
   'Resample': 'Neu berechnen',
   'Guided Comfy Task': 'Geführte Comfy-Aufgabe', 'Check the FormBridge Pack': 'FormBridge-Paket prüfen', 'Guided Comfy tasks': 'Geführte Comfy-Aufgaben', 'Task': 'Aufgabe', 'Retry with another seed': 'Mit anderem Seed erneut versuchen', 'Random': 'Zufällig',
+  'Still tasks': 'Bildaufgaben', 'Video tasks': 'Videoaufgaben', 'Strokes layer': 'Strichebene',
 };

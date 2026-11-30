@@ -164,4 +164,5 @@ export const fi: Record<string, string> = {
   'Clear existing guides': 'Tyhjennä olemassa olevat apuviivat', 'Units': 'Yksiköt', 'Resolution (ppi)': 'Tarkkuus (ppi)', 'Constrain proportions': 'Rajoita mittasuhteet',
   'Resample': 'Uudelleennäytteistä',
   'Guided Comfy Task': 'Ohjattu Comfy-tehtävä', 'Check the FormBridge Pack': 'Tarkista FormBridge-paketti', 'Guided Comfy tasks': 'Ohjatut Comfy-tehtävät', 'Task': 'Tehtävä', 'Retry with another seed': 'Yritä uudelleen toisella siemenellä', 'Random': 'Satunnainen',
+  'Still tasks': 'Kuvatehtävät', 'Video tasks': 'Videotehtävät', 'Strokes layer': 'Vetotaso',
 };

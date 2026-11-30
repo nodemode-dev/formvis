@@ -164,4 +164,5 @@ export const el: Record<string, string> = {
   'Clear existing guides': 'Εκκαθάριση υπαρχόντων οδηγών', 'Units': 'Μονάδες', 'Resolution (ppi)': 'Ανάλυση (ppi)', 'Constrain proportions': 'Περιορισμός αναλογιών',
   'Resample': 'Επαναδειγματοληψία',
   'Guided Comfy Task': 'Καθοδηγούμενη εργασία Comfy', 'Check the FormBridge Pack': 'Έλεγχος του πακέτου FormBridge', 'Guided Comfy tasks': 'Καθοδηγούμενες εργασίες Comfy', 'Task': 'Εργασία', 'Retry with another seed': 'Επανάληψη με άλλο seed', 'Random': 'Τυχαίο',
+  'Still tasks': 'Εργασίες εικόνας', 'Video tasks': 'Εργασίες βίντεο', 'Strokes layer': 'Επίπεδο πινελιών',
 };

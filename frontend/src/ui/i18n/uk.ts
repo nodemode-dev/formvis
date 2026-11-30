@@ -170,4 +170,5 @@ export const uk: Record<string, string> = {
   'Row gutter': 'Проміжок рядків', 'Top margin': 'Верхнє поле', 'Left margin': 'Ліве поле', 'Bottom margin': 'Нижнє поле', 'Right margin': 'Праве поле',
   'Clear existing guides': 'Видалити наявні напрямні', 'Units': 'Одиниці', 'Resolution (ppi)': 'Роздільна здатність (ppi)', 'Constrain proportions': 'Зберігати пропорції', 'Resample': 'Передискретизація',
   'Guided Comfy Task': 'Покрокове завдання Comfy', 'Check the FormBridge Pack': 'Перевірити пакет FormBridge', 'Guided Comfy tasks': 'Покрокові завдання Comfy', 'Task': 'Завдання', 'Retry with another seed': 'Повторити з іншим сідом', 'Random': 'Випадково',
+  'Still tasks': 'Завдання для зображень', 'Video tasks': 'Завдання для відео', 'Strokes layer': 'Шар штрихів',
 };

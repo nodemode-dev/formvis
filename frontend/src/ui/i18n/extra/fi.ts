@@ -325,4 +325,5 @@ export const fi: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.': '{title} toimii ComfyUI:ssa osoitteessa {url} FormBridge-paketin kautta: ei avainta, ei kustannuksia. Se suurentaa sen, minkä alue määrittää.',
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} toimii ComfyUI:ssa osoitteessa {url} FormBridge-paketin kautta: ei avainta, ei kustannuksia. Tulos maskataan valintaan.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} on valmis ComfyUI:ssa {comfyv}, laite {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} on valmis ComfyUI:ssa {comfyv}.',
+  'The work area has {count} frames; the task uses the first {used}.': 'Työalueella on {count} ruutua; tehtävä käyttää ensimmäiset {used}.', '{task} matte': '{task}-matte',
 };

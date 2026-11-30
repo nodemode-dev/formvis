@@ -200,4 +200,5 @@ export const hi: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.': '{title} FormBridge पैक के ज़रिए {url} पर ComfyUI में चलता है: न कुंजी, न लागत। यह उसे बड़ा करता है जो दायरा बताता है।',
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} FormBridge पैक के ज़रिए {url} पर ComfyUI में चलता है: न कुंजी, न लागत। परिणाम चयन पर मास्क होता है।',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} ComfyUI {comfyv} में {device} पर तैयार है।', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} ComfyUI {comfyv} में तैयार है।',
+  'The work area has {count} frames; the task uses the first {used}.': 'कार्य क्षेत्र में {count} फ़्रेम हैं; कार्य पहले {used} का उपयोग करता है।', '{task} matte': '{task} मैट',
 };

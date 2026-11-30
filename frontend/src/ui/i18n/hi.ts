@@ -143,4 +143,5 @@ export const hi: Record<string, string> = {
   'Columns': 'कॉलम', 'Rows': 'पंक्तियाँ', 'Column gutter': 'कॉलम अंतराल', 'Row gutter': 'पंक्ति अंतराल', 'Top margin': 'ऊपरी मार्जिन', 'Left margin': 'बायाँ मार्जिन', 'Bottom margin': 'निचला मार्जिन',
   'Right margin': 'दायाँ मार्जिन', 'Clear existing guides': 'मौजूदा गाइड साफ़ करें', 'Units': 'इकाइयाँ', 'Resolution (ppi)': 'रिज़ॉल्यूशन (ppi)', 'Constrain proportions': 'अनुपात सीमित करें', 'Resample': 'पुनः नमूना लें',
   'Guided Comfy Task': 'निर्देशित Comfy कार्य', 'Check the FormBridge Pack': 'FormBridge पैक जाँचें', 'Guided Comfy tasks': 'निर्देशित Comfy कार्य', 'Task': 'कार्य', 'Retry with another seed': 'दूसरे सीड से फिर प्रयास करें', 'Random': 'यादृच्छिक',
+  'Still tasks': 'स्थिर चित्र कार्य', 'Video tasks': 'वीडियो कार्य', 'Strokes layer': 'स्ट्रोक परत',
 };

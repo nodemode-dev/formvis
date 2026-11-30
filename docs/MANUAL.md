@@ -456,15 +456,35 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   the message says so, with the version that is needed.
 - Generate > Guided Comfy Task opens the dialog (it is also in the Generate panel, and its choices appear in the model
   lists of Generative Fill and Upscale, marked Comfy task). Pick a task; the dialog lists what it takes and builds its
-  fields once. The tasks:
+  fields once. It has two sections, Still tasks and Video tasks: the ones that do not fit the active layer (a picture
+  layer for still tasks, a video layer for video tasks) are greyed out with the reason beside them.
+- Still tasks:
   - Erase: paints over the selection so the area looks as if what was there never was. The selection is the painted
     area, and the result lands as a new layer masked to it, as one undo step. It needs a selection.
   - Add: paints what you describe into the selection, the same way.
-  - Relight: works like Add when the pack's relight task has a mask slot: the selection is the painted area.
+  - Relight: works like Add: the selection is the painted area.
+  - Strokes layer (Add and Relight): choose a layer above the picture on which you paint what to add, or the light and
+    shade to paint. It defaults to the topmost visible paint layer above the active picture layer. The task gets the
+    picture without that layer, and the strokes layer on its own, transparent elsewhere.
   - Upscale: enlarges the picture. When the new size differs, the result opens in a new document instead of a layer.
   - Find an object: the middle of your selection is the point the object is found from, or you name it; the mask found
     becomes the selection.
   - Describe the picture (caption): the words found fill the prompt field.
+- Video tasks (choose a video layer first):
+  - The source is the selected video layer over the timeline's work area, at most 257 frames (a multiple of 8, plus
+    one). If the work area is longer, the dialog says so and the task uses the first 257. The frames go to ComfyUI as
+    one sequence, streamed, never held twice in the window.
+  - To paint on the video (Add and Relight on a shot, or Clean with a selection as the area), paint on the first
+    frame of the work area: formvis keeps the original of an altered frame, and where a task asks for strokes they
+    are the pixels that differ from the original, sent as their own picture. Clean takes the selection as its mask.
+  - Animate takes a picture layer plus the prompt. Fluid shot takes keyframes painted on frames 0, 8, 16 and so on
+    of the work area, on a blank or drawn video layer; at least one is needed.
+  - The result lands as a new video layer directly above the source, starting where the work area starts and named
+    after the task; the source is never changed. A matte or mask the task returns is added above it as a hidden
+    layer named "<task> matte". The whole step undoes with one undo. Matte-only tasks add just the hidden layer.
+  - Upscale of a video whose size differs from the document opens in a new document, as still Upscale does.
+  - SDR to HDR video is not offered in FormVis.
+  - A video job can run for many minutes; it is stopped only after an hour with no progress at all.
 - Ready or not: the dialog checks what the chosen task needs and says so in plain words before you run it. A task that is
   not ready shows "(not ready)" in the lists and cannot run. The message names what is missing: a node pack, nodes, or
   a model, with its file name, size, where it comes from and which ComfyUI folder to put it in. A model marked gated

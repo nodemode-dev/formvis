@@ -6,10 +6,12 @@ The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and
 
 ## 2.9.0 · 2026-11-29
 
-Guided Comfy tasks: erase, add, upscale, find an object or describe the picture with ready-made graphs in your own ComfyUI.
+Guided Comfy tasks: erase, add, upscale, find an object or describe the picture, and work on video layers, with ready-made graphs in your own ComfyUI.
 
 - Generate > Guided Comfy Task runs a task from the Comfy-FormBridge-Suite pack in ComfyUI: put the pack in ComfyUI's custom_nodes folder and restart ComfyUI. No key and no cost.
-- Erase, Add and Relight (when the pack's relight task has a mask slot) paint the area you selected and land as a layer masked to it, in one undo step. Upscale opens a new document when the size changes. Find an object turns the mask it finds into your selection, and Describe puts its words in the prompt.
+- Erase, Add and Relight paint the area you selected and land as a layer masked to it, in one undo step. Add and Relight take a Strokes layer: paint what to add, or the light and shade, on a layer above the picture.
+- Video tasks run on the selected video layer over the work area (up to 257 frames): painted first frame, strokes from the changed pixels, fluid shots from keyframes on frames 0, 8, 16 and so on, and upscale. The result is a new video layer above the source, with a hidden matte layer when the task returns one, in one undo step. The dialog lists Still tasks and Video tasks and greys out those that do not fit the active layer.
+- A long video job is stopped only after an hour with no progress. Upscale opens a new document when the size changes. Find an object turns the mask it finds into your selection, and Describe puts its words in the prompt.
 - The dialog says in plain words what a task still needs (a node pack, nodes, or a model with its size, source and folder) before you run it, and tasks that are not ready are marked "(not ready)".
 - A bar and a preview show progress while it runs. Cancel stops it in ComfyUI, Retry with another seed runs it again with a new seed, and a task that ran before comes back at once.
 - Generative Fill and Upscale list the guided tasks among their models, and the Generate panel has a Guided Comfy Task button.
