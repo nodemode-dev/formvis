@@ -2,7 +2,7 @@ import type { Engine } from './index';
 import type { Doc, ID, Layer } from './types';
 import { Raster, type Surface } from './surface';
 import { Renderer, renderDoc } from './renderer';
-import { footageFrame } from './video-ops';
+import { footageFrame, footagePixels } from './video-ops';
 
 export const MAX_TASK_FRAMES = 257;
 
@@ -32,10 +32,8 @@ export function eightKPlusOne(n: number): number { return n < 1 ? 0 : Math.floor
 export function videoSource(e: Engine, max = MAX_TASK_FRAMES): VideoSource | null {
   const p = e.current, l = p?.activeLayer;
   if (!p || !l?.video) return null;
-  e.flushVideo();
-  const vt = e.video, v = p.layer(l.id)?.video;
-  const tr = vt?.tracks[l.id];
-  if (!vt || !v || !tr) return null;
+  const vt = e.video, v = l.video, tr = vt?.tracks[l.id];
+  if (!vt || !tr) return null;
   const from = Math.max(vt.workIn, tr.start), to = Math.min(vt.workOut, tr.start + tr.length);
   const frames: Raster[] = [], original: Raster[] = [];
   let first = -1;
@@ -43,8 +41,9 @@ export function videoSource(e: Engine, max = MAX_TASK_FRAMES): VideoSource | nul
     const i = footageFrame(v, tr, vt, t);
     if (i < 0 || i >= v.frames.length) continue;
     if (first < 0) first = t;
-    frames.push(v.frames[i]);
-    original.push(v.original[i]);
+    const orig = footagePixels(v.original[i], v.interpret);
+    frames.push(v.unaltered ? orig : t === vt.current && l.raster ? l.raster : footagePixels(v.frames[i], v.interpret));
+    original.push(orig);
   }
   const available = frames.length, n = eightKPlusOne(Math.min(max, available));
   return { layerId: l.id, name: l.name, start: first < 0 ? from : first, frames: frames.slice(0, n), original: original.slice(0, n), available, fps: vt.fps };

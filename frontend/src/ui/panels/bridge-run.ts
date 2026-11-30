@@ -1,7 +1,7 @@
 import { Raster, type Engine } from '../../engine';
 import { bridgeFile, bridgeGenerator, bridgeHandshake, bridgeReadiness, bridgeRun, bridgeWorkflows, firstOutput, followJob, jobState, mediaSlots, readinessWords,
   tf, type BridgeJob, type BridgePreview, type BridgeSlot, type BridgeWorkflow, type SlotValues } from '../../io/bridge';
-import { t } from '../i18n';
+import { onLanguage, t } from '../i18n';
 import { withCropStitch } from '../../io/crop-stitch-run';
 import { Dialog } from '../dialogs';
 import { el, reserve, setClass, setDisabled, setHidden, setText, swapMedia } from '../dom';
@@ -14,7 +14,7 @@ import { defaultStrokes, strokesCandidates } from '../../engine/bridge-media';
 
 type Kind = 'fill' | 'picture' | 'select' | 'caption' | 'strokes' | 'video';
 
-export interface Landed { workflow: string; landed: 'layer' | 'document' | 'selection' | 'prompt'; text?: string; width?: number; height?: number; layer?: string | null; matte?: string | null; job?: string; seed?: number; cached?: boolean }
+export interface Landed { workflow: string; landed: 'layer' | 'document' | 'selection' | 'prompt'; text?: string; width?: number; height?: number; layer?: string | null; matte?: string | null; note?: string; job?: string; seed?: number; cached?: boolean }
 
 interface SlotField { slot: BridgeSlot; read: () => unknown; write: (v: unknown) => void }
 interface Form { root: HTMLElement; fields: SlotField[] }
@@ -66,14 +66,22 @@ export class BridgeRunDialog extends Dialog {
     super('Guided Comfy Task', 440);
     const row = (label: string, c: HTMLElement): HTMLElement => { const r = el(`<label class="cv-dialog-row"><span>${label}</span></label>`); r.append(c); return r; };
     this.pick.append(this.stillGroup, this.videoGroup);
-    setText(this.strokesRow.firstElementChild as HTMLElement, t('Strokes layer'));
-    this.strokes.setAttribute('aria-label', t('Strokes layer'));
     this.strokesRow.append(this.strokes);
-    this.strokesRow.hidden = true;
+    this.strokesRow.style.visibility = 'hidden';
+    this.strokes.disabled = true;
+    const words = (): void => {
+      if (this.stillGroup.label !== t('Still tasks')) this.stillGroup.label = t('Still tasks');
+      if (this.videoGroup.label !== t('Video tasks')) this.videoGroup.label = t('Video tasks');
+      setText(this.strokesRow.firstElementChild as HTMLElement, t('Strokes layer'));
+      this.strokes.setAttribute('aria-label', t('Strokes layer'));
+    };
+    words();
+    onLanguage(words);
     this.bar.append(this.fill);
     reserve(this.bar, { height: 6 });
     this.bar.style.visibility = 'hidden';
     reserve(this.forms, { minHeight: 120 });
+    this.forms.style.display = 'grid';
     reserve(this.ready, { minHeight: 36 });
     reserve(this.status, { minHeight: 36 });
     reserve(this.preview, { width: 256, height: 256 });
@@ -108,6 +116,7 @@ export class BridgeRunDialog extends Dialog {
     if (tk !== this.ticket) return fail(t('Another request replaced this one.'));
     this.reveal = typeof params.workflow === 'string' && isCheckTask(params.workflow) ? params.workflow : null;
     this.list();
+    for (const w of this.workflows) if (!isCheckTask(w.id) || w.id === this.reveal) this.form(w);
     if (typeof params.workflow === 'string') {
       if (!this.workflows.some((w) => w.id === params.workflow)) { const m = tf('ComfyUI offers no task {id}.', { id: params.workflow }); setText(this.status, m); return fail(m); }
       this.pick.value = params.workflow;
@@ -156,7 +165,7 @@ export class BridgeRunDialog extends Dialog {
 
   private async choose(): Promise<void> {
     const w = this.chosen;
-    for (const [id, f] of this.built) setHidden(f.root, id !== w?.id);
+    for (const [id, f] of this.built) { const off = id !== w?.id; f.root.style.visibility = off ? 'hidden' : 'visible'; f.root.inert = off; }
     if (!w) { setText(this.about, ''); this.offline(t('ComfyUI offers no still tasks.')); return; }
     setText(this.about, w.description || w.task);
     this.form();
@@ -175,7 +184,8 @@ export class BridgeRunDialog extends Dialog {
 
   private paintStrokes(w: BridgeWorkflow): void {
     const on = !!strokesSlot(w);
-    setHidden(this.strokesRow, !on);
+    this.strokesRow.style.visibility = on ? 'visible' : 'hidden';
+    if (this.strokes.disabled === on) this.strokes.disabled = !on;
     if (!on) return;
     const list = strokesCandidates(this.engine), was = this.strokes.value, have = new Map([...this.strokes.options].map((o) => [o.value, o]));
     for (const [id, o] of have) if (!list.some((l) => l.id === id)) o.remove();
@@ -202,13 +212,17 @@ export class BridgeRunDialog extends Dialog {
       : 'The result lands as a layer, or as a new document when its size differs.'));
   }
 
-  /** The form of the chosen task, built once per task and kept. */
-  private form(): Form | undefined {
-    const w = this.chosen;
+  /** The form of a task (the chosen one by default), built once per task and kept; all stack in one grid cell, so the
+   *  area is as tall as the tallest and switching tasks keeps the dialog's height. */
+  private form(w: BridgeWorkflow | undefined = this.chosen): Form | undefined {
     if (!w) return undefined;
     let f = this.built.get(w.id);
     if (!f) {
       f = { root: el('<div></div>'), fields: [] };
+      f.root.style.gridArea = '1 / 1';
+      const on = w.id === this.pick.value;
+      f.root.style.visibility = on ? 'visible' : 'hidden';
+      f.root.inert = !on;
       for (const s of w.slots) { const x = this.slotField(s); if (x) { f.fields.push(x.field); f.root.append(x.row); } }
       this.built.set(w.id, f);
       this.forms.append(f.root);
@@ -337,7 +351,7 @@ export class BridgeRunDialog extends Dialog {
         const text = r.landed === 'document' ? tf('The result was added in a new {width} by {height} document.', { width: r.width ?? 0, height: r.height ?? 0 })
           : k === 'video' ? (r.layer && r.matte ? 'The result was added as a video layer, with its matte as a hidden layer above it.' : r.matte ? 'The matte was added as a hidden video layer.' : 'The result was added as a video layer.')
           : w.slots.some((s) => s.type === 'mask') ? 'The result was added as a layer masked to the selection.' : 'The result was added as a layer.';
-        this.landed(text, w, r);
+        this.landed(r.note ? `${t(text)} ${r.note}` : text, w, r);
         ok = true;
       } else if (k === 'fill') {
         const gen = bridgeGenerator(target, w, slots, opts);

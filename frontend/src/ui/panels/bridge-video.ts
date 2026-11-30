@@ -1,12 +1,12 @@
 import { Raster, toBlob, type Engine, type ID, type Surface } from '../../engine';
 import { compositeWithout, eightKPlusOne, landVideo, MAX_TASK_FRAMES, paintedKeyframes, strokesBetween, videoSource } from '../../engine/bridge-media';
-import { bridgeFile, bridgeRun, firstOutput, followJob, outputFiles, tf, type BridgeJob, type BridgePreview, type BridgeSlot, type BridgeWorkflow, type SlotValues } from '../../io/bridge';
+import { bridgeFile, bridgeRun, firstOutput, followJob, outputFiles, tf, type BridgeFile, type BridgeJob, type BridgePreview, type BridgeSlot, type BridgeWorkflow, type SlotValues } from '../../io/bridge';
 import { t } from '../i18n';
 import { imagesFor } from './send-to';
 import { stoppable } from './generate-image';
 
 export type Section = 'still' | 'video';
-export interface TaskLanded { landed: 'layer' | 'document'; width?: number; height?: number; layer?: ID | null; matte?: ID | null }
+export interface TaskLanded { landed: 'layer' | 'document'; width?: number; height?: number; layer?: ID | null; matte?: ID | null; note?: string }
 export interface TaskRun { reuse: boolean; heard: (j: BridgeJob, p?: BridgePreview) => void; started: (id: string) => void; stopped: () => boolean; said: (text: string) => void }
 
 const VIDEO_TYPES = new Set(['video', 'frames', 'movie']);
@@ -46,7 +46,8 @@ function selectionMask(e: Engine): Surface | null {
 }
 
 async function follow(target: string, w: BridgeWorkflow, slots: SlotValues, media: Record<string, Blob | Blob[]>, run: TaskRun): Promise<BridgeJob> {
-  const started = await bridgeRun(target, w.id, slots, media, run.reuse);
+  let started: BridgeJob;
+  try { started = await bridgeRun(target, w.id, slots, media, run.reuse); } finally { for (const k of Object.keys(media)) delete media[k]; }
   run.started(started.id);
   const job = started.state === 'done' ? started : await stoppable(() => followJob(target, started.id, run.heard, run.stopped));
   run.heard(job);
@@ -104,8 +105,15 @@ export async function runVideoTask(e: Engine, target: string, w: BridgeWorkflow,
   const docId = p.id, start = src?.start ?? e.video?.workIn ?? 0, above = src?.layerId ?? p.activeLayer?.id ?? null;
   const job = await follow(target, w, slots, media, run);
   if (e.current?.id !== docId) throw new Error(t('The task finished, but its document is no longer the active one.'));
-  const pics = outputFiles(job, ['frames', 'image']), mats = outputFiles(job, ['matte', 'mask']);
+  const byFrame = (a: BridgeFile, b: BridgeFile): number => (a.frame ?? Infinity) - (b.frame ?? Infinity) || 0;
+  let pics = [...outputFiles(job, ['frames', 'image'])].sort(byFrame), mats = [...outputFiles(job, ['matte', 'mask'])].sort(byFrame);
   if (!pics.length && !mats.length) throw new Error(t('The task finished without a picture.'));
+  let note: string | undefined;
+  if (pics.length && mats.length && pics.length !== mats.length) {
+    const n = Math.min(pics.length, mats.length);
+    note = tf('The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.', { pictures: pics.length, mattes: mats.length, used: n });
+    pics = pics.slice(0, n); mats = mats.slice(0, n);
+  }
   const W = p.doc.width, H = p.doc.height;
   const probe = pics.length ? await createImageBitmap(await bridgeFile(target, pics[0].file_id)) : null;
   const own = !!probe && (probe.width !== W || probe.height !== H);
@@ -117,11 +125,11 @@ export async function runVideoTask(e: Engine, target: string, w: BridgeWorkflow,
   if (own) {
     if (!e.newDocument(size.w, size.h, `${p.name} ${w.title}`)) throw new Error(t('The result could not be placed.'));
     const ids = landVideo(e, null, 0, w.title, matteName, frames, matte);
-    return { landed: 'document', width: size.w, height: size.h, layer: ids.result, matte: ids.matte };
+    return { landed: 'document', width: size.w, height: size.h, layer: ids.result, matte: ids.matte, note };
   }
   const ids = landVideo(e, above, start, w.title, matteName, frames, matte);
   if (!ids.result && !ids.matte) throw new Error(t('The result could not be placed.'));
-  return { landed: 'layer', layer: ids.result, matte: ids.matte };
+  return { landed: 'layer', layer: ids.result, matte: ids.matte, note };
 }
 
 export async function runStrokesTask(e: Engine, target: string, w: BridgeWorkflow, slots: SlotValues, strokes: ID | null, run: TaskRun): Promise<TaskLanded> {
