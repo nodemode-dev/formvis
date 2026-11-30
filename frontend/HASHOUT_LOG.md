@@ -7,7 +7,7 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - Kind: docs · logged 2026-11-29.
 - Licences and notices held only the DNG sentence. A second note now says the licence texts of the third-party software (Python packages, JavaScript packages, Rust crates and the Python runtime) are installed with formvis in its licenses folder, and NOTICE.md in the source lists each one. The DNG sentence is unchanged.
 
-## A library save compares names without letter case · after 2.8.4, unreleased (io/library-names.ts sameLibraryName, libraryHas; app.ts saveCore, the Save a Copy path)
+## A library save compares names without letter case · _v2.8.5 (io/library-names.ts sameLibraryName, libraryHas; app.ts saveCore, the Save a Copy path)
 
 - Kind: fix · logged 2026-11-29.
 - macOS and Windows file systems treat `Poster.fvd` and `poster.fvd` as one file, and the engine's `/projects/save` with no base version replaces what is there. Removed from both places, quoted: `const taken = (await api.library().catch(() => [])).some((i) => i.name === name);`. Save to Library now uses `libraryHas(items, name, p.libraryName ?? null)` (the document's own project is not counted), and Save a Copy `libraryHas(items, name)`; both compare NFC lower case with the ends trimmed, as the engine trims a library name.

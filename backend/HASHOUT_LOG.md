@@ -28,7 +28,7 @@ Living log for the engine service side, _v0.1.0. Read the map and the TOC first;
 - `LOOKUP_HASHES` records `1.1.0`: `313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e`. `docs/AGENT_LOOKUP.md` says how other apps copy the file; a test holds it to the file's version and hash.
 - Seen: tests/test_agent_lookup_windows.py (runs on any system with `platform="win32"` and shims in a temporary folder) and tests/test_agent_lookup.py here on macOS. Not run: Windows itself, or a real pnpm or bun install.
 
-## The command line is known by a key the engine writes, not by its name · after 2.8.3, unreleased (core/cli_key.py new; main.py lifespan; routers/mcp.py _from_cli; setup/cli.py ROOT, KEY_FILE, KEY_HEADER, engine_setting, data_folder, cli_key, headers, call, serve_request; tests/test_cli_key.py new; docs/MANUAL.md; .docs/wiki/Agents.md)
+## The command line is known by a key the engine writes, not by its name · _v2.8.5 (core/cli_key.py new; main.py lifespan; routers/mcp.py _from_cli; setup/cli.py ROOT, KEY_FILE, KEY_HEADER, engine_setting, data_folder, cli_key, headers, call, serve_request; tests/test_cli_key.py new; docs/MANUAL.md; .docs/wiki/Agents.md)
 
 - Kind: fix · logged 2026-11-29.
 - Why: `_from_cli` took any plain HTTP call with `X-Formvis-Client: formvis-cli` as the command line, and that skips the Ask question for `convert_file` and `run_command`. Any local program can send that header.
@@ -39,7 +39,7 @@ Living log for the engine service side, _v0.1.0. Read the map and the TOC first;
 - Not covered: a frozen portable engine (FormvisData beside the installed program) is found by the command line only through FORMVIS_DATA_DIR. On Windows the file mode is not an access list; the key relies on the per-user data folder there.
 - Seen: tests/test_cli_key.py here on macOS; two of its tests fail on the earlier `_from_cli`. Not run: Windows.
 
-## Hardening of the ComfyUI reads, the agent seal, the agent file writes, the library move and the Windows starter · after 2.8.4, unreleased (routers/comfyui.py status, last_graph, upscale_models_route, job, image; core/seal.py SEALED, EARLIER, VERSION, check, sign; services/agents.py _load; routers/mcp.py _convert, _run; routers/projects.py _free_beside, set_folder; services/agent_lookup.py shim_target, cmd_safe, start_argv, VERSION; setup/agents.py LOOKUP_HASHES)
+## Hardening of the ComfyUI reads, the agent seal, the agent file writes, the library move and the Windows starter · _v2.8.5 (routers/comfyui.py status, last_graph, upscale_models_route, job, image; core/seal.py SEALED, EARLIER, VERSION, check, sign; services/agents.py _load; routers/mcp.py _convert, _run; routers/projects.py _free_beside, set_folder; services/agent_lookup.py shim_target, cmd_safe, start_argv, VERSION; setup/agents.py LOOKUP_HASHES)
 
 - Kind: fix · logged 2026-11-29.
 - **ComfyUI.** The GET routes that reach a ComfyUI server (`/status`, `/graph`, `/upscale-models`, `/job/{job}`, `/image`) attach the sign-in saved in Preferences > Plugins, and GETs pass `WindowKeyGuard`. Each now calls `window_key.require(request)`; the window already sends the key on every request. `upscale_models(target)` stays a plain function for `/upscale`, and the route is `upscale_models_route`.
