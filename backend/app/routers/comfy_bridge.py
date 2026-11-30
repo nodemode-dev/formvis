@@ -64,6 +64,7 @@ async def run(request: Request, target: str = Form(...), workflow: str = Form(..
         raise HTTPException(status_code=400, detail={"message": "The slot values are not a JSON object.", "code": "bad_request"})
     from starlette.concurrency import run_in_threadpool
     form = await request.form()
+    await run_in_threadpool(formbridge.sweep_sends)
     folder = config.data_dir() / "formbridge" / "send" / uuid.uuid4().hex
     media: dict[str, list[tuple[str, object, str]]] = {}
     try:

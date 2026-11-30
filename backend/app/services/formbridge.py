@@ -210,6 +210,10 @@ def _keyframes(target: str, slot: str, frames, files: list[tuple[str, Path, str]
     if not isinstance(frames, list) or len(frames) != len(files):
         raise BridgeError(400, f"The {slot} slot needs one frame number for each keyframe picture, in the same order.", "bad_slot")
     keys = []
+    seen = [f for f in frames if isinstance(f, int) and not isinstance(f, bool)]
+    twice = next((f for i, f in enumerate(seen) if f in seen[:i]), None)
+    if twice is not None:
+        raise BridgeError(400, f"Each keyframe needs its own frame; frame {twice} is given more than once.", "bad_slot")
     for frame, item in zip(frames, files):
         if isinstance(frame, bool) or not isinstance(frame, int) or frame < 0 or frame % 8:
             raise BridgeError(400, f"Keyframes go on frames 0, 8, 16 and so on; frame {frame} is not one of them.", "bad_slot")
@@ -314,6 +318,17 @@ def _sweep(folder: Path) -> None:
         try:
             if p.stat().st_mtime < cutoff:
                 p.unlink()
+        except OSError:
+            pass
+
+
+def sweep_sends() -> None:
+    import shutil
+    cutoff = time.time() - 86400
+    for p in (_cache_dir() / "send").glob("*"):
+        try:
+            if p.is_dir() and not p.is_symlink() and p.stat().st_mtime < cutoff:
+                shutil.rmtree(p, ignore_errors=True)
         except OSError:
             pass
 
