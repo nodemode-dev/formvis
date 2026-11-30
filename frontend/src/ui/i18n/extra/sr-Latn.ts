@@ -346,4 +346,5 @@ export const srLatn: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} radi u ComfyUI-ju na {url} preko FormBridge paketa: bez ključa i bez troška. Rezultat se maskira na izbor.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} je spreman u ComfyUI-ju {comfyv} na uređaju {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} je spreman u ComfyUI-ju {comfyv}.',
   'The work area has {count} frames; the task uses the first {used}.': 'Radna oblast ima {count} kadrova; zadatak koristi prvih {used}.', '{task} matte': 'Matte: {task}',
+  'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'Zadatak je vratio {pictures} slika i {mattes} matte; oba su skraćena na prvih {used}.',
 };

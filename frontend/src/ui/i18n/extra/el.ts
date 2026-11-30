@@ -329,4 +329,5 @@ export const el: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': 'Το {title} τρέχει στο ComfyUI στο {url} μέσω του πακέτου FormBridge: χωρίς κλειδί, χωρίς κόστος. Το αποτέλεσμα καλύπτεται με μάσκα στην επιλογή.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'Το FormBridge {packv} είναι έτοιμο στο ComfyUI {comfyv} σε {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'Το FormBridge {packv} είναι έτοιμο στο ComfyUI {comfyv}.',
   'The work area has {count} frames; the task uses the first {used}.': 'Η περιοχή εργασίας έχει {count} καρέ· η εργασία χρησιμοποιεί τα πρώτα {used}.', '{task} matte': 'Μάσκα {task}',
+  'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'Η εργασία επέστρεψε {pictures} εικόνες και {mattes} μάσκες· και τα δύο περικόπηκαν στα πρώτα {used}.',
 };

@@ -326,4 +326,5 @@ export const vi: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} chạy trên ComfyUI tại {url} qua gói FormBridge: không cần khóa, không tốn phí. Kết quả được che theo vùng chọn.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} đã sẵn sàng trong ComfyUI {comfyv} trên {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} đã sẵn sàng trong ComfyUI {comfyv}.',
   'The work area has {count} frames; the task uses the first {used}.': 'Vùng làm việc có {count} khung hình; tác vụ dùng {used} khung đầu tiên.', '{task} matte': 'Matte {task}',
+  'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'Tác vụ trả về {pictures} ảnh và {mattes} matte; cả hai đã được cắt còn {used} đầu tiên.',
 };

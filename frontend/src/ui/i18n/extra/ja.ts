@@ -326,4 +326,5 @@ export const ja: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} は FormBridge パック経由で {url} の ComfyUI 上で動きます。キー不要、無料です。結果は選択範囲でマスクされます。',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} は ComfyUI {comfyv}（{device}）で使えます。', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} は ComfyUI {comfyv} で使えます。',
   'The work area has {count} frames; the task uses the first {used}.': '作業範囲には {count} フレームあります。タスクは最初の {used} フレームを使います。', '{task} matte': '{task} のマット',
+  'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'タスクは画像 {pictures} 枚とマット {mattes} 枚を返しました。どちらも最初の {used} 枚に切り詰めました。',
 };

@@ -326,4 +326,5 @@ export const th: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} ทำงานบน ComfyUI ที่ {url} ผ่านแพ็ก FormBridge: ไม่ต้องใช้คีย์ ไม่มีค่าใช้จ่าย ผลลัพธ์จะถูกมาสก์ตามส่วนที่เลือก',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} พร้อมใช้งานใน ComfyUI {comfyv} บน {device}', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} พร้อมใช้งานใน ComfyUI {comfyv}',
   'The work area has {count} frames; the task uses the first {used}.': 'พื้นที่ทำงานมี {count} เฟรม งานจะใช้ {used} เฟรมแรก', '{task} matte': 'แมตต์ {task}',
+  'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'งานส่งคืนภาพ {pictures} ภาพและแมตต์ {mattes} รายการ ทั้งสองถูกตัดเหลือ {used} แรก',
 };

@@ -330,4 +330,5 @@ export const ru: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} работает в ComfyUI по адресу {url} через пакет FormBridge: без ключа и бесплатно. Результат маскируется по выделению.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} готов в ComfyUI {comfyv} на устройстве {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} готов в ComfyUI {comfyv}.',
   'The work area has {count} frames; the task uses the first {used}.': 'В рабочей области {count} кадров; задача использует первые {used}.', '{task} matte': 'Матте: {task}',
+  'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'Задача вернула изображений: {pictures}, матте: {mattes}; и то и другое обрезано до первых {used}.',
 };
