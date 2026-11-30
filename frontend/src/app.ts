@@ -4620,7 +4620,11 @@ export function startApp(): void {
     { id: 'send-nodemode', label: 'Send to NodeMode...', enabled: has, run: () => sendNodeMode.show() },
     { id: 'send-comfyui', label: 'Send to ComfyUI...', enabled: () => has() && !caps?.switches?.noComfy, run: () => sendComfyUI.show() },   // 1.50.9; off with the engine's --no-comfy
     { id: 'comfyui-run', label: 'Run ComfyUI Workflow...', enabled: () => has() && !caps?.switches?.noComfy, run: () => runWorkflow.show() },   // 1.51.1
-    { id: 'bridge-run', label: 'Guided Comfy Task...', enabled: () => has() && !caps?.switches?.noComfy, run: (params) => bridgeRun.show(params ?? {}) },
+    { id: 'bridge-run', label: 'Guided Comfy Task...', enabled: () => has() && !caps?.switches?.noComfy, params: {
+      workflow: { type: 'string', description: 'The task id, for example still.erase or video.matte; leave out to choose in the dialog.' },
+      slots: { type: 'object', description: 'Values for the task\'s form by slot name (prompt, seed and so on); pictures, frames and masks come from the document.' },
+      start: { type: 'boolean', description: 'true runs the task at once on the active layer and selection and answers with what landed.' },
+    }, run: (params) => bridgeRun.show(params ?? {}) },
     { id: 'bridge-status', label: 'Check the FormBridge Pack', enabled: () => !caps?.switches?.noComfy, run: async () => {
       const h = await bridgeHandshake(loadPrefs().comfyuiUrl);
       const vars = { packv: h.pack?.version ?? '', comfyv: h.comfyui?.version ?? '', device: h.device?.name ?? '' };

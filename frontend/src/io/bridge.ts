@@ -77,8 +77,8 @@ export function readinessWords(r: BridgeReadiness): string[] {
 export type SlotValues = Record<string, unknown>;
 
 /** Queues a job: `media` maps each media slot to its picture, `slots` holds the other values. */
-export async function bridgeRun(target: string, workflow: string, slots: SlotValues, media: Record<string, Blob>, reuse = true): Promise<BridgeJob> {
-  const parts = Object.entries(media).map(([slot, blob]) => ({ field: slot, name: `${slot}.png`, blob }));
+export async function bridgeRun(target: string, workflow: string, slots: SlotValues, media: Record<string, Blob | Blob[]>, reuse = true): Promise<BridgeJob> {
+  const parts = Object.entries(media).flatMap(([slot, b]) => (Array.isArray(b) ? b.map((blob, i) => ({ field: slot, name: `${slot}-${String(i).padStart(5, '0')}.png`, blob })) : [{ field: slot, name: `${slot}.png`, blob: b }]));
   try { return (await api.bridgePost<{ job: BridgeJob }>('/run', { target, workflow, slots: JSON.stringify(slots), reuse: reuse ? 'true' : 'false' }, parts)).job; }
   catch (err) { throw new Error(words(err, 'The task could not be started.')); }
 }
@@ -111,8 +111,7 @@ const LONGEST_MS = 3_600_000;
 
 /** Follows a job until it ends; `heard` gets each answer. Throws the failure in words; `stopped` cancels it in ComfyUI. */
 export async function followJob(target: string, id: string, heard: (j: BridgeJob, preview?: BridgePreview) => void, stopped: () => boolean): Promise<BridgeJob> {
-  const until = Date.now() + LONGEST_MS;
-  let misses = 0;
+  let until = Date.now() + LONGEST_MS, misses = 0, seen = '';
   while (Date.now() < until) {
     await new Promise((ok) => setTimeout(ok, POLL_MS));
     if (stopped()) { await bridgeCancel(target, id); throw new Error(t('Cancelled.')); }
@@ -121,10 +120,19 @@ export async function followJob(target: string, id: string, heard: (j: BridgeJob
     heard(r.job, r.preview);
     if (r.job.state === 'done') return r.job;
     if (r.job.state === 'failed' || r.job.state === 'cancelled') throw new Error(jobFailure(r.job));
+    const now = `${r.job.state}:${r.job.queue_position ?? ''}:${r.job.progress?.value ?? ''}:${r.job.progress?.max ?? ''}:${r.job.progress?.node ?? ''}:${r.preview?.step ?? ''}`;
+    if (now !== seen) { seen = now; until = Date.now() + LONGEST_MS; }
   }
   await bridgeCancel(target, id);
-  throw new Error(t('The task ran for an hour without finishing, and was stopped.'));
+  throw new Error(t('The task showed no progress for an hour, and was stopped.'));
 }
+
+export function outputFiles(j: BridgeJob, kinds: ReadonlyArray<BridgeOutput['kind']>): BridgeFile[] {
+  for (const k of kinds) { const o = j.outputs?.find((x) => x.kind === k && x.files.length); if (o) return o.files; }
+  return [];
+}
+
+export const isCheckTask = (id: string): boolean => id.startsWith('formbridge.');
 
 /** The first file of the first output of `kinds`, or null. */
 export function firstOutput(j: BridgeJob, kinds: ReadonlyArray<BridgeOutput['kind']>): BridgeFile | null {

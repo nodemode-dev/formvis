@@ -8,11 +8,13 @@ import { el, reserve, setClass, setDisabled, setHidden, setText, swapMedia } fro
 import { loadPrefs } from '../prefs';
 import { imagesFor, toPng } from './send-to';
 import { cappedFill, stoppable, stoppableFill } from './generate-image';
+import { isCheckTask } from '../../io/bridge';
+import { fitReason, runStrokesTask, runVideoTask, section, strokesSlot, usesVideoLayer, type TaskRun } from './bridge-video';
+import { defaultStrokes, strokesCandidates } from '../../engine/bridge-media';
 
-type Kind = 'fill' | 'picture' | 'select' | 'caption';
+type Kind = 'fill' | 'picture' | 'select' | 'caption' | 'strokes' | 'video';
 
-/** What an agent's run of a task left behind. */
-export interface Landed { workflow: string; landed: 'layer' | 'document' | 'selection' | 'prompt'; text?: string; width?: number; height?: number; job?: string; seed?: number; cached?: boolean }
+export interface Landed { workflow: string; landed: 'layer' | 'document' | 'selection' | 'prompt'; text?: string; width?: number; height?: number; layer?: string | null; matte?: string | null; job?: string; seed?: number; cached?: boolean }
 
 interface SlotField { slot: BridgeSlot; read: () => unknown; write: (v: unknown) => void }
 interface Form { root: HTMLElement; fields: SlotField[] }
@@ -20,11 +22,12 @@ interface Form { root: HTMLElement; fields: SlotField[] }
 const MAX_SEED = 2 ** 53 - 1;
 const randomSeed = (): number => Math.floor(Math.random() * 2 ** 31);
 
-/** What a workflow does with the picture and where its answer lands. */
-export function bridgeKind(w: BridgeWorkflow): Kind {
+export function bridgeKind(w: BridgeWorkflow, e?: Engine): Kind {
+  if (section(w) === 'video' && (!e || usesVideoLayer(e, w) || !w.slots.some((s) => s.type === 'media'))) return 'video';
+  if (strokesSlot(w)) return 'strokes';
   const kinds = new Set(w.outputs.map((o) => o.kind));
   if (kinds.has('text') && !kinds.has('image')) return 'caption';
-  if ((kinds.has('mask') || kinds.has('matte')) && !kinds.has('image')) return 'select';
+  if ((kinds.has('mask') || kinds.has('matte')) && !kinds.has('image') && !kinds.has('frames')) return 'select';
   return mediaSlots(w).mask ? 'fill' : 'picture';
 }
 
@@ -53,10 +56,20 @@ export class BridgeRunDialog extends Dialog {
   private running = false;
   private ticket = 0;
   private prompt = '';
+  private reveal: string | null = null;
+  private readonly stillGroup = Object.assign(document.createElement('optgroup'), { label: t('Still tasks') });
+  private readonly videoGroup = Object.assign(document.createElement('optgroup'), { label: t('Video tasks') });
+  private readonly strokes = el<HTMLSelectElement>('<select class="cv-input" data-automation-id="bridge-strokes"></select>');
+  private readonly strokesRow = el('<label class="cv-dialog-row"><span></span></label>');
 
   constructor(private readonly engine: Engine, private readonly toast: (text: string) => void) {
     super('Guided Comfy Task', 440);
     const row = (label: string, c: HTMLElement): HTMLElement => { const r = el(`<label class="cv-dialog-row"><span>${label}</span></label>`); r.append(c); return r; };
+    this.pick.append(this.stillGroup, this.videoGroup);
+    setText(this.strokesRow.firstElementChild as HTMLElement, t('Strokes layer'));
+    this.strokes.setAttribute('aria-label', t('Strokes layer'));
+    this.strokesRow.append(this.strokes);
+    this.strokesRow.hidden = true;
     this.bar.append(this.fill);
     reserve(this.bar, { height: 6 });
     this.bar.style.visibility = 'hidden';
@@ -66,7 +79,7 @@ export class BridgeRunDialog extends Dialog {
     reserve(this.preview, { width: 256, height: 256 });
     this.preview.style.objectFit = 'contain';
     this.preview.style.visibility = 'hidden';
-    this.body.append(row(t('Task'), this.pick), this.about, this.ready, this.forms, this.area, this.bar, this.preview, this.status);
+    this.body.append(row(t('Task'), this.pick), this.about, this.ready, this.strokesRow, this.forms, this.area, this.bar, this.preview, this.status);
     this.pick.addEventListener('change', () => void this.choose());
     this.stopBtn = this.button('Cancel', 'ghost', () => this.cancel());
     this.stopBtn.dataset.automationId = 'bridge-cancel';
@@ -91,8 +104,9 @@ export class BridgeRunDialog extends Dialog {
     const h = await bridgeHandshake(this.target);
     if (tk !== this.ticket) return fail(t('Another request replaced this one.'));
     if (!h.installed || h.message) { const m = h.message ?? t('ComfyUI could not be reached.'); this.offline(m); return fail(m); }
-    try { this.workflows = (await bridgeWorkflows(this.target)).filter((w) => w.media !== 'video'); } catch (err) { const m = err instanceof Error ? err.message : t('The tasks could not be listed.'); this.offline(m); return fail(m); }
+    try { this.workflows = await bridgeWorkflows(this.target); } catch (err) { const m = err instanceof Error ? err.message : t('The tasks could not be listed.'); this.offline(m); return fail(m); }
     if (tk !== this.ticket) return fail(t('Another request replaced this one.'));
+    this.reveal = typeof params.workflow === 'string' && isCheckTask(params.workflow) ? params.workflow : null;
     this.list();
     if (typeof params.workflow === 'string') {
       if (!this.workflows.some((w) => w.id === params.workflow)) { const m = tf('ComfyUI offers no task {id}.', { id: params.workflow }); setText(this.status, m); return fail(m); }
@@ -115,21 +129,29 @@ export class BridgeRunDialog extends Dialog {
     setDisabled(this.again, true);
   }
 
-  /** The task list, patched in place: options kept by id, the order of the pack's list. */
   private list(): void {
-    const key = this.workflows.map((w) => `${w.id}:${w.version}:${w.ready}`).join('|');
+    const shown = this.workflows.filter((w) => !isCheckTask(w.id) || w.id === this.reveal);
+    const why = new Map(shown.map((w) => [w.id, fitReason(this.engine, w)]));
+    const key = shown.map((w) => `${w.id}:${w.version}:${w.ready}:${why.get(w.id)}`).join('|');
     if (key === this.listed) return;
     this.listed = key;
     const was = this.pick.value, have = new Map([...this.pick.options].map((o) => [o.value, o]));
-    for (const [id, o] of have) if (!this.workflows.some((w) => w.id === id)) o.remove();
-    this.workflows.forEach((w, i) => {
-      let o = have.get(w.id);
-      if (!o) o = Object.assign(document.createElement('option'), { value: w.id });
-      const label = w.ready === false ? tf('{title} (not ready)', { title: w.title }) : w.title;
-      if (o.textContent !== label) o.textContent = label;
-      if (this.pick.options[i] !== o) this.pick.insertBefore(o, this.pick.options[i] ?? null);
-    });
-    if ([...this.pick.options].some((o) => o.value === was)) this.pick.value = was;
+    for (const [id, o] of have) if (!shown.some((w) => w.id === id)) o.remove();
+    for (const group of [this.stillGroup, this.videoGroup]) {
+      const mine = shown.filter((w) => (section(w) === 'video') === (group === this.videoGroup));
+      mine.forEach((w, i) => {
+        const o = have.get(w.id) ?? Object.assign(document.createElement('option'), { value: w.id });
+        const reason = why.get(w.id) ?? '';
+        const label = w.ready === false ? tf('{title} (not ready)', { title: w.title }) : w.title;
+        if (o.textContent !== label) o.textContent = label;
+        if (o.disabled !== !!reason) o.disabled = !!reason;
+        if (o.title !== (reason || w.description)) o.title = reason || w.description;
+        if (group.children[i] !== o) group.insertBefore(o, group.children[i] ?? null);
+      });
+      setHidden(group as unknown as HTMLElement, !mine.length);
+    }
+    if ([...this.pick.options].some((o) => o.value === was && !o.disabled)) this.pick.value = was;
+    else { const first = [...this.pick.options].find((o) => !o.disabled); if (first) this.pick.value = first.value; }
   }
 
   private async choose(): Promise<void> {
@@ -138,6 +160,7 @@ export class BridgeRunDialog extends Dialog {
     if (!w) { setText(this.about, ''); this.offline(t('ComfyUI offers no still tasks.')); return; }
     setText(this.about, w.description || w.task);
     this.form();
+    this.paintStrokes(w);
     this.paintArea(w);
     setText(this.ready, t('Checking what this task needs...'));
     try {
@@ -150,8 +173,29 @@ export class BridgeRunDialog extends Dialog {
     this.paintBusy();
   }
 
+  private paintStrokes(w: BridgeWorkflow): void {
+    const on = !!strokesSlot(w);
+    setHidden(this.strokesRow, !on);
+    if (!on) return;
+    const list = strokesCandidates(this.engine), was = this.strokes.value, have = new Map([...this.strokes.options].map((o) => [o.value, o]));
+    for (const [id, o] of have) if (!list.some((l) => l.id === id)) o.remove();
+    list.forEach((l, i) => {
+      const o = have.get(l.id) ?? Object.assign(document.createElement('option'), { value: l.id });
+      if (o.textContent !== l.name) o.textContent = l.name;
+      if (this.strokes.options[i] !== o) this.strokes.insertBefore(o, this.strokes.options[i] ?? null);
+    });
+    const keep = list.some((l) => l.id === was) ? was : defaultStrokes(this.engine) ?? list[0]?.id ?? '';
+    if (this.strokes.value !== keep) this.strokes.value = keep;
+  }
+
   private paintArea(w: BridgeWorkflow): void {
-    const sel = !!this.engine.current?.selection, k = bridgeKind(w);
+    const sel = !!this.engine.current?.selection, k = bridgeKind(w, this.engine);
+    if (k === 'video' || k === 'strokes') {
+      const why = fitReason(this.engine, w);
+      setText(this.area, why || t(k === 'strokes' ? (w.slots.some((s) => s.type === 'mask') ? 'The strokes layer shows what to add and the selection where; the result lands as a layer masked to the selection.' : 'The strokes layer shows the light and shade to paint; the result lands as a layer.')
+        : 'The frames of the work area are sent; the result lands as a new video layer above the source, and a matte as a hidden layer above it.'));
+      return;
+    }
     setText(this.area, t(k === 'fill' ? (sel ? 'The selection is the painted area; the result lands as a layer masked to it.' : 'Make a selection first: it marks the area the task paints.')
       : k === 'select' ? (sel ? 'The middle of the selection is the point the object is found from; the mask found becomes the selection.' : 'The mask found becomes the selection. Make a selection over the object to point at it, or name it.')
       : k === 'caption' ? 'The words found fill the prompt.'
@@ -273,7 +317,8 @@ export class BridgeRunDialog extends Dialog {
     if (!p) return fail('Open or create a picture first.');
     if (!w) return fail('ComfyUI offers no still tasks.');
     if (this.running) return fail('A guided Comfy task is already running.');
-    const k = bridgeKind(w), sel = p.selection, target = this.target;
+    const k = bridgeKind(w, this.engine), sel = p.selection, target = this.target, misfit = fitReason(this.engine, w);
+    if (misfit) return fail(misfit);
     if (k === 'fill' && !sel) return fail('Make a selection first: it marks the area the task paints.');
     const slots = this.values(again), reuse = !again;
     const pts = w.slots.find((s) => s.type === 'points');
@@ -286,7 +331,15 @@ export class BridgeRunDialog extends Dialog {
     const opts = { reuse, heard, started: (id: string) => { this.job = id; }, stopped: () => this.stopped };
     try {
       let ok: boolean;
-      if (k === 'fill') {
+      if (k === 'video' || k === 'strokes') {
+        const task: TaskRun = { ...opts, said: (text) => this.toast(text) };
+        const r = k === 'video' ? await runVideoTask(this.engine, target, w, slots, task) : await runStrokesTask(this.engine, target, w, slots, this.strokes.value || null, task);
+        const text = r.landed === 'document' ? tf('The result was added in a new {width} by {height} document.', { width: r.width ?? 0, height: r.height ?? 0 })
+          : k === 'video' ? (r.layer && r.matte ? 'The result was added as a video layer, with its matte as a hidden layer above it.' : r.matte ? 'The matte was added as a hidden video layer.' : 'The result was added as a video layer.')
+          : w.slots.some((s) => s.type === 'mask') ? 'The result was added as a layer masked to the selection.' : 'The result was added as a layer.';
+        this.landed(text, w, r);
+        ok = true;
+      } else if (k === 'fill') {
         const gen = bridgeGenerator(target, w, slots, opts);
         const fill = stoppableFill(() => withCropStitch(cappedFill((image, mask) => gen(image, mask))));
         const prompt = typeof slots.prompt === 'string' ? slots.prompt : '';
@@ -309,7 +362,7 @@ export class BridgeRunDialog extends Dialog {
       }
       const last = this.last as Omit<Landed, 'workflow'> | null, j = this.lastJob as BridgeJob | null;
       if (!ok || !last) throw new Error('The task failed.');
-      return strict ? { workflow: w.id, ...last, ...(j?.id ? { job: j.id } : {}), ...(j?.seed_used !== undefined ? { seed: j.seed_used } : {}), ...(j?.cached ? { cached: true } : {}) } : true;
+      return strict ? { workflow: w.id, ...last, ...(j?.id ? { job: j.id } : {}), ...(typeof j?.seed_used === 'number' ? { seed: j.seed_used } : {}), ...(j?.cached ? { cached: true } : {}) } : true;
     } catch (err) {
       return fail(err instanceof Error && err.message ? err.message : 'The task failed.');
     } finally {
@@ -357,7 +410,7 @@ export class BridgeRunDialog extends Dialog {
   }
 
   private async picture(target: string, job: BridgeJob, w: BridgeWorkflow, slots: SlotValues): Promise<boolean> {
-    const f = firstOutput(job, ['image']), p = this.engine.current;
+    const f = firstOutput(job, ['image', 'frames']), p = this.engine.current;
     if (!f || !p) throw new Error('The task finished without a picture.');
     const bmp = await createImageBitmap(await bridgeFile(target, f.file_id));
     let W = p.doc.width, H = p.doc.height, own = false;
@@ -366,7 +419,7 @@ export class BridgeRunDialog extends Dialog {
     r.ctx.drawImage(bmp, 0, 0, W, H);
     bmp.close();
     r.touch();
-    const seed = job.seed_used !== undefined ? ` (seed ${job.seed_used})` : '';
+    const seed = typeof job.seed_used === 'number' ? ` (seed ${job.seed_used})` : '';
     this.engine.insertRasterLayer(r, `${w.title}${seed}`, 0, 0, {}, w.title);
     this.landed(own ? tf('The result was added in a new {width} by {height} document.', { width: W, height: H }) : 'The result was added as a layer.', w, own ? { landed: 'document', width: W, height: H } : { landed: 'layer' });
     return true;
