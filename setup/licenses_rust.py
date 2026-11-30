@@ -3,8 +3,9 @@
 The crates are read from the Cargo.lock of the desktop shell and of the native renderer, following the dependency
 graph from each root crate, every target included, so a crate of the Windows or Linux build is listed even when the
 file is made on a Mac. Each crate's licence files are read from the cargo registry (CARGO_HOME/registry/src, then the
-folders named in FORMVIS_CRATE_SOURCES); a crate that ships none, or whose source is not there, is listed with its SPDX
-licence and repository and a note saying so. Texts that are the same across crates are printed once, at the end."""
+folders named in FORMVIS_CRATE_SOURCES). A crate that ships none takes the texts kept for it in setup/licence_texts/crate/
+(setup/licenses_vendored.py) with a line naming their source; one with no kept texts, or whose source is not there, is
+listed with its SPDX licence and repository and a note saying so. Texts that are the same across crates are printed once, at the end."""
 
 from __future__ import annotations
 
@@ -13,6 +14,8 @@ import os
 import re
 import tomllib
 from pathlib import Path
+
+import licenses_vendored
 
 ROOTS = (("src-tauri", "formvis"), ("native/formvis-render", "formvis-render"))
 LICENCE_PREFIXES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT", "UNLICENSE", "AUTHORS")
@@ -29,6 +32,8 @@ two Cargo.lock files and the cargo registry; checked by
 crates are printed once, at the end, and referred to by number.
 """
 NO_FILES = "The published crate carries no licence file; its SPDX licence and repository are given above."
+KEPT = ("The published crate carries no licence file; the texts below are kept in setup/licence_texts/crate/ and "
+        "come from: ")
 NO_SOURCE = ("Its source was not in the cargo registry where this file was generated, so its licence files are not "
              "included; the SPDX licence and repository above are from the crate's metadata or crates.io.")
 
@@ -85,7 +90,27 @@ def describe(crate: tuple[str, str], dirs: list[str], known: dict[tuple[str, str
     files = [(name, (folder / name).read_text(encoding="utf-8", errors="replace")) for name in names]
     licence = package.get("license") or ("see the licence file" if named else "unknown here")
     source = package.get("repository") or f"https://crates.io/crates/{crate[0]}/{crate[1]}"
-    return {"licence": licence, "source": source, "files": files, "note": "" if files else NO_FILES}
+    if not files:
+        return {"licence": licence, "source": source, **kept(crate)}
+    return {"licence": licence, "source": source, "files": files, "note": ""}
+
+
+def kept(crate: tuple[str, str]) -> dict:
+    """The texts kept in setup/licence_texts/ for a crate that ships none, with a note naming their source."""
+    folder = licenses_vendored.folder("crate", *crate)
+    if folder is None:
+        return {"files": [], "note": NO_FILES}
+    return {"files": licenses_vendored.files(folder), "note": KEPT + licenses_vendored.source_line(folder)}
+
+
+def bare(path: Path) -> set[tuple[str, str]]:
+    """The crates the file lists as carrying no licence file and with no texts."""
+    found = set()
+    for block in blocks(path.read_text(encoding="utf-8")) if path.is_file() else []:
+        head = HEADER.match(block)
+        if head and f"\nNote: {NO_FILES}" in block:
+            found.add((head.group(1), head.group(2)))
+    return found
 
 
 def previous(path: Path) -> dict[tuple[str, str], tuple[str, str]]:

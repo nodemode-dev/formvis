@@ -9,7 +9,8 @@ Steps: python, npm, rust, runtime. Name some to run only those, for example `col
 Each Python package's folder is replaced on its own, so packages collected on another system or with the ML extras stay.
 Rust reads the two Cargo.lock files and each crate's licence files from the cargo registry into licenses/rust-crates.txt
 (setup/licenses_rust.py). Runtime copies the interpreter's LICENSE.txt and writes licenses/ffmpeg.txt for the FFmpeg
-build the engine downloads. A package or crate that carries no licence file is recorded with its licence and source.
+build the engine downloads. A package or crate that carries no licence file takes the upstream (or SPDX) texts kept for
+it in setup/licence_texts/ with their SOURCE.txt; one with none kept is recorded with its licence and source.
 
     python setup/collect_licenses.py --check
 
@@ -155,12 +156,29 @@ def copy_dist(dist, dest_root, missing):
         shutil.copyfile(src, target)
         count += 1
     if count == 0:
+        count = copy_kept(dist, dest)
+    if count == 0:
         missing.append(name)
         dest.mkdir(parents=True, exist_ok=True)
         (dest / NO_FILE).write_text(
             f"{dist.metadata['Name']} {dist.version} carries no licence file in its distribution, so its text is not here.\n"
             f"Licence (from its metadata): {dist_licence(dist)}\nSource: {dist_source(dist)}\n", encoding="utf-8")
     return count
+
+
+def copy_kept(dist, dest):
+    """Copies the texts kept in setup/licence_texts/python/ for a distribution that carries none, with their SOURCE.txt;
+    the number of files copied."""
+    import licenses_vendored
+
+    folder = licenses_vendored.folder("python", norm(dist.metadata["Name"]), dist.version)
+    if folder is None:
+        return 0
+    dest.mkdir(parents=True, exist_ok=True)
+    for name, _text in licenses_vendored.files(folder):
+        shutil.copyfile(folder / name, dest / name)
+    print(f"python: {dest.relative_to(ROOT)} takes the texts kept in {folder.relative_to(ROOT)}")
+    return len(licenses_vendored.files(folder))
 
 
 def do_python():
@@ -282,6 +300,7 @@ def check():
     """What licenses/ lacks for what ships: each problem as a line. Python is checked against the packages installed
     in the Python that runs this (CI installs backend/requirements.txt); npm and Rust against the lock files."""
     import licenses_rust
+    import licenses_vendored
 
     problems = []
     folders = {p.name for sub in ("python", "python-ml") if (OUT / sub).is_dir() for p in (OUT / sub).iterdir()}
@@ -295,6 +314,15 @@ def check():
     want = set(licenses_rust.locked(ROOT))
     problems += [f"crate {n} {v} is in a Cargo.lock but not in licenses/{RUST_FILE}" for n, v in sorted(want - have)]
     problems += [f"crate {n} {v} is in licenses/{RUST_FILE} but no longer in a Cargo.lock" for n, v in sorted(have - want)]
+    problems += [f"crate {n} {v} is listed with no licence file but setup/licence_texts/crate/{n}-{v}/ has its texts "
+                 "(run the rust step)" for n, v in sorted(licenses_rust.bare(OUT / RUST_FILE))
+                 if licenses_vendored.folder("crate", n, v)]
+    for note in sorted(OUT.glob(f"*/*/{NO_FILE}")):
+        head = note.read_text(encoding="utf-8").split(" carries no licence file", 1)[0].split(" ")
+        kind = {"python": "python", "python-ml": "python", "npm": "npm"}.get(note.parent.parent.name)
+        if kind and len(head) == 2 and licenses_vendored.folder(kind, note.parent.name, head[1]):
+            problems.append(f"licenses/{note.parent.relative_to(OUT)}/ has {NO_FILE} but setup/licence_texts/{kind}/"
+                            f"{note.parent.name}-{head[1]}/ has its texts (run the {kind} step)")
     if not (OUT / "python-runtime" / "LICENSE.txt").is_file():
         problems.append("the Python interpreter frozen into the engine has no licenses/python-runtime/LICENSE.txt")
     sys.path.insert(0, str(ROOT / "backend"))

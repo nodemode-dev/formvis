@@ -2,6 +2,13 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The 69 crates and flatbuffers that ship no licence file now carry their upstream texts · after 2.8.4, unreleased (setup/licenses_vendored.py new; setup/licenses_rust.py KEPT, describe, kept, bare; setup/collect_licenses.py copy_kept, copy_dist, check; setup/licence_texts/ new; tests/test_licence_texts.py; licenses/rust-crates.txt; licenses/python/flatbuffers/)
+
+- Kind: fix · logged 2026-11-29.
+- Why: the 69 crates and the flatbuffers wheel that carry no licence file were listed with their SPDX licence and repository only, so the texts their licences ask to travel with the binaries were not in the installer.
+- Now: `setup/licence_texts/<crate|python|npm>/<name>-<version>/` keeps each one's licence files, taken from its upstream repository at the published commit or tag (66 crates and flatbuffers), or the SPDX standard text with the holders its Cargo.toml names where upstream has none (dispatch 0.2.0, selectors 0.36.1, sigchld 0.2.5), each with a SOURCE.txt. `describe` falls back to `kept`, which prints the texts and SOURCE.txt under a Note naming the upstream files and ref or the SPDX text; `copy_dist` falls back to `copy_kept`, which copies them into the package's folder. `--check` fails when a crate or a NO-LICENCE-FILE.txt is bare while texts are kept for it. Tests: 7.
+- Regenerated here: rust (42 crates for other systems from their crates.io archives; 0 crates left without texts) and python.
+
 ## licenses/ covers every crate, the Python runtime and the downloaded FFmpeg, and CI checks it · after 2.8.4, unreleased (setup/collect_licenses.py HAND_KEPT, RUST_FILE, FFMPEG_FILE, FFMPEG_NOTE, NO_FILE, dist_licence, dist_source, copy_dist, do_python, do_npm, do_rust, do_runtime, check, main; setup/licenses_rust.py new; tests/test_licence_texts.py new; licenses/; NOTICE.md; .github/workflows/ci.yml test job)
 
 - Kind: fix · logged 2026-11-29.
