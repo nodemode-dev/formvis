@@ -155,32 +155,80 @@ def workflows(target: str) -> dict:
         return {"workflows": list(pool.map(ready, [w for w in items if isinstance(w, dict)]))}
 
 
-def _kind(names: list[str]) -> str:
-    if any(Path(n).suffix.lower() in MOVIE for n in names):
+def _kind(names: list[str], slot_type: str = "") -> str:
+    movie = any(Path(n).suffix.lower() in MOVIE for n in names)
+    if slot_type in ("image", "mask"):
+        return "still"
+    if slot_type == "frames":
+        return "sequence"
+    if slot_type == "movie" or movie:
         return "movie"
-    return "sequence" if len(names) > 1 else "still"
+    if slot_type == "video" or len(names) > 1:
+        return "sequence"
+    return "still"
 
 
-def upload(target: str, files: list[tuple[str, bytes, str]]) -> dict:
+def _slot_types(target: str, workflow: str) -> dict[str, str]:
+    try:
+        entry = call(target, "GET", f"/workflows/{urllib.parse.quote(workflow, safe='')}")
+    except BridgeError:
+        return {}
+    entry = entry.get("workflow", entry) if isinstance(entry, dict) else {}
+    return {str(s.get("name")): str(s.get("type") or "") for s in entry.get("slots") or [] if isinstance(s, dict)}
+
+
+def _stream(heads: list[bytes], paths: list[Path], tail: bytes):
+    for head, path in zip(heads, paths):
+        yield head
+        with open(path, "rb") as fh:
+            while chunk := fh.read(1 << 20):
+                yield chunk
+        yield b"\r\n"
+    yield tail
+
+
+def upload(target: str, files: list[tuple[str, Path, str]], kind: str | None = None) -> dict:
     boundary = uuid.uuid4().hex
-    kind = _kind([n for n, _, _ in files])
-    parts = [f"--{boundary}\r\nContent-Disposition: form-data; name=\"kind\"\r\n\r\n{kind}\r\n".encode()]
-    for name, blob, ctype in files:
+    kind = kind or _kind([n for n, _, _ in files])
+    lead = f"--{boundary}\r\nContent-Disposition: form-data; name=\"kind\"\r\n\r\n{kind}\r\n".encode()
+    heads, paths = [], []
+    for name, path, ctype in files:
         safe = name.replace('"', "").replace("\r", "").replace("\n", "") or "input.png"
         ctype = ctype or mimetypes.guess_type(safe)[0] or "application/octet-stream"
-        parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"{safe}\"\r\n"
-                     f"Content-Type: {ctype}\r\n\r\n".encode() + blob + b"\r\n")
-    body = b"".join(parts) + f"--{boundary}--\r\n".encode()
-    headers = _headers({"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with _open(base(target) + PREFIX + "/inputs", body, headers, "POST", LONG_TIMEOUT) as r:
+        heads.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"{safe}\"\r\n"
+                     f"Content-Type: {ctype}\r\n\r\n".encode())
+        paths.append(Path(path))
+    heads[0:1] = [lead + heads[0]] if heads else []
+    tail = f"--{boundary}--\r\n".encode()
+    length = sum(len(h) + p.stat().st_size + 2 for h, p in zip(heads, paths)) + len(tail)
+    headers = _headers({"Content-Type": f"multipart/form-data; boundary={boundary}", "Content-Length": str(length)})
+    with _open(base(target) + PREFIX + "/inputs", _stream(heads, paths, tail), headers, "POST", LONG_TIMEOUT) as r:
         return (json.loads(r.read() or b"{}").get("input") or {})
 
 
-def run(target: str, workflow: str, slots: dict, media: dict[str, list[tuple[str, bytes, str]]], reuse: bool) -> dict:
+def _keyframes(target: str, slot: str, frames, files: list[tuple[str, Path, str]], sent: list[str]) -> list[dict]:
+    if not isinstance(frames, list) or len(frames) != len(files):
+        raise BridgeError(400, f"The {slot} slot needs one frame number for each keyframe picture, in the same order.", "bad_slot")
+    keys = []
+    for frame, item in zip(frames, files):
+        if isinstance(frame, bool) or not isinstance(frame, int) or frame < 0 or frame % 8:
+            raise BridgeError(400, f"Keyframes go on frames 0, 8, 16 and so on; frame {frame} is not one of them.", "bad_slot")
+        input_id = upload(target, [item], "still").get("id")
+        if input_id:
+            sent.append(str(input_id))
+        keys.append({"frame": frame, "input": input_id})
+    return keys
+
+
+def run(target: str, workflow: str, slots: dict, media: dict[str, list[tuple[str, Path, str]]], reuse: bool) -> dict:
     filled, sent = dict(slots), []
+    types = _slot_types(target, workflow) if media else {}
     try:
         for slot, files in media.items():
-            filled[slot] = upload(target, files).get("id")
+            if types.get(slot) == "keyframes":
+                filled[slot] = _keyframes(target, slot, slots.get(slot), files, sent)
+                continue
+            filled[slot] = upload(target, files, _kind([n for n, _, _ in files], types.get(slot, ""))).get("id")
             if filled[slot]:
                 sent.append(str(filled[slot]))
         job = call(target, "POST", "/jobs", {"workflow": workflow, "slots": filled, "client_id": CLIENT_ID, "reuse": reuse},

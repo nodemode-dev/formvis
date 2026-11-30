@@ -3,11 +3,13 @@ uploaded media slots, job status with the latest preview, result files, and canc
 other ComfyUI reads do; writes are held by the window key middleware."""
 
 import json
+import shutil
+import uuid
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import FileResponse
 
-from app.core import window_key
+from app.core import config, window_key
 from app.services import formbridge
 
 router = APIRouter(prefix="/api/comfyui/bridge", tags=["comfyui"])
@@ -60,17 +62,26 @@ async def run(request: Request, target: str = Form(...), workflow: str = Form(..
         values = None
     if not isinstance(values, dict):
         raise HTTPException(status_code=400, detail={"message": "The slot values are not a JSON object.", "code": "bad_request"})
-    form = await request.form()
-    media: dict[str, list[tuple[str, bytes, str]]] = {}
-    for name, value in form.multi_items():
-        if name in ("target", "workflow", "slots", "reuse") or isinstance(value, str):
-            continue
-        media.setdefault(name, []).append((value.filename or "input.png", await value.read(), value.content_type or ""))
     from starlette.concurrency import run_in_threadpool
+    form = await request.form()
+    folder = config.data_dir() / "formbridge" / "send" / uuid.uuid4().hex
+    media: dict[str, list[tuple[str, object, str]]] = {}
     try:
+        folder.mkdir(parents=True, exist_ok=True)
+        for n, (name, value) in enumerate(form.multi_items()):
+            if name in ("target", "workflow", "slots", "reuse") or isinstance(value, str):
+                continue
+            path = folder / f"{n:05d}"
+            with open(path, "wb") as fh:
+                await run_in_threadpool(shutil.copyfileobj, value.file, fh, 1 << 20)
+            await value.close()
+            media.setdefault(name, []).append((value.filename or "input.png", path, value.content_type or ""))
         return {"job": await run_in_threadpool(formbridge.run, target, workflow, values, media, reuse.lower() != "false")}
     except formbridge.BridgeError as exc:
         raise _fail(exc)
+    finally:
+        await form.close()
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 @router.get("/job/{job_id}")
