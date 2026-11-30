@@ -177,4 +177,6 @@ export const zhCN: Record<string, string> = {
   'New Guide Layout': '新建参考线版面', 'New Guides From Shape': '通过形状新建参考线', 'Columns': '列', 'Rows': '行', 'Column gutter': '列间距',
   'Row gutter': '行间距', 'Top margin': '上边距', 'Left margin': '左边距', 'Bottom margin': '下边距', 'Right margin': '右边距',
   'Clear existing guides': '清除现有参考线', 'Units': '单位', 'Resolution (ppi)': '分辨率 (ppi)', 'Constrain proportions': '约束比例', 'Resample': '重新采样',
+  'Guided Comfy Task': '引导式 Comfy 任务', 'Check the FormBridge Pack': '检查 FormBridge 包', 'Guided Comfy tasks': '引导式 Comfy 任务', 'Task': '任务', 'Retry with another seed': '换一个种子重试', 'Random': '随机',
+  'Still tasks': '静态图像任务', 'Video tasks': '视频任务', 'Strokes layer': '笔触图层',
 };

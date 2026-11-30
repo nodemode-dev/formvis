@@ -13,6 +13,7 @@ The engine is the document model and every operation on it, with no DOM access: 
 | `frontend/src/engine/adjust.ts`, `filters.ts` | Hue/Saturation with its hue bands and colour cube, Grain, the adjustment data in the project file; three-box Gaussian, motion blur, noise, lens correction, histograms, Unsharp Mask, and the distance transform behind expand and contract |
 | `frontend/src/engine/retouch.ts` | Spot Healing (ring-matched source, harmonic correction), Selection-Aware Fill (exemplar inpainting; a painted sampling area is a cost preference, never a limit), Smudge and Liquify |
 | `frontend/src/engine/matte.ts` | Remove Background's refine: the guided filter, Shift Edge and Contrast |
+| `frontend/src/engine/bridge-media.ts` | What the guided Comfy video tasks send and land: the work-area source (at most 257 frames, 8k+1), the picture without the strokes layer, strokes as the pixels that differ from an altered frame's original, painted keyframes on frames 0, 8, 16, and `landVideo`, which adds the result layer and a hidden matte layer in one history step |
 | `frontend/src/engine/stroke.ts` | Brush stamping at the spacing (2.5 percent soft, 1.5 percent hard) |
 | `frontend/src/engine/transform.ts` | Handle hit geometry and move, resize and rotate drag math |
 | `frontend/src/engine/geometry.ts`, `surface.ts`, `tree.ts`, `viewport.ts`, `project.ts`, `events.ts` | Matrices, canvases, the layer hierarchy, zoom and pan, the project record, the event emitter |

@@ -163,4 +163,6 @@ export const fr: Record<string, string> = {
   'Top margin': 'Marge supérieure', 'Left margin': 'Marge gauche', 'Bottom margin': 'Marge inférieure', 'Right margin': 'Marge droite',
   'Clear existing guides': 'Effacer les repères existants', 'Units': 'Unités', 'Resolution (ppi)': 'Résolution (ppp)', 'Constrain proportions': 'Conserver les proportions',
   'Resample': 'Rééchantillonner',
+  'Guided Comfy Task': 'Tâche Comfy guidée', 'Check the FormBridge Pack': 'Vérifier le pack FormBridge', 'Guided Comfy tasks': 'Tâches Comfy guidées', 'Task': 'Tâche', 'Retry with another seed': 'Réessayer avec une autre graine', 'Random': 'Aléatoire',
+  'Still tasks': 'Tâches sur image fixe', 'Video tasks': 'Tâches vidéo', 'Strokes layer': 'Calque de traits',
 };

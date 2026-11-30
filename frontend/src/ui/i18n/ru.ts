@@ -169,4 +169,6 @@ export const ru: Record<string, string> = {
   'New Guide Layout': 'Новый макет направляющих', 'New Guides From Shape': 'Новые направляющие из фигуры', 'Columns': 'Столбцы', 'Rows': 'Строки', 'Column gutter': 'Желоб столбца',
   'Row gutter': 'Желоб строки', 'Top margin': 'Верхнее поле', 'Left margin': 'Левое поле', 'Bottom margin': 'Нижнее поле', 'Right margin': 'Правое поле',
   'Clear existing guides': 'Удалить существующие направляющие', 'Units': 'Единицы', 'Resolution (ppi)': 'Разрешение (ppi)', 'Constrain proportions': 'Сохранять пропорции', 'Resample': 'Ресамплинг',
+  'Guided Comfy Task': 'Пошаговая задача Comfy', 'Check the FormBridge Pack': 'Проверить пакет FormBridge', 'Guided Comfy tasks': 'Пошаговые задачи Comfy', 'Task': 'Задача', 'Retry with another seed': 'Повторить с другим сидом', 'Random': 'Случайно',
+  'Still tasks': 'Задачи для изображений', 'Video tasks': 'Задачи для видео', 'Strokes layer': 'Слой штрихов',
 };

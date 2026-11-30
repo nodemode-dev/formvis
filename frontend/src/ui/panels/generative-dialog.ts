@@ -9,6 +9,7 @@ import { ReferencePicker } from './references';
 import { ReferenceChips } from './reference-chips';
 import { CropStitchSettings } from './crop-stitch-settings';
 import { withCropStitch } from '../../io/crop-stitch-run';
+import { bridgeGenerator, bridgeHandshake, bridgeWorkflows, tf, type BridgeWorkflow } from '../../io/bridge';
 import { generatePrompt } from '../../io/prompt-templates';
 import { cappedFill, cappedUpscale, comfyReadiness, resolveReferenceTokens, stoppable, stoppableFill } from './generate-image';
 import { PromptImprover, areaView, referenceViews } from './prompt-improver';
@@ -70,6 +71,9 @@ export class GenerativeDialog extends Dialog {
   private readonly addFile = el<HTMLInputElement>('<input type="file" accept=".json,application/json" aria-label="Add ComfyUI workflow" hidden>');
   private readonly comfyGroup = el<HTMLOptGroupElement>('<optgroup label="ComfyUI upscaler"></optgroup>');
   private comfyListed = '';
+  private readonly bridgeGroup = Object.assign(document.createElement('optgroup'), { label: tf('Guided Comfy tasks') });
+  private bridgeFlows: BridgeWorkflow[] = [];
+  private bridgeListed = '';
   private readonly fal = new FalOptions();
   private readonly falGroup = el<HTMLOptGroupElement>('<optgroup label="fal models"></optgroup>');
   private catalogue: FalModel[] = [];
@@ -138,7 +142,7 @@ export class GenerativeDialog extends Dialog {
   }
 
   /** Whether the model now chosen can run without asking the person for anything (a key, a download). */
-  private get runnable(): boolean { return this.lamaHere || this.upscaleHere || this.comfyUpscaleHere || !!this.local || this.comfy || !!this.status?.configured; }
+  private get runnable(): boolean { return this.lamaHere || this.upscaleHere || this.comfyUpscaleHere || !!this.local || this.comfy || !!this.bridgeFlow || !!this.status?.configured; }
 
   /** Opens the dialog for Generative Fill, Generative Expand or Upscale (`scale` 2 or 4). With `start` (the Contextual
    *  Task Bar's Generate) the prompt is filled in and, when the chosen model needs nothing more from the person, the
@@ -170,6 +174,7 @@ export class GenerativeDialog extends Dialog {
     this.falGroup.replaceChildren(...this.catalogue.map((m) => Object.assign(document.createElement('option'), { value: falValue(m), textContent: m.label })));
     if (mode === 'upscale') { this.upscaleModels(await upscalerReady(), await upscaleFiles()); void this.loadComfyUpscalers(); }
     else { this.locals = (await localModels()).filter((m) => m.fromPicture); this.lama = await modelReady('lama-inpaint'); this.problems = await comfyReadiness(); this.fillModels(); }   // local models (1.52.9), LaMa (1.53.2)
+    if (mode !== 'expand') void this.loadBridge();
     this.refs.refresh(!this.model.value.startsWith('comfy:'));
     setHidden(this.refs.el, mode === 'upscale');
     setHidden(this.chips.el, mode === 'upscale');
@@ -206,6 +211,7 @@ export class GenerativeDialog extends Dialog {
     });
     this.model.replaceChildren(el('<option value="fal">Real-ESRGAN (fal)</option>'), here, ...chosen);
     if (this.comfyGroup.children.length) this.model.append(this.comfyGroup);
+    if (this.bridgeGroup.children.length) this.model.append(this.bridgeGroup);
     if (this.falGroup.children.length) this.model.append(this.falGroup);
     // The person's choice while it stands; else fal when it has a key, this computer when not (1.58.5).
     const stands = was === 'fal' || (was === 'local:ai-upscale' && ready) || [...this.model.options].some((o) => o.value === was && !o.disabled && o.value !== 'fal');
@@ -234,6 +240,38 @@ export class GenerativeDialog extends Dialog {
     this.sync();
   }
 
+  /** The FormBridge pack's tasks for this mode (2.9.0): Erase and Add to fill, Upscale to upscale, as `bridge:<id>`, greyed
+   *  with the reason while ComfyUI cannot run them; added in place once ComfyUI answers, left out when the pack is not there. */
+  private async loadBridge(): Promise<void> {
+    const ids = this.mode === 'upscale' ? ['still.upscale'] : ['still.erase', 'still.add'];
+    for (const o of [...this.bridgeGroup.children] as HTMLOptionElement[]) if (!ids.includes(o.value.slice('bridge:'.length))) o.remove();
+    if (!this.bridgeGroup.children.length && this.bridgeGroup.parentElement) this.bridgeGroup.remove();
+    if ((await api.capabilities())?.switches?.noComfy) return;
+    const mode = this.mode, url = loadPrefs().comfyuiUrl, h = await bridgeHandshake(url);
+    let flows: BridgeWorkflow[] = [];
+    if (h.installed && !h.message) { try { flows = (await bridgeWorkflows(url)).filter((w) => ids.includes(w.id)); } catch { flows = []; } }
+    if (this.mode !== mode) return;
+    this.bridgeFlows = flows;
+    const key = flows.map((w) => `${w.id}:${w.ready}`).join('|');
+    if (key === this.bridgeListed && (flows.length > 0) === !!this.bridgeGroup.parentElement) return;
+    this.bridgeListed = key;
+    const was = this.model.value, have = new Map(([...this.bridgeGroup.children] as HTMLOptionElement[]).map((o) => [o.value, o]));
+    for (const [v, o] of have) if (!flows.some((w) => `bridge:${w.id}` === v)) o.remove();
+    for (const w of flows) {
+      const o = have.get(`bridge:${w.id}`) ?? this.bridgeGroup.appendChild(Object.assign(document.createElement('option'), { value: `bridge:${w.id}` }));
+      const label = tf('{title} (Comfy task)', { title: w.title });
+      if (o.textContent !== label) o.textContent = label;
+      o.disabled = w.ready === false;
+      o.title = w.ready === false ? tf('ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.') : w.description;
+    }
+    if (flows.length && !this.bridgeGroup.parentElement) this.model.insertBefore(this.bridgeGroup, this.falGroup.parentElement ? this.falGroup : null);
+    else if (!flows.length && this.bridgeGroup.parentElement) this.bridgeGroup.remove();
+    if ([...this.model.options].some((o) => o.value === was)) this.model.value = was;
+    this.sync();
+  }
+
+  private get bridgeFlow(): BridgeWorkflow | undefined { return this.model.value.startsWith('bridge:') ? this.bridgeFlows.find((w) => `bridge:${w.id}` === this.model.value) : undefined; }
+
   /** FLUX.1 Fill on fal, then the kept ComfyUI workflows and this computer's models; the person's choice kept while it
    *  exists, else fal when it has a key, else a model on this computer (1.58.5). */
   private fillModels(): void {
@@ -245,6 +283,7 @@ export class GenerativeDialog extends Dialog {
     const lama = el<HTMLOptionElement>('<option value="local:lama">LaMa, no prompt (this computer)</option>');
     lama.disabled = !this.lama; if (!this.lama) lama.title = 'Download it in Preferences > Plugins > Local models';
     this.model.append(lama);
+    if (this.bridgeGroup.children.length) this.model.append(this.bridgeGroup);
     if (this.falGroup.children.length) this.model.append(this.falGroup);
     // The person's choice while it stands; else fal when it has a key; else this computer: a ready fill model, then
     // LaMa; else fal, whose key the dialog then asks for (1.58.5).
@@ -339,6 +378,12 @@ export class GenerativeDialog extends Dialog {
       return;
     }
     setHidden(this.refs.el, this.mode === 'upscale');
+    const flow = this.bridgeFlow;
+    if (flow) {
+      setHidden(this.keyRow, true); setHidden(this.forget, true); setHidden(this.refs.el, true);
+      setText(this.state, tf(this.mode === 'upscale' ? '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. It enlarges what the scope says.' : '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.', { title: flow.title, url: loadPrefs().comfyuiUrl }));
+      return;
+    }
     if (this.comfy) {   // a workflow needs no fal key
       setHidden(this.keyRow, true); setHidden(this.forget, true);
       setText(this.state, `Runs on ComfyUI at ${loadPrefs().comfyuiUrl}: its first Load Image takes the area, Load Image (as Mask) the mask, and a text node titled formvis prompt the prompt.`);
@@ -457,6 +502,21 @@ export class GenerativeDialog extends Dialog {
       const fill = stoppableFill((stopped) => cappedFill(localFill(local.id, sent, influence, (r) => this.heard(r), undefined, { seed, negative, steps, guidance, refine, cancelled: stopped, onSeed: (s) => this.opts.used(s) })));
       if (mode === 'expand') await e.task(() => e.generativeExpand(margins, prompt, fill));
       else await e.task(() => e.generativeFill(prompt, fill));
+      return;
+    }
+    const flow = this.bridgeFlow;
+    if (flow) {
+      const prompt = this.prompt.value, mode = this.mode, e = this.engine, target = loadPrefs().comfyuiUrl, scale = this.scale, scope = this.scope.value;
+      const promptSlot = flow.slots.find((s) => s.type === 'text' && s.name === 'prompt'), seed = this.opts.request().seed;
+      const slots: Record<string, unknown> = { ...(promptSlot && prompt.trim() ? { [promptSlot.name]: prompt.trim() } : {}), ...flow.slots.filter((s) => s.type === 'seed').reduce((o, s) => ({ ...o, [s.name]: seed ?? -1 }), {}) };
+      this.leave();
+      const heard = (j: { progress?: { value: number; max: number } }): void => e.reportProgress(j.progress?.value ?? 0, j.progress?.max ?? 0);
+      if (mode === 'upscale') {
+        await e.task(() => this.upscaleBy(scope, scale, (image) => stoppable((stopped) => bridgeGenerator(target, flow, slots, { heard, stopped })(image))));
+        return;
+      }
+      const fill = stoppableFill((stopped) => withCropStitch(cappedFill((image, mask) => bridgeGenerator(target, flow, slots, { heard, stopped })(image, mask))));
+      await e.task(() => e.generativeFill(prompt, fill));
       return;
     }
     if (this.comfy) {

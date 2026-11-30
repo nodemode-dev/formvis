@@ -168,4 +168,6 @@ export const th: Record<string, string> = {
   'New Guide Layout': 'เลย์เอาต์เส้นไกด์ใหม่', 'New Guides From Shape': 'เส้นไกด์ใหม่จากรูปร่าง', 'Columns': 'คอลัมน์', 'Rows': 'แถว', 'Column gutter': 'ช่องว่างคอลัมน์',
   'Row gutter': 'ช่องว่างแถว', 'Top margin': 'ขอบบน', 'Left margin': 'ขอบซ้าย', 'Bottom margin': 'ขอบล่าง', 'Right margin': 'ขอบขวา',
   'Clear existing guides': 'ล้างเส้นไกด์ที่มีอยู่', 'Units': 'หน่วย', 'Resolution (ppi)': 'ความละเอียด (ppi)', 'Constrain proportions': 'จำกัดสัดส่วน', 'Resample': 'สุ่มตัวอย่างใหม่',
+  'Guided Comfy Task': 'งาน Comfy แบบนำทาง', 'Check the FormBridge Pack': 'ตรวจสอบแพ็ก FormBridge', 'Guided Comfy tasks': 'งาน Comfy แบบนำทาง', 'Task': 'งาน', 'Retry with another seed': 'ลองอีกครั้งด้วยซีดอื่น', 'Random': 'สุ่ม',
+  'Still tasks': 'งานภาพนิ่ง', 'Video tasks': 'งานวิดีโอ', 'Strokes layer': 'เลเยอร์เส้นพู่กัน',
 };

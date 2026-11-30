@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="version 2.8.5" src="https://img.shields.io/badge/version-2.8.5-eef0f4?style=flat-square">
+  <img alt="version 2.9.0" src="https://img.shields.io/badge/version-2.9.0-eef0f4?style=flat-square">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python" src="https://img.shields.io/badge/Python-FastAPI-3776ab?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
@@ -78,7 +78,7 @@
 <table>
   <tr>
     <td width="33%" valign="top"><h4>Edit</h4>Layers · Masks · Clipping · Folders · Fill layers · Selections · Paths · Smart objects · Layer styles · Timeline and GIF</td>
-    <td width="33%" valign="top"><h4>Adjust and generate</h4>Levels · Curves · Hue/Saturation · Exposure · Vibrance · Color Lookup · Filter Gallery · Healing · Generative Fill and Expand · Upscale · Background removal</td>
+    <td width="33%" valign="top"><h4>Adjust and generate</h4>Levels · Curves · Hue/Saturation · Exposure · Vibrance · Color Lookup · Filter Gallery · Healing · Generative Fill and Expand · Upscale · Guided Comfy tasks (erase, add, upscale, find an object, describe) · Background removal</td>
     <td width="33%" valign="top"><h4>Formats</h4>Opens: PSD · PSB · HEIC and HEIF (10-bit) · TIFF · camera RAW · EXR · HDR · DPX · QOI · TGA · ICO · Saves: PNG · JPEG · PSD · TIFF · GIF · Native: <code>.fvd</code></td>
   </tr>
 </table>
@@ -104,7 +104,7 @@ formvis hosts Form extensions (the Form Extension Contract, API 1): FormPortal i
 - **Engine:** a FastAPI service for decoding, colour, PSD and the local models on ONNX Runtime.
 - **Editor:** vanilla TypeScript and Vite, with a DOM-free document engine; a Tauri 2 shell starts the engine as a sidecar.
 - **Drawing:** WebGPU or WebGL2, falling back to the CPU per document.
-- **Size:** about 173,000 lines of TypeScript, 2,600 of CSS, 24,800 of Python and 6,600 of Rust (product code, tests excluded; `./formvis counts --check` verifies it).
+- **Size:** about 175,500 lines of TypeScript, 2,600 of CSS, 25,700 of Python and 6,600 of Rust (product code, tests excluded; `./formvis counts --check` verifies it).
 - **Tested:** unit, backend and browser suites, run with `./formvis test`.
 
 ## Download

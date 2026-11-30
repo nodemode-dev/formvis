@@ -348,6 +348,37 @@ export const api = {
     return (await (await request('/comfyui/auth', { method: 'POST', body: form({ mode, user, header, ...(secret ? { secret } : {}), ...(forgetSecret ? { forget_secret: 'true' } : {}) }) })).json()) as ComfyAuth;
   },
 
+  /** The engine's /comfyui/bridge routes (2.9.0); an error carries `detail.code` and `detail.detail` as `code` and `info`. */
+  async bridgeCall(path: string, init?: RequestInit): Promise<Response> {
+    if (!(await serviceReady())) throw new ApiError(NOT_RUNNING, 0);
+    let res: Response;
+    try { res = await fetch(`/api/comfyui/bridge${path}`, init); } catch (err) {
+      if (err instanceof DOMException && err.name === 'TimeoutError') throw err;
+      throw new ApiError(NOT_RUNNING, 0);
+    }
+    if (res.ok) return res;
+    let message = '', code = res.status === 404 ? 'not_installed' : '', info: unknown;
+    try {
+      const d = ((await res.json()) as { detail?: unknown }).detail;
+      if (typeof d === 'string') message = d;
+      else if (d && typeof d === 'object') { const o = d as { message?: unknown; code?: unknown; detail?: unknown }; if (typeof o.message === 'string') message = o.message; if (typeof o.code === 'string') code = o.code; info = o.detail; }
+    } catch { /* the body was not JSON */ }
+    throw Object.assign(new ApiError(message || res.statusText || `Request failed (${res.status})`, res.status), { code, info });
+  },
+  async bridgeGet<T>(path: string, params: Record<string, string>, ms = 0): Promise<T> {
+    const qs = new URLSearchParams(params).toString();
+    return (await (await api.bridgeCall(`${path}?${qs}`, ms ? { signal: AbortSignal.timeout(ms) } : undefined)).json()) as T;
+  },
+  async bridgePost<T>(path: string, fields: Record<string, string>, parts: Array<FilePart & { field: string }> = []): Promise<T> {
+    const body = new FormData();
+    for (const [name, value] of Object.entries(fields)) body.append(name, value);
+    for (const part of parts) body.append(part.field, part.blob, part.name);
+    return (await (await api.bridgeCall(path, { method: 'POST', body })).json()) as T;
+  },
+  async bridgeFile(target: string, fileId: string): Promise<Blob> {
+    return (await api.bridgeCall(`/file?${new URLSearchParams({ target, file_id: fileId }).toString()}`)).blob();
+  },
+
   /** The helper model folder: the one in use, the one saved for the next start, and the environment override. */
   async modelsFolder(): Promise<ModelsFolder | null> {
     try { return (await (await request('/models/folder')).json()) as ModelsFolder; } catch { return null; }

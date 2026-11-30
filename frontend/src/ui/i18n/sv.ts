@@ -163,4 +163,6 @@ export const sv: Record<string, string> = {
   'Top margin': 'Övre marginal', 'Left margin': 'Vänster marginal', 'Bottom margin': 'Nedre marginal', 'Right margin': 'Höger marginal',
   'Clear existing guides': 'Rensa befintliga hjälplinjer', 'Units': 'Enheter', 'Resolution (ppi)': 'Upplösning (ppi)', 'Constrain proportions': 'Begränsa proportioner',
   'Resample': 'Omsampla',
+  'Guided Comfy Task': 'Guidad Comfy-uppgift', 'Check the FormBridge Pack': 'Kontrollera FormBridge-paketet', 'Guided Comfy tasks': 'Guidade Comfy-uppgifter', 'Task': 'Uppgift', 'Retry with another seed': 'Försök igen med ett annat seed', 'Random': 'Slumpmässig',
+  'Still tasks': 'Bilduppgifter', 'Video tasks': 'Videouppgifter', 'Strokes layer': 'Penseldragslager',
 };

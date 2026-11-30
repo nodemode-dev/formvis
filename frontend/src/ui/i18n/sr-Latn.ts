@@ -163,4 +163,6 @@ export const srLatn: Record<string, string> = {
   'Top margin': 'Gornja margina', 'Left margin': 'Leva margina', 'Bottom margin': 'Donja margina', 'Right margin': 'Desna margina',
   'Clear existing guides': 'Obriši postojeće vodilje', 'Units': 'Jedinice', 'Resolution (ppi)': 'Rezolucija (ppi)', 'Constrain proportions': 'Zadrži proporcije',
   'Resample': 'Ponovo uzorkuj',
+  'Guided Comfy Task': 'Vođeni Comfy zadatak', 'Check the FormBridge Pack': 'Proveri FormBridge paket', 'Guided Comfy tasks': 'Vođeni Comfy zadaci', 'Task': 'Zadatak', 'Retry with another seed': 'Pokušaj ponovo sa drugim seedom', 'Random': 'Nasumično',
+  'Still tasks': 'Zadaci za statične slike', 'Video tasks': 'Video zadaci', 'Strokes layer': 'Sloj poteza',
 };

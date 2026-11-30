@@ -44,6 +44,7 @@ const ACTS: readonly Act[] = [
   { key: 'up2', cmd: 'upscale-2x', label: 'Upscale 2x', icon: 'upscale', group: 'edit', tip: 'Enlarges the picture two times, as a new document.' },
   { key: 'up4', cmd: 'upscale-4x', label: 'Upscale 4x', icon: 'upscale', group: 'edit', tip: 'Enlarges the picture four times, as a new document.' },
   { key: 'run', cmd: 'comfyui-run', label: 'Run ComfyUI Workflow...', icon: 'genPlug', group: 'conn', tip: 'Runs a workflow saved from ComfyUI with Export (API) on this picture.' },
+  { key: 'bridge', cmd: 'bridge-run', label: 'Guided Comfy Task...', icon: 'genPlug', group: 'conn', tip: 'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.' },
   { key: 'tocomfy', cmd: 'send-comfyui', label: 'Send to ComfyUI...', icon: 'send', group: 'conn', tip: 'Sends the picture, a layer or the selection to ComfyUI.' },
   { key: 'tonode', cmd: 'send-nodemode', label: 'Send to NodeMode...', icon: 'genNodes', group: 'conn', tip: 'Sends the picture, a layer or the selection to NodeMode.' },
 ];

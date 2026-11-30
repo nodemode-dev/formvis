@@ -177,4 +177,6 @@ export const it: Record<string, string> = {
   'New Guide Layout': 'Nuovo layout guide', 'New Guides From Shape': 'Nuove guide da forma', 'Columns': 'Colonne', 'Rows': 'Righe', 'Column gutter': 'Spaziatura colonne',
   'Row gutter': 'Spaziatura righe', 'Top margin': 'Margine superiore', 'Left margin': 'Margine sinistro', 'Bottom margin': 'Margine inferiore', 'Right margin': 'Margine destro',
   'Clear existing guides': 'Cancella guide esistenti', 'Units': 'Unità', 'Resolution (ppi)': 'Risoluzione (ppi)', 'Constrain proportions': 'Vincola proporzioni', 'Resample': 'Ricampiona',
+  'Guided Comfy Task': 'Attività Comfy guidata', 'Check the FormBridge Pack': 'Controlla il pacchetto FormBridge', 'Guided Comfy tasks': 'Attività Comfy guidate', 'Task': 'Attività', 'Retry with another seed': 'Riprova con un altro seed', 'Random': 'Casuale',
+  'Still tasks': 'Attività su immagini fisse', 'Video tasks': 'Attività video', 'Strokes layer': 'Livello di tratti',
 };

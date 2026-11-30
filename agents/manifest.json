@@ -133,6 +133,9 @@
       "realism_pass",
       "compare",
       "set_status",
+      "comfy_bridge_status",
+      "comfy_bridge_workflows",
+      "comfy_bridge_run",
       "ailabel_add",
       "ailabel_remove",
       "ailabel_info",
@@ -178,6 +181,8 @@
       "read_log",
       "list_brush_tips",
       "compare",
+      "comfy_bridge_status",
+      "comfy_bridge_workflows",
       "ailabel_info",
       "film_looks",
       "film_copy_points",
@@ -193,7 +198,8 @@
       "ui_menu_invoke",
       "ui_window",
       "export_mask",
-      "export_layer"
+      "export_layer",
+      "comfy_bridge_run"
     ],
     "transports": [
       "stdio",

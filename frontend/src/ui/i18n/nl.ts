@@ -163,4 +163,6 @@ export const nl: Record<string, string> = {
   'Top margin': 'Bovenmarge', 'Left margin': 'Linkermarge', 'Bottom margin': 'Ondermarge', 'Right margin': 'Rechtermarge',
   'Clear existing guides': 'Bestaande hulplijnen wissen', 'Units': 'Eenheden', 'Resolution (ppi)': 'Resolutie (ppi)', 'Constrain proportions': 'Verhoudingen behouden',
   'Resample': 'Opnieuw samplen',
+  'Guided Comfy Task': 'Begeleide Comfy-taak', 'Check the FormBridge Pack': 'FormBridge-pakket controleren', 'Guided Comfy tasks': 'Begeleide Comfy-taken', 'Task': 'Taak', 'Retry with another seed': 'Opnieuw met een andere seed', 'Random': 'Willekeurig',
+  'Still tasks': 'Taken voor stilstaande beelden', 'Video tasks': 'Videotaken', 'Strokes layer': 'Streeklaag',
 };

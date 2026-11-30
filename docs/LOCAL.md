@@ -37,8 +37,9 @@ replaces an outside program or a model too large for the test machine, and says 
 |---|---|---|
 | Improve Prompt, the assistant, Help's Ask | a language model server on this computer (any chat completions address) | stand-in model: tests/test_llm.py, e2e/test_assistant.py, e2e/test_help.py |
 | Send to NodeMode | NodeMode running on this computer | stand-in: tests/test_nodemode.py |
-| Editing by asking, from Claude Code, Codex, Cursor or Antigravity | the client; formvis's side (the MCP server, its 140 tools, the window) runs here, the agent's own model wherever its provider runs it | the real engine and window, an agent's part played: e2e/test_agent_editing.py, e2e/test_agent_consent.py, tests/test_mcp.py, tests/test_agents_setup.py |
+| Editing by asking, from Claude Code, Codex, Cursor or Antigravity | the client; formvis's side (the MCP server, its 143 tools, the window) runs here, the agent's own model wherever its provider runs it | the real engine and window, an agent's part played: e2e/test_agent_editing.py, e2e/test_agent_consent.py, tests/test_mcp.py, tests/test_agents_setup.py |
 | Send to ComfyUI, Run ComfyUI Workflow, ComfyUI workflows as models | ComfyUI (that is what they are for) | stand-in: tests/test_comfyui.py |
+| Guided Comfy Task (erase, add, upscale, find an object, describe), Check the FormBridge Pack | ComfyUI with the Comfy-FormBridge-Suite pack and the models each task names; no key | engine routes checked against a live ComfyUI with no pack (not installed, unreachable, bad input); the frontend built and type-checked; not yet run against a ComfyUI with the pack; no tests added this round |
 
 ## Not local yet
 

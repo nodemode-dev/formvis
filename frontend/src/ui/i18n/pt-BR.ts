@@ -169,4 +169,6 @@ export const ptBR: Record<string, string> = {
   'New Guide Layout': 'Novo layout de guias', 'New Guides From Shape': 'Novas guias a partir da forma', 'Columns': 'Colunas', 'Rows': 'Linhas', 'Column gutter': 'Medianiz da coluna',
   'Row gutter': 'Medianiz da linha', 'Top margin': 'Margem superior', 'Left margin': 'Margem esquerda', 'Bottom margin': 'Margem inferior', 'Right margin': 'Margem direita',
   'Clear existing guides': 'Limpar guias existentes', 'Units': 'Unidades', 'Resolution (ppi)': 'Resolução (ppi)', 'Constrain proportions': 'Restringir proporções', 'Resample': 'Reamostrar',
+  'Guided Comfy Task': 'Tarefa guiada do Comfy', 'Check the FormBridge Pack': 'Verificar o pacote FormBridge', 'Guided Comfy tasks': 'Tarefas guiadas do Comfy', 'Task': 'Tarefa', 'Retry with another seed': 'Tentar de novo com outra semente', 'Random': 'Aleatória',
+  'Still tasks': 'Tarefas de imagem estática', 'Video tasks': 'Tarefas de vídeo', 'Strokes layer': 'Camada de traços',
 };
