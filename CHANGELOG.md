@@ -4,6 +4,26 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.8.5 · 2026-11-29
+
+Hardening of how outside agents and formvis's own command line reach the engine, safer file writes, and two fixes to library names.
+
+### Changed
+
+- formvis's command line (`./formvis cli`) is now recognised by a key the engine makes each time it starts and writes to `cli.key` in its data folder, readable by your account only and removed when the engine stops. With that key the command line is not asked about converting files (you name them, and a file is replaced only with `--overwrite`) or running a command (one that undo cannot reverse runs only with `--yes`). A program that only gives the command line's name is treated like any other outside agent.
+- The command line finds the data folder the engine uses, including one set by `FORMVIS_DATA_DIR` or `FORMVIS_PORTABLE` in `backend/.env`.
+- The saved choices for outside agents (Preferences > Plugins) now cover Blocked and the folder limits too. Choices that no longer match their seal are reported, and outside agents are set to Blocked until you choose again.
+- A choice saved by an earlier formvis is sealed again the first time this version starts, with Outside agents set to Blocked. Set it back in Preferences > Plugins if you had it open.
+- On Windows, agent programs installed through npm are started directly instead of through the command interpreter, and any other launcher is refused when its words hold characters the command interpreter would read specially. The message says to pass long text through standard input or a file.
+
+### Fixed
+
+- The ComfyUI views that read from a ComfyUI server (status, graph, upscale models, jobs and images) take the same window check as the ones that write to it.
+- Files written by agent tools (convert, export, save, mask and layer export, timeline render) are written beside the target and then renamed over it, as the window's own saves are, so a failed write no longer leaves an empty file.
+- Moving the library to a new folder picks a free name for each project whose name is already taken there (`name (moved)`, then `name (moved 2)` and on), instead of replacing one.
+- Save to Library and Save a Copy ask before replacing a project whose name differs only in letter case, and ignore spaces at the ends of a name, as the engine does.
+- The engine's tests keep to a home folder of their own on every system.
+
 ## 2.8.4 · 2026-11-29
 
 A long menu now shows that it has more options below.
