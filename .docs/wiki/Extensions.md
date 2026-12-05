@@ -1,6 +1,6 @@
 # Extensions
 
-formvis is a host of the Form Extension Contract, API 1, the same contract every Form app follows. FormPortal installs extensions, form.ext makes them and runs them in development, formai.studio lists them. The developer reference, with the document snapshot, the commands and the events, is [`docs/EXTENSIONS.md`](../../docs/EXTENSIONS.md).
+formvis is a host of the Form Extension Contract, API 1, the same contract every Form app follows. FormPortal installs extensions, form.ext makes them and runs them in development, formai.tools lists them. The developer reference, with the document snapshot, the commands and the events, is [`docs/EXTENSIONS.md`](../../docs/EXTENSIONS.md).
 
 ## How it fits
 

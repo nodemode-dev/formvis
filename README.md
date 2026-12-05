@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://formvis.formai.studio/"><b>Download FormVis on formai.studio</b></a> ·
+  <a href="https://formvis.formai.tools/"><b>Download FormVis on formai.tools</b></a> ·
   <a href="#run-it-from-source">Run it from source</a>
 </p>
 
@@ -111,9 +111,9 @@ formvis hosts Form extensions (the Form Extension Contract, API 1): FormPortal i
 
 | Platform | Download | Release |
 |---|---|---|
-| macOS | [Download FormVis for macOS](https://formai.studio/get/formvis/macos) | [FormVis releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formvis-v&expanded=true) |
-| Windows | [Download FormVis for Windows](https://formai.studio/get/formvis/windows) | [FormVis releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formvis-v&expanded=true) |
-| Linux | [Download FormVis for Linux](https://formai.studio/get/formvis/linux) | [FormVis releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formvis-v&expanded=true) |
+| macOS | [Download FormVis for macOS](https://formai.tools/get/formvis/macos) | [FormVis releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formvis-v&expanded=true) |
+| Windows | [Download FormVis for Windows](https://formai.tools/get/formvis/windows) | [FormVis releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formvis-v&expanded=true) |
+| Linux | [Download FormVis for Linux](https://formai.tools/get/formvis/linux) | [FormVis releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formvis-v&expanded=true) |
 
 All FormVis builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
 
