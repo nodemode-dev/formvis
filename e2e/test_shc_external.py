@@ -38,7 +38,8 @@ def test_contour_files_made_to_the_public_layout_load_and_save_through_the_layer
     assert page.evaluate("window.formvis.commands.run('layer-style')")
     page.locator(".cv-scrim:not([hidden]) .cv-dialog-foot").last.wait_for()
     page.wait_for_timeout(1000)
-    sel = page.locator(".cv-scrim:not([hidden]) .cv-dialog select:has(option[value='act:load'])").first
+    page.locator(".cv-scrim:not([hidden]) .cv-ls-tab", has_text="Drop Shadow").click()
+    sel = page.locator(".cv-scrim:not([hidden]) .cv-ls-page:not([hidden]) select:has(option[value='act:load'])").first
     expected = []
     for name in FILES:
         with page.expect_file_chooser() as fc:
