@@ -498,7 +498,7 @@ export class LayerStyleDialog extends Dialog {
       this.nav.appendChild(tab);
       this.tabs.set(key, tab);
     }
-    const paint = (): void => { for (const [n, label] of names) { setText(n, t(label)); if (n.classList.contains('cv-prefs-tablabel')) n.parentElement?.querySelector('input')?.setAttribute('aria-label', t(label)); } };
+    const paint = (): void => { for (const [n, label] of names) { setText(n, t(label)); if (n.classList.contains('cv-prefs-tablabel')) { n.title = t(label); n.parentElement?.querySelector('input')?.setAttribute('aria-label', t(label)); } } };
     paint();
     onLanguage(paint);
     const rail = el('<div class="cv-prefs-rail cv-ls-rail"></div>');
@@ -508,7 +508,6 @@ export class LayerStyleDialog extends Dialog {
     frame.classList.add('cv-ls-dlg');
     frame.append(rail, wire, port);
     this.shell = { frame, rail, port, shade: q<SVGPathElement>(wire, '.cv-prefs-wire-shade'), line: q<SVGPathElement>(wire, '.cv-prefs-wire-line') };
-    new ResizeObserver(() => this.queueWire()).observe(frame);
     this.nav.addEventListener('scroll', () => this.queueWire(), { passive: true });
     window.addEventListener('resize', () => this.queueWire());
     this.select('styles');

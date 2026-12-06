@@ -486,11 +486,11 @@
 .cv-meta-pairs .cv-field { grid-template-columns: 84px minmax(0, 1fr); }
 .cv-scrim-lstyle .cv-field.cv-field { grid-template-columns: 184px minmax(0, 1fr); }
 #overlay-root > .cv-scrim.cv-scrim-lstyle { background: rgba(8, 6, 14, 0.2); backdrop-filter: none; -webkit-backdrop-filter: none; }
-.cv-dialog.cv-ls-dlg { position: relative; width: min(540px, calc(100vw - 300px)); min-width: 0; height: min(80vh, 640px); margin-left: 236px; }
+.cv-dialog.cv-ls-dlg { position: relative; width: min(540px, calc(100vw - 336px)); min-width: 0; height: min(80vh, 640px); margin-left: 272px; }
 .cv-ls-dlg .cv-dialog-body { display: block; padding: 0; overflow-y: auto; scrollbar-gutter: stable; background: var(--bg-primary); }
 .cv-ls-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin: var(--space-3); padding: 12px 14px 14px; border-radius: var(--radius-xl); background: var(--bg-secondary); box-shadow: var(--shadow-md); }
 .cv-ls-title { margin-bottom: var(--space-1); }
-.cv-ls-rail { width: 212px; }
+.cv-ls-rail { width: 248px; }
 .cv-ls-nav { gap: 3px; }
 .cv-ls-tab.cv-prefs-railtab { gap: 9px; height: 34px; padding: 0 10px; }
 .cv-ls-tab.is-sub { padding-left: 30px; }
