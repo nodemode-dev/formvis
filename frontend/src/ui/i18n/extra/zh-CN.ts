@@ -326,5 +326,6 @@ export const zhCN: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} 通过 FormBridge 包在 {url} 的 ComfyUI 上运行：无需密钥，没有费用。结果会按选区蒙版。',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} 已在 ComfyUI {comfyv}（{device}）中就绪。', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} 已在 ComfyUI {comfyv} 中就绪。',
   'The work area has {count} frames; the task uses the first {used}.': '工作区有 {count} 帧；任务使用前 {used} 帧。', '{task} matte': '{task} 遮罩',
+  'Blending Options': '混合选项',
   'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': '任务返回了 {pictures} 张图片和 {mattes} 个遮罩；两者都已截取为前 {used} 个。',
 };

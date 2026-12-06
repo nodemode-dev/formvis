@@ -326,5 +326,6 @@ export const tr: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title}, FormBridge paketi üzerinden {url} adresindeki ComfyUI’da çalışır: anahtar yok, ücret yok. Sonuç seçime maskelenir.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv}, ComfyUI {comfyv} içinde {device} üzerinde hazır.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv}, ComfyUI {comfyv} içinde hazır.',
   'The work area has {count} frames; the task uses the first {used}.': 'Çalışma alanında {count} kare var; görev ilk {used} kareyi kullanır.', '{task} matte': '{task} matte’i',
+  'Blending Options': 'Karıştırma Seçenekleri',
   'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'Görev {pictures} görüntü ve {mattes} matte döndürdü; ikisi de ilk {used} kareye kısaltıldı.',
 };

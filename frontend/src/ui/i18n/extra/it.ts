@@ -326,5 +326,6 @@ export const it: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} gira su ComfyUI a {url} tramite il pacchetto FormBridge: senza chiave e senza costi. Il risultato viene mascherato sulla selezione.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} è pronto in ComfyUI {comfyv} su {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} è pronto in ComfyUI {comfyv}.',
   'The work area has {count} frames; the task uses the first {used}.': 'L’area di lavoro ha {count} fotogrammi; l’attività usa i primi {used}.', '{task} matte': 'Matte di {task}',
+  'Blending Options': 'Opzioni di fusione',
   'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'L’attività ha restituito {pictures} immagini e {mattes} matte; entrambe sono state tagliate ai primi {used}.',
 };

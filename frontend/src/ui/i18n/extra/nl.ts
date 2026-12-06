@@ -326,5 +326,6 @@ export const nl: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} draait op ComfyUI op {url} via het FormBridge-pakket: geen sleutel, geen kosten. Het resultaat wordt gemaskeerd tot de selectie.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} is klaar in ComfyUI {comfyv} op {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} is klaar in ComfyUI {comfyv}.',
   'The work area has {count} frames; the task uses the first {used}.': 'Het werkgebied heeft {count} frames; de taak gebruikt de eerste {used}.', '{task} matte': '{task}-matte',
+  'Blending Options': 'Overvloeiopties',
   'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'De taak gaf {pictures} afbeeldingen en {mattes} mattes terug; beide zijn ingekort tot de eerste {used}.',
 };

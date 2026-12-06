@@ -326,5 +326,6 @@ export const zhTW: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} 透過 FormBridge 套件在 {url} 的 ComfyUI 上執行：不需金鑰，沒有費用。結果會依選取範圍遮色片。',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} 已在 ComfyUI {comfyv}（{device}）就緒。', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} 已在 ComfyUI {comfyv} 就緒。',
   'The work area has {count} frames; the task uses the first {used}.': '工作區有 {count} 個影格；工作會使用前 {used} 個。', '{task} matte': '{task} 遮色片',
+  'Blending Options': '混合選項',
   'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': '工作傳回了 {pictures} 張圖片和 {mattes} 個遮色片；兩者都已截取為前 {used} 個。',
 };
