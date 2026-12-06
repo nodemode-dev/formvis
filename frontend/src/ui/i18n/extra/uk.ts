@@ -326,5 +326,6 @@ export const uk: Record<string, string> = {
   '{title} runs on ComfyUI at {url} through the FormBridge pack: no key, no cost. The result is masked to the selection.': '{title} працює в ComfyUI за адресою {url} через пакет FormBridge: без ключа й безкоштовно. Результат маскується за виділенням.',
   'FormBridge {packv} is ready in ComfyUI {comfyv} on {device}.': 'FormBridge {packv} готовий у ComfyUI {comfyv} на пристрої {device}.', 'FormBridge {packv} is ready in ComfyUI {comfyv}.': 'FormBridge {packv} готовий у ComfyUI {comfyv}.',
   'The work area has {count} frames; the task uses the first {used}.': 'У робочій області {count} кадрів; завдання використовує перші {used}.', '{task} matte': 'Матте: {task}',
+  'Blending Options': 'Параметри накладання',
   'The task returned {pictures} pictures and {mattes} mattes; both were cut to the first {used}.': 'Завдання повернуло зображень: {pictures}, матте: {mattes}; і те, й інше обрізано до перших {used}.',
 };

@@ -16,6 +16,7 @@ def open_style(page, name):
     assert page.evaluate("window.formvis.commands.run('layer-style')")
     page.locator(".cv-scrim:not([hidden]) .cv-dialog-foot").last.wait_for()
     page.wait_for_timeout(1200)
+    page.locator(".cv-scrim:not([hidden]) .cv-ls-tab", has_text="Drop Shadow").click()
 
 
 def test_make_default_keeps_the_drop_shadow_distance_and_reset_to_default_and_a_new_dialog_return_to_it(page):

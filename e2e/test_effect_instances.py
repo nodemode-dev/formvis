@@ -24,11 +24,8 @@ def test_add_an_instance_through_the_dialog_and_save_it(page):
     page.evaluate(SQUARE, None)
     assert page.evaluate("window.formvis.commands.run('layer-style')") is True
     d = page.locator(".cv-scrim:not([hidden]) .cv-dialog")
-    stroke = d.locator(".cv-field", has_text="Stroke").first
-    stroke.locator("input").check()
-    # the Instances row that follows Stroke's checkbox
-    rows = d.locator(".cv-field", has_text="Instances")
-    stroke_row = rows.nth(1)
+    d.locator(".cv-ls-tab", has_text="Stroke").locator("input").check()
+    stroke_row = d.locator(".cv-ls-page:not([hidden]) .cv-field", has_text="Instances")
     stroke_row.locator("button", has_text="Add").click()
     assert stroke_row.locator("select").input_value() == "1"
     assert stroke_row.locator("button", has_text="Remove").is_enabled()

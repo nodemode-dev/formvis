@@ -78,7 +78,7 @@ def test_blending_options_show_the_group_and_shape_switches_and_keep_them_after_
     box(labels[1]).check()
     box(labels[2]).uncheck()
     box(labels[3]).uncheck()
-    box("Drop Shadow").check()
+    page.locator(f"{DIALOG} .cv-ls-tab", has_text="Drop Shadow").locator("input").check()
     press(page, "OK")
     page.evaluate(OPEN, "style-blending")
     page.locator(f"{DIALOG}-foot").last.wait_for()

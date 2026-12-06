@@ -62,6 +62,7 @@ def test_blending_switches_persist_without_effects_through_fvd_and_psd(page, tmp
     start(page)
     page.evaluate(BLEND_SETUP)
     page.wait_for_timeout(600)
+    page.locator(".cv-scrim:not([hidden]) .cv-ls-tab", has_text="Blending Options").click()
     assert page.evaluate(TOGGLE, "Blend Interior Effects as Group") is True
     assert page.evaluate(TOGGLE, "Layer Mask Hides Effects") is False
     page.evaluate("[...document.querySelectorAll('button')].find((x) => x.offsetParent && x.textContent.trim() === 'OK').click()")

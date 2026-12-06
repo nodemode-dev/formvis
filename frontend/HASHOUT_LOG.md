@@ -2,6 +2,19 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Layer Style gets the settings dialog's rail and wire · after 2.9.0, unreleased (ui/panels/layer-style-dialog.ts RAIL, page, buildRail, select, queueWire, drawWire, show; styles/dialogs.css .cv-ls-*; ui/i18n/extra tables)
+
+- Kind: feature · logged 2026-12-06.
+- **The rows are built as before, then sorted into pages.** The constructor still appends every row to the body in its old order; `page(key)` only records the body's child count where each section starts. `buildRail` then moves each run of rows into its own `.cv-ls-page`, so none of the control lines changed and every sync closure keeps the node it already holds.
+- **Each effect's on box moves into its tab.** The first row of an effect page is its enable `checkRow`; its input is moved into the rail tab and the empty row removed. The input's listener and the sync's `setChecked` stay bound to the same element. Contour and Texture under Bevel and Emboss get tabs of their own, indented, as in Photoshop; Styles (Global Light and the saved style preset) and Blending Options have no box.
+- **Order is Photoshop's in the rail, construction order in the body.** The pages keep the old DOM order, so anything that walks the body finds the rows in the same sequence; only the rail is reordered.
+- **The wire is the settings dialog's.** `drawWire` is the SettingsDialog connector, from the chosen tab's right edge along a trunk in the gap to the port under the title bar, and the rail and wire reuse the `.cv-prefs-rail`, `.cv-prefs-nav`, `.cv-prefs-railtab`, `.cv-prefs-wire` and `.cv-prefs-port` styles, so both dialogs look alike. It was copied rather than shared, to leave SettingsDialog untouched.
+- **No layout moves on a page change.** The frame has a fixed height (`min(80vh, 640px)`), so choosing a page changes two `hidden` flags, two tabs' class, `aria-selected` and `tabIndex`, and the wire's two `d` attributes, nothing else. `show` draws the wire synchronously after `open` so it is there in the first painted frame. Without a focus, the dialog reopens on the page last shown.
+- **The live preview shows through.** The Layer Style scrim drops the blur and keeps a light tint, since the point of the dialog is watching the layer change behind it.
+- **Keyboard.** The chosen tab is the only one in the Tab order; Up and Down move through the rail, Space toggles the effect's box.
+- **Rail width and redraws.** The rail is 248 px so the longest names fit (German "Abgeflachte Kante und Relief"); each name also carries its full text as a tooltip. The frame's size is fixed by CSS, so the wire redraws only on window resize, a rail scroll, a page change and opening; there is no ResizeObserver on the frame. Switching language shows a "ResizeObserver loop completed" toast on 2.9.0 `main` as well, from elsewhere in the app; it is left for its own fix.
+- Verified under throttling: 4x CPU and a 150 ms, 200 KB/s network, five page changes, the frame and rail rectangles were identical on every frame for 120 frames, and the only mutations were the attributes listed above. tsc passed; the seven e2e files that open the dialog pass, four with their selectors moved to the rail (`.cv-ls-tab`) and the visible page.
+
 ## The About box says where the licence texts are · after 2.8.4, unreleased (ui/app-dialogs.ts the About dialog's Licences and notices)
 
 - Kind: docs · logged 2026-11-29.
