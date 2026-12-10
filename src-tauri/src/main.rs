@@ -528,7 +528,9 @@ fn display_server_file() -> Option<std::path::PathBuf> {
 }
 
 /// Sets GDK_BACKEND for an explicit choice, and turns off the web view's DMA-BUF renderer under X11, where it can leave the
-/// window blank. A variable the person already set in the environment is never replaced.
+/// window blank. A variable the person already set in the environment is never replaced. In auto mode on a system that is
+/// clearly X11 (DISPLAY set, WAYLAND_DISPLAY unset) GDK_BACKEND is forced to x11 too: WebKitGTK built with Wayland support
+/// can otherwise try a Wayland EGL display first and fail with EGL_BAD_PARAMETER on X11-only machines, aborting the window.
 #[cfg(target_os = "linux")]
 fn apply_display_server() {
     let Some(file) = display_server_file() else { return };
@@ -538,12 +540,14 @@ fn apply_display_server() {
         "wayland" => (Some("wayland"), false),
         _ => (None, false),
     };
-    if let Some(b) = backend {
+    let on_x11 = std::env::var_os("DISPLAY").is_some() && std::env::var_os("WAYLAND_DISPLAY").is_none();
+    let force_x11 = backend.is_none() && on_x11;
+    if let Some(b) = backend.or_else(|| force_x11.then_some("x11")) {
         if std::env::var_os("GDK_BACKEND").is_none() {
             std::env::set_var("GDK_BACKEND", b);
         }
     }
-    if dmabuf_off && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+    if (dmabuf_off || force_x11) && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
 }
