@@ -4,6 +4,14 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.10.2 · 2026-12-10
+
+A build fix: 2.10.1 was never published because its macOS builds stopped, so this release carries the Linux AppImage fix of 2.10.1 below.
+
+### Fixed
+
+- macOS: the release build makes HEIC decoding again. A build setting added for OpenCV made the step that builds HEIC support stop before it started.
+
 ## 2.10.1 · 2026-12-10
 
 The Linux AppImage starts on newer systems without a workaround. Thanks to Nyzinux for the report, the testing and the first fix (issue #47, pull request #48).

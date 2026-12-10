@@ -2,6 +2,18 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Version only · _v2.10.2
+
+- The release is a build fix (backend/HASHOUT_LOG.md, The HEIC build ignores a build constraint meant for OpenCV). Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.10.1",
+frontend/package-lock.json (root):  "version": "2.10.1",
+frontend/package-lock.json (packages[""]):      "version": "2.10.1",
+frontend/src/version.ts: export const VERSION = '2.10.1';
+README.md:   <img alt="version 2.10.1" src="https://img.shields.io/badge/version-2.10.1-eef0f4?style=flat-square">
+```
+
 ## Version only · _v2.10.1
 
 - The release is a desktop shell fix (backend/HASHOUT_LOG.md, The AppImage starts with the system's Wayland libraries); the window's code is unchanged. Version lines replaced, quoted exactly:
