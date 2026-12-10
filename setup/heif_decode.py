@@ -193,6 +193,9 @@ def _windows_import_library(prefix: Path) -> None:
 
 def _pip_pillow_heif(prefix: Path) -> None:
     env = {**os.environ, "LIBHEIF_ROOT": str(prefix), "PKG_CONFIG_PATH": str(prefix / "lib" / "pkgconfig")}
+    # A build constraint set for isolated builds (formcompiler's scikit-build<1 for OpenCV on macOS) makes pip 25.3 and
+    # newer refuse --no-build-isolation; this build installs its own tools, held to their hashes, and needs none.
+    env.pop("PIP_BUILD_CONSTRAINT", None)
     if platform.system() == "Windows":
         env["MSYS2_PREFIX"] = str(prefix)
     elif platform.system() == "Linux":

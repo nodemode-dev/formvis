@@ -2,6 +2,21 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The HEIC build ignores a build constraint meant for OpenCV · _v2.10.2 (setup/heif_decode.py _pip_pillow_heif)
+
+- Kind: fix · logged 2026-12-10.
+- Why: both macOS release builds of 2.10.1 stopped with `ERROR: --build-constraint cannot be used with --no-build-isolation.` formcompiler 0.33.2 sets PIP_BUILD_CONSTRAINT (a file holding `scikit-build<1`) on macOS, so OpenCV's isolated source build gets a scikit-build that still has `skbuild.cmaker`. pip reads the variable as `--build-constraint`, and pip 25.3 and newer refuse that with `--no-build-isolation`, which `pillow_heif_install_args` passes so pillow-heif builds against the hash-pinned setuptools and wheel.
+- Now: `_pip_pillow_heif` removes PIP_BUILD_CONSTRAINT from the environment of its two pip calls. The build is not isolated and installs its own tools, so a constraint for isolated builds has nothing to act on. PIP_CONSTRAINT stays; pip accepts it with `--no-build-isolation`. Nothing was removed.
+- Verified: with pip 26.3.1, `PIP_BUILD_CONSTRAINT` plus `--no-build-isolation` gives the build log's error, and the same install without the variable goes ahead. `tests/test_heif_build_rules.py`: 25 passed. Not run: a macOS release build.
+- Version lines replaced at 2.10.2, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.10.1"
+src-tauri/Cargo.toml: version = "2.10.1"
+src-tauri/Cargo.lock (formvis): version = "2.10.1"
+src-tauri/tauri.conf.json:  "version": "2.10.1",
+```
+
 ## The AppImage starts with the system's Wayland libraries · _v2.10.1 (src-tauri/src/system_wayland.rs new: LIBRARIES, system_dirs, fits, preloaded, use_system_wayland; src-tauri/src/main.rs mod list, main, apply_display_server doc comment)
 
 - Kind: fix · logged 2026-12-10 · issue #47, on top of Nyzinux's pull request #48 (commit 67fad93, kept as it is).
