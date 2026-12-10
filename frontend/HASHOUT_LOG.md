@@ -2,6 +2,18 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Version only · _v2.10.1
+
+- The release is a desktop shell fix (backend/HASHOUT_LOG.md, The AppImage starts with the system's Wayland libraries); the window's code is unchanged. Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.10.0",
+frontend/package-lock.json (root):  "version": "2.10.0",
+frontend/package-lock.json (packages[""]):      "version": "2.10.0",
+frontend/src/version.ts: export const VERSION = '2.10.0';
+README.md:   <img alt="version 2.10.0" src="https://img.shields.io/badge/version-2.10.0-eef0f4?style=flat-square">
+```
+
 ## Layer Style gets the settings dialog's rail and wire · after 2.9.0, unreleased (ui/panels/layer-style-dialog.ts RAIL, page, buildRail, select, queueWire, drawWire, show; styles/dialogs.css .cv-ls-*; ui/i18n/extra tables)
 
 - Kind: feature · logged 2026-12-06.

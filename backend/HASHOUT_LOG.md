@@ -2,6 +2,29 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The AppImage starts with the system's Wayland libraries · _v2.10.1 (src-tauri/src/system_wayland.rs new: LIBRARIES, system_dirs, fits, preloaded, use_system_wayland; src-tauri/src/main.rs mod list, main, apply_display_server doc comment)
+
+- Kind: fix · logged 2026-12-10 · issue #47, on top of Nyzinux's pull request #48 (commit 67fad93, kept as it is).
+- Why: the AppImage carries libwayland-client, -cursor, -egl and -server from the Ubuntu 22.04 build machine. Mesa's EGL driver loads libwayland-client on X11 too, and on newer systems it needs the newer copy, so with the bundled one first WebKitGTK stopped with "Could not create default EGL display: EGL_BAD_PARAMETER". Starting it with `LD_PRELOAD=/usr/lib/libwayland-client.so` worked. #48 sets GDK_BACKEND=x11 and WEBKIT_DISABLE_DMABUF_RENDERER=1 on an Automatic X11 desktop; that is kept as a sensible default, but on the reporter's X11 machine GDK already picked X11, and it does not reach the library mismatch.
+- Now: `main` calls `use_system_wayland` right after `packaged::command_line` (so `mcp` and `agents install` never start twice). With APPDIR set and a Wayland library in `$APPDIR/usr/lib`, it finds the system's copy (the multiarch folder of this processor, then /usr/lib64, /usr/lib, /lib64, /lib, NixOS's /run/current-system/sw/lib; `fits` checks ELF, 64-bit, little-endian and the machine number) and execs the same program with those paths ahead of any LD_PRELOAD already set. The loader reads LD_PRELOAD only at start, and WebKit's own processes inherit it. A library LD_PRELOAD already names (any `.so` suffix, as the reporter's `libwayland-client.so`) is skipped, so the new start finds nothing to add and goes on; that is the only loop guard and it also covers an update restart. A failed exec prints one line and the window goes on with the bundled copies. `FORMVIS_BUNDLED_WAYLAND=1` turns it off. The deb, rpm, tarball and Flatpak have no APPDIR.
+- Not done here: removing the libraries from the AppImage at build time. The AppImage is made by `tauri build` inside formcompiler and signed for the updater; repacking it would have to happen there, before the signature.
+- Verified: `cargo check` and `cargo clippy` of src-tauri on Linux x86_64 (Ubuntu, WebKitGTK 4.1 dev packages), no warnings. Not run: an AppImage build, a start on an affected system, Wayland, arm64.
+- Replaced in `apply_display_server`'s doc comment, quoted exactly:
+
+```text
+/// clearly X11 (DISPLAY set, WAYLAND_DISPLAY unset) GDK_BACKEND is forced to x11 too: WebKitGTK built with Wayland support
+/// can otherwise try a Wayland EGL display first and fail with EGL_BAD_PARAMETER on X11-only machines, aborting the window.
+```
+
+- Version lines replaced at 2.10.1, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.10.0"
+src-tauri/Cargo.toml: version = "2.10.0"
+src-tauri/Cargo.lock (formvis): version = "2.10.0"
+src-tauri/tauri.conf.json:  "version": "2.10.0",
+```
+
 ## The 69 crates and flatbuffers that ship no licence file now carry their upstream texts · after 2.8.4, unreleased (setup/licenses_vendored.py new; setup/licenses_rust.py KEPT, describe, kept, bare; setup/collect_licenses.py copy_kept, copy_dist, check; setup/licence_texts/ new; tests/test_licence_texts.py; licenses/rust-crates.txt; licenses/python/flatbuffers/)
 
 - Kind: fix · logged 2026-11-29.
