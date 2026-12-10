@@ -4,6 +4,15 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.10.1 · 2026-12-10
+
+The Linux AppImage starts on newer systems without a workaround. Thanks to Nyzinux for the report, the testing and the first fix (issue #47, pull request #48).
+
+### Fixed
+
+- Linux AppImage: the window no longer stops at start with "Could not create default EGL display: EGL_BAD_PARAMETER" on systems with newer graphics drivers (Arch, CachyOS, Fedora and others), on X11 and on Wayland. The AppImage carried its own copy of the Wayland libraries, older than the one those drivers need; it now uses the system's copy when there is one, so starting it with `LD_PRELOAD=/usr/lib/libwayland-client.so` is no longer needed. `FORMVIS_BUNDLED_WAYLAND=1` keeps the AppImage's own copy.
+- Linux: on an X11 desktop with the display server left on Automatic, formvis now sets the same things as choosing X11 in Preferences > Performance, so the window is not left blank by the web view's DMA-BUF renderer.
+
 ## 2.9.0 · 2026-11-29
 
 Guided Comfy tasks: erase, add, upscale, find an object or describe the picture, and work on video layers, with ready-made graphs in your own ComfyUI.
