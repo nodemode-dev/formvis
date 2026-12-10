@@ -16,6 +16,8 @@ mod integration;
 mod native;
 mod packaged;
 mod reveal;
+#[cfg(target_os = "linux")]
+mod system_wayland;
 mod text_edit;
 mod traffic_lights;
 #[cfg(windows)]
@@ -529,8 +531,8 @@ fn display_server_file() -> Option<std::path::PathBuf> {
 
 /// Sets GDK_BACKEND for an explicit choice, and turns off the web view's DMA-BUF renderer under X11, where it can leave the
 /// window blank. A variable the person already set in the environment is never replaced. In auto mode on a system that is
-/// clearly X11 (DISPLAY set, WAYLAND_DISPLAY unset) GDK_BACKEND is forced to x11 too: WebKitGTK built with Wayland support
-/// can otherwise try a Wayland EGL display first and fail with EGL_BAD_PARAMETER on X11-only machines, aborting the window.
+/// clearly X11 (DISPLAY set, WAYLAND_DISPLAY unset) GDK_BACKEND is set to x11 and the DMA-BUF renderer turned off too,
+/// as for an explicit x11 choice. The AppImage's EGL_BAD_PARAMETER at start is system_wayland's, not this one's.
 #[cfg(target_os = "linux")]
 fn apply_display_server() {
     let Some(file) = display_server_file() else { return };
@@ -675,6 +677,8 @@ fn main() {
     if let Some(code) = packaged::command_line() {
         std::process::exit(code);
     }
+    #[cfg(target_os = "linux")]
+    system_wayland::use_system_wayland();
     #[cfg(windows)]
     portable_web_view_data();
     #[cfg(target_os = "linux")]
