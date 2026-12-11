@@ -2,6 +2,14 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Dock module 2.3.1: Grok, Install buttons, Claude Code first · _v2.11.0 (dock/ all files from the family's 2.3.1; setup/agents.py DOCK_VERSION, DOCK tabs; agents/manifest.json; ui/i18n/more, 27 tables; tests/dock-i18n.test.ts NAMES; backend/tests/test_dock_manifest.py; CLAUDE.md)
+
+- Kind: feature · logged 2026-12-11 · the FormAI full-suite sprint.
+- The folder is the family's 2.3.1 byte for byte: `agents.ts` lists `grok` after Antigravity with its picture in `icons.ts`; an adapter's optional `install(kind, {cols, rows})` gives a missing program an Install button in More agents and in Claude Code's not-installed note (both carry `classes.button` and `classes.primaryButton`), the module asks `agentStatus()` again when the install tab ends and opens the program when it is there; with no tab and Chat not last shown, the dock opens Claude Code first when it is installed.
+- `DOCK_VERSION` is `2.3.1` and `./formvis agents sync` wrote MANIFEST.json; it is byte-identical to the family's reference copy. `DOCK` tabs list `grok`, so `agents/manifest.json` does too.
+- Words: `grok`, `install`, `installing`, `installed` are new and `programMissing`, `notInstalled`, `tourInstalledBody`, `tourReadyBody` changed. The changed sentences are lookup keys, so their entries in the 27 tables of `ui/i18n/more` were replaced (key and translation) and the three new sentences added after `programMissing`; German by hand, the other 26 by a short script repeating it. `Grok` is a name and stays untranslated (`NAMES` in the test). Replaced keys, quoted exactly: `{program} is not on this computer yet: install it with the command below, then sign in once in a terminal.`, `Claude Code is not installed. Install it with the command below, then sign in once by running claude in a terminal.`, and the two guide sentences ending `Codex, Cursor and Antigravity each get a button of their own here when they are on this computer.`
+- Ran: `./formvis agents sync --check` in step; `backend/tests/test_dock_manifest.py`; vitest `dock-i18n`; `tsc --noEmit`. No native speaker has read the new sentences.
+
 ## Version only · _v2.10.2
 
 - The release is a build fix (backend/HASHOUT_LOG.md, The HEIC build ignores a build constraint meant for OpenCV). Version lines replaced, quoted exactly:
