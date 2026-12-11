@@ -413,6 +413,15 @@ html[dir='rtl'] .cv-stage { direction: ltr; }
 .has-overlay-titlebar .cv-tb-app { pointer-events: auto; }
 .has-native-menus .cv-tb-doc { display: block; }
 @media (max-width: 1259px) { .cv-titlebar .cv-tb-doc, .cv-titlebar .cv-tb-app { display: none; } }
+/* The title row as it narrows (ui/titlebar-fit.ts measures and sets data-fit, 2.11.1): each step keeps the last's. The
+   centred title is hidden in place where it would touch the menus or the tools, so nothing around it moves. */
+.cv-titlebar .cv-tb-app.is-crowded { visibility: hidden; }
+.cv-titlebar[data-fit] .cv-title-tools .cv-tt-select { width: 112px; }
+.cv-titlebar:is([data-fit="2"], [data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) .cv-tt-theme { display: none; }
+.cv-titlebar:is([data-fit="3"], [data-fit="4"], [data-fit="5"], [data-fit="6"]) .cv-tt-search { display: none; }
+.cv-titlebar:is([data-fit="4"], [data-fit="5"], [data-fit="6"]) .cv-tt-dock { display: none; }
+.cv-titlebar:is([data-fit="5"], [data-fit="6"]) .cv-title-tools .cv-tt-select { display: none; }
+.cv-titlebar[data-fit="6"] > .cv-menubar { min-width: 0; overflow-x: auto; scrollbar-width: none; }
 @media (max-width: 1419px) { .has-overlay-titlebar:not(.has-native-menus) .cv-titlebar .cv-tb-app { display: none; } }
 @media (max-width: 1499px) { .has-caption-buttons .cv-titlebar .cv-tb-app { display: none; } }
 :root.has-overlay-titlebar { --cv-titlebar-h: 38px; --cv-traffic-w: 78px; }
