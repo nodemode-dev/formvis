@@ -2,6 +2,14 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The shared finder is 1.2.0: Grok, install lines and short names · _v2.11.0 (services/agent_lookup.py VERSION, PROGRAMS, install_argv new, short_name new, start_argv; setup/agents.py LOOKUP_HASHES; tests/test_dock_manifest.py test_the_shared_finder_imports_nothing_from_the_app; docs/AGENT_LOOKUP.md)
+
+- Kind: feature · logged 2026-12-11.
+- Why: the family adds Grok Build as the fifth agent program, an Install button per program, and a Windows start that survives a user folder with a space in it.
+- Now: `PROGRAMS` has `grok` (PATH, `~/.grok/bin`; Windows `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`) with its maker's install lines, and Cursor has its Windows line. `install_argv(kind)` gives PowerShell words on Windows and the login shell's elsewhere. `start_argv` tries `short_name` (8.3) on spaced words before it refuses. The file is the family's 1.2.0 byte for byte; `LOOKUP_HASHES` records `1.2.0`: `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, older lines kept.
+- The import test now allows `ctypes` (standard library, used only on Windows by `short_name`). Replaced, quoted exactly: `    assert imports == {"__future__", "dataclasses", "os", "pathlib", "re", "shutil", "signal", "subprocess", "sys", "threading", "time", "winreg"}`.
+- Seen: tests/test_agent_lookup.py and tests/test_agent_lookup_windows.py on Linux, also with short names stood in. The Windows suite's spaced paths do not exist, so they stay refusals on a real runner. Not run: Windows itself.
+
 ## The HEIC build ignores a build constraint meant for OpenCV · _v2.10.2 (setup/heif_decode.py _pip_pillow_heif)
 
 - Kind: fix · logged 2026-12-10.
