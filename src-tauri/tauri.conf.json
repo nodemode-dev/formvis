@@ -66,7 +66,8 @@
     "windows": {
       "digestAlgorithm": "sha256",
       "timestampUrl": "http://timestamp.digicert.com",
-      "wix": { "fragmentPaths": ["wix/app-paths.wxs"], "componentRefs": ["AppPathsRegistration"] }
+      "wix": { "fragmentPaths": ["wix/app-paths.wxs"], "componentRefs": ["AppPathsRegistration"] },
+      "nsis": { "installerHooks": "./windows/hooks.nsh" }
     },
     "createUpdaterArtifacts": false
   },

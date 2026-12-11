@@ -2,6 +2,13 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The Windows installer stops a running engine first · _v2.11.0 (src-tauri/windows/hooks.nsh new; src-tauri/tauri.conf.json bundle.windows.nsis)
+
+- Kind: fix · logged 2026-12-11.
+- Why: installing over a running formvis, or uninstalling it, on Windows met `formvis-engine.exe` still running from the old copy and stopped with an error about a file in use.
+- Now: `NSIS_HOOK_PREINSTALL` and `NSIS_HOOK_PREUNINSTALL` run `"$SYSDIR\taskkill.exe" /F /T /IM formvis-engine.exe` (the tree, so the engine's own children go too), drop its exit code and wait 800 ms; `bundle.windows.nsis.installerHooks` names the file beside the existing `wix` settings. The MSI (WiX) is unchanged.
+- Not run: a Windows build or install.
+
 ## Install buttons: the maker's install command in a shell tab · _v2.11.0 (services/agent_programs.py PROGRAMS codex and cursor install, TITLES new, _forget_when_done new, install_tab new; services/terminal.py Session.banner, open_session banner, restart; routers/agents.py InstallBody new, install new; routers/mcp.py WINDOW_ONLY, module doc)
 
 - Kind: feature · logged 2026-12-11.
