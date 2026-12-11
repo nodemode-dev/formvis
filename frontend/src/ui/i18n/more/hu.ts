@@ -1449,4 +1449,7 @@ export const hu: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'A ComfyUI-ból hiányzik egy csomópont vagy modell, amelyre a feladatnak szüksége van: a Generálás > Vezetett Comfy-feladat megmondja, melyik.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Törlés, hozzáadás, felnagyítás, tárgykeresés vagy képleírás a ComfyUI FormBridge-csomagjával.',
   'Open or create a picture first.': 'Előbb nyisson meg vagy hozzon létre egy képet.',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'A formvis bekerült az alkalmazások menüjébe. Most eltávolíthatja, vagy bármikor kikapcsolhatja ezt a Beállítások > Általános helyen.',
+  'Add to the applications menu (AppImage)': 'Hozzáadás az alkalmazások menüjéhez (AppImage)',
+  'The applications menu entry could not be changed.': 'Az alkalmazások menüjének bejegyzését nem sikerült módosítani.',
 };

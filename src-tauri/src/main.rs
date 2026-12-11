@@ -507,6 +507,33 @@ fn file_dialog_report() -> String {
     dialog_report()
 }
 
+/// The applications menu entry of a Linux AppImage: what happened at this start, whether this is an AppImage, and the switch.
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn desktop_entry_status(app: tauri::AppHandle) -> integration::Status {
+    integration::status(&app)
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn desktop_entry_set(app: tauri::AppHandle, on: bool) -> Result<integration::Status, String> {
+    integration::set_enabled(&app, on)?;
+    Ok(integration::status(&app))
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+fn desktop_entry_status() -> serde_json::Value {
+    serde_json::json!({ "outcome": "none", "appimage": false, "enabled": false, "path": "" })
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+fn desktop_entry_set(on: bool) -> serde_json::Value {
+    let _ = on;
+    desktop_entry_status()
+}
+
 /// Portable Windows zip: a file named portable or portable.txt beside the program keeps the web view's data (settings
 /// kept by the page) in FormvisData beside it, where the engine already keeps its own.
 #[cfg(windows)]
@@ -687,6 +714,8 @@ fn main() {
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder.on_web_content_process_terminate(window_state::on_renderer_stopped);
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(integration::DesktopEntry::default());
     let app = builder
         // First, as the plugin asks: a second launch (a project double-clicked while formvis runs) sends its arguments
         // here and exits; the files go to the running window.
@@ -723,6 +752,8 @@ fn main() {
             system_fonts_english,
             pick_image_path,
             file_dialog_report,
+            desktop_entry_status,
+            desktop_entry_set,
             note_recent_document,
             display::display_profile,
             window_state::ui_zoom,
@@ -745,6 +776,8 @@ fn main() {
         .manage(Backend(Mutex::new(None)))
         .setup(|app| {
             let handle = app.handle().clone();
+            #[cfg(target_os = "linux")]
+            integration::sync(&handle);
             reveal::round_splash(&handle);
             // A project or picture the system launched formvis with (Windows and Linux; macOS sends RunEvent::Opened).
             let launch_args: Vec<String> = std::env::args().collect();
@@ -913,8 +946,6 @@ fn main() {
                             engine_failed(&handle, engine_start::Failure::Window, &engine_start::Tail::default());
                             return;
                         }
-                        #[cfg(target_os = "linux")]
-                        integration::first_run(&handle);
                     }
                     None => engine_failed(&handle, failure, &tail),
                 }

@@ -1449,4 +1449,7 @@ export const fi: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI:sta puuttuu solmu tai malli, jota tehtävä tarvitsee: Luo > Ohjattu Comfy-tehtävä kertoo, minkä.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Poista, lisää, suurenna, etsi kohde tai kuvaile kuva ComfyUI:n FormBridge-paketilla.',
   'Open or create a picture first.': 'Avaa tai luo ensin kuva.',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis lisättiin sovellusvalikkoosi. Voit poistaa sen nyt tai ottaa tämän pois käytöstä milloin tahansa kohdassa Asetukset > Yleiset.',
+  'Add to the applications menu (AppImage)': 'Lisää sovellusvalikkoon (AppImage)',
+  'The applications menu entry could not be changed.': 'Sovellusvalikon kohdetta ei voitu muuttaa.',
 };

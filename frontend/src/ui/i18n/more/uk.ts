@@ -1449,4 +1449,7 @@ export const uk: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'У ComfyUI немає вузла або моделі, потрібних завданню: які саме, скаже Створення > Покрокове завдання Comfy.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Стирайте, додавайте, збільшуйте, шукайте об’єкт або описуйте зображення з пакетом FormBridge у ComfyUI.',
   'Open or create a picture first.': 'Спершу відкрийте або створіть зображення.',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis додано до меню програм. Його можна вилучити зараз або вимкнути це будь-коли в Параметри > Загальні.',
+  'Add to the applications menu (AppImage)': 'Додати до меню програм (AppImage)',
+  'The applications menu entry could not be changed.': 'Не вдалося змінити пункт у меню програм.',
 };

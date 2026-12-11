@@ -133,7 +133,7 @@ import { selectByPoints } from './extensions/tools/object-select';
 import { commitPendingCrop, cropPending, startPerspectiveCrop } from './extensions/tools/crop';
 import { HostLink } from './host';
 import { api, onServiceChange, serviceDown, serviceReady, type Capabilities, type CmykPsd, type OpenedProject } from './io/api';
-import { PROJECT_FILTER, baseName, checkForUpdate, chooseOpenPaths, chooseSavePath, confirmExit, dialogWatch, fileDialogReport, folderOf, hasPanels, installUpdate, isDiskPath, listenShell } from './io/disk';
+import { PROJECT_FILTER, baseName, checkForUpdate, chooseOpenPaths, chooseSavePath, confirmExit, desktopEntryStatus, dialogWatch, fileDialogReport, folderOf, hasPanels, installUpdate, isDiskPath, listenShell, setDesktopEntry } from './io/disk';
 import { findToRemove, installModel, localDepth, localDepth16, localDepthValues, localInpaint, modelReady, onMissingModel, skyMask, skyReady, warmLama } from './io/local-gen';
 import { needModel, offerModel, offerRecommended } from './ui/model-install';
 import { beforeSelection, onSelectionModelOffer } from './io/selection-models';
@@ -3605,6 +3605,10 @@ export function startApp(): void {
   dialogs.settings.workspaceLock = { get: () => dock.locked, set: (on) => { dock.locked = on; } };   // Preferences > Workspace
   dialogs.settings.checkUpdates = () => checkUpdates();   // Preferences > Plugins > Updates
   if (hasPanels() && updateAtStart()) window.setTimeout(() => void checkUpdates(true), 8000);   // the shell no longer asks by itself
+  void desktopEntryStatus().then((s) => {
+    if (s.outcome !== 'added') return;
+    toast(t('formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.'), 'info', { ms: 0, actions: [{ label: t('Remove'), run: () => { void setDesktopEntry(false).catch(() => toast(t('The applications menu entry could not be changed.'), 'error')); } }] });
+  });
   dialogs.settings.applyTiled = (on) => { engine.tiledDocuments = on; };   // Preferences > Performance > Rendering
   dialogs.settings.restartWindow = () => void commands.run('reload-window');
   dialogs.settings.canvasColour = { get: pasteboard, set: (k) => { store('formvis.pasteboard', k); applyPasteboard(); } };   // Preferences > Interface

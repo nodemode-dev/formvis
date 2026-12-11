@@ -6,7 +6,7 @@ The desktop app is a thin Tauri 2 shell around the same engine, frozen with PyIn
 | --- | --- |
 | `src-tauri/src/main.rs` | Sidecar spawn, port handshake, window sizing, failure dialog, shutdown |
 | `src-tauri/src/window_state.rs` | The window's size, position and maximised state (`window.json` in the config folder), the interface zoom the page asks for (`ui_zoom`), and the reload of a web view whose renderer died (Linux) |
-| `src-tauri/src/packaged.rs`, `src-tauri/src/integration.rs` | The binary's `mcp` and `agents install` arguments, and the AppImage's applications-menu launcher (`--add-launcher`, `--remove-launcher`; asked once on the first run) |
+| `src-tauri/src/packaged.rs`, `src-tauri/src/integration.rs` | The binary's `mcp` and `agents install` arguments, and the AppImage's applications-menu launcher (`--add-launcher`, `--remove-launcher`; added on the first run, with one notice and Remove in the window, and the switch in Preferences > General through `desktop_entry_status` and `desktop_entry_set`) |
 | `src-tauri/tauri.conf.json` | Identity `ai.nodemode.formvis`, splash window, bundle targets, `externalBin` |
 | `src-tauri/capabilities/default.json` | Window permissions; the app uses no Tauri IPC |
 | `setup/freeze_backend` | PyInstaller one-file build, named `formvis-engine-<target triple>` |

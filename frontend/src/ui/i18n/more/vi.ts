@@ -369,4 +369,7 @@ export const vi: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI thiếu node hoặc mô hình mà tác vụ cần: Tạo > Tác vụ Comfy có hướng dẫn sẽ cho biết là gì.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Xóa, thêm, phóng to, tìm đối tượng hoặc mô tả ảnh bằng gói FormBridge trong ComfyUI.',
   'Open or create a picture first.': 'Hãy mở hoặc tạo một ảnh trước.',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis đã được thêm vào menu ứng dụng của bạn. Bạn có thể gỡ nó ngay bây giờ hoặc tắt tính năng này bất cứ lúc nào trong Tùy chọn > Chung.',
+  'Add to the applications menu (AppImage)': 'Thêm vào menu ứng dụng (AppImage)',
+  'The applications menu entry could not be changed.': 'Không thể thay đổi mục trong menu ứng dụng.',
 };

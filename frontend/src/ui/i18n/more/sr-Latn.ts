@@ -1449,4 +1449,7 @@ export const srLatn: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI-ju nedostaje čvor ili model koji zadatak traži: Generiši > Vođeni Comfy zadatak kaže koji.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Obrišite, dodajte, uvećajte, pronađite objekat ili opišite sliku pomoću FormBridge paketa u ComfyUI-ju.',
   'Open or create a picture first.': 'Prvo otvorite ili napravite sliku.',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis je dodat u meni aplikacija. Možete ga ukloniti sada ili ovo isključiti u bilo kom trenutku u Postavke > Opšte.',
+  'Add to the applications menu (AppImage)': 'Dodaj u meni aplikacija (AppImage)',
+  'The applications menu entry could not be changed.': 'Stavka u meniju aplikacija nije mogla da se promeni.',
 };

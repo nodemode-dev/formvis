@@ -2,6 +2,14 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The AppImage adds itself to the applications menu and says so once · _v2.11.0 (src-tauri/src/integration.rs Outcome, DesktopEntry, Status, declined, sync, status, set_enabled new, first_run removed; src-tauri/src/main.rs desktop_entry_status, desktop_entry_set new, builder manage, invoke_handler, setup; src-tauri/build.rs APP_COMMANDS; src-tauri/capabilities/default.json)
+
+- Kind: feature · logged 2026-12-11 · the family's Linux menu entry.
+- Why: the family adds an AppImage to the applications menu on its first start, then says so once with Remove and a switch in the settings. formvis already wrote a fuller launcher than the family's `desktop_entry.rs` (the wrapper with the library check, the icon and the picture file types, under the same `ai.nodemode.formvis.desktop`), behind a yes or no question. Copying the family file beside it would write two different entries to one path, so formvis keeps its own writer and takes the family's behaviour, commands and answers.
+- Now: `integration::sync` runs first in `setup` on Linux (after `system_wayland`, which runs first in `main`). With no marker it adds the launcher and keeps `added` (`Added`); with `added` it writes it again when the AppImage moved (`Updated`) or leaves it (`Kept`); `declined`, from the old question or from Remove, is `Off`; not an AppImage is `None`. `desktop_entry_status` answers `{outcome, appimage, enabled, path}` and `desktop_entry_set(on)` adds (keeps `added`) or removes (keeps `declined`) and answers the status. Elsewhere both answer `{"outcome": "none", "appimage": false, "enabled": false, "path": ""}`. Both are in `APP_COMMANDS` and allowed in the capability.
+- Removed `first_run` and its dialog, quoted exactly: `            .message("Add formvis to your applications menu? This puts a launcher, an icon and the picture file types in your own applications folder. Nothing is installed for other users and nothing is sent anywhere. formvis --remove-launcher takes it out again.")`, with `.title("formvis")`, `.buttons(MessageDialogButtons::YesNo)` and `.show(move |yes| keep(&marker, if yes && add(&image).is_ok() { "added" } else { "declined" }))`; and its call after the window was built: `                        integration::first_run(&handle);`.
+- Seen: `cargo check` of src-tauri on Linux. Not run: an AppImage.
+
 ## The Windows installer stops a running engine first · _v2.11.0 (src-tauri/windows/hooks.nsh new; src-tauri/tauri.conf.json bundle.windows.nsis)
 
 - Kind: fix · logged 2026-12-11.

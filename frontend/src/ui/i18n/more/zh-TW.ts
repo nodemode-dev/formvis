@@ -370,4 +370,7 @@ export const zhTW: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI 缺少此工作所需的節點或模型：產生 > 引導式 Comfy 工作會告訴你缺哪個。',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': '用 ComfyUI 中的 FormBridge 套件擦除、加入、放大、尋找物件或描述圖片。',
   'Open or create a picture first.': '請先開啟或建立一張圖片。',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis 已加入你的應用程式選單。你可以現在移除它，或隨時在 偏好設定 > 一般 中關閉此功能。',
+  'Add to the applications menu (AppImage)': '加入應用程式選單 (AppImage)',
+  'The applications menu entry could not be changed.': '無法變更應用程式選單中的項目。',
 };

@@ -369,4 +369,7 @@ export const ja: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'このタスクに必要なノードまたはモデルが ComfyUI にありません。生成 > ガイド付き Comfy タスクで確認できます。',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'ComfyUI の FormBridge パックで、消去、追加、拡大、オブジェクトの検出、画像の説明ができます。',
   'Open or create a picture first.': '先に画像を開くか作成してください。',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis をアプリケーションメニューに追加しました。今すぐ削除することも、環境設定 > 一般 でいつでもオフにすることもできます。',
+  'Add to the applications menu (AppImage)': 'アプリケーションメニューに追加 (AppImage)',
+  'The applications menu entry could not be changed.': 'アプリケーションメニューの項目を変更できませんでした。',
 };

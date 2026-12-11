@@ -1449,4 +1449,7 @@ export const el: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'Στο ComfyUI λείπει ένας κόμβος ή ένα μοντέλο που χρειάζεται η εργασία: το Δημιουργία > Καθοδηγούμενη εργασία Comfy λέει ποιο.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Διαγράψτε, προσθέστε, μεγεθύνετε, βρείτε ένα αντικείμενο ή περιγράψτε την εικόνα με το πακέτο FormBridge στο ComfyUI.',
   'Open or create a picture first.': 'Ανοίξτε ή δημιουργήστε πρώτα μια εικόνα.',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'Το formvis προστέθηκε στο μενού εφαρμογών σας. Μπορείτε να το αφαιρέσετε τώρα ή να το απενεργοποιήσετε οποιαδήποτε στιγμή στις Προτιμήσεις > Γενικά.',
+  'Add to the applications menu (AppImage)': 'Προσθήκη στο μενού εφαρμογών (AppImage)',
+  'The applications menu entry could not be changed.': 'Δεν ήταν δυνατή η αλλαγή της καταχώρισης στο μενού εφαρμογών.',
 };

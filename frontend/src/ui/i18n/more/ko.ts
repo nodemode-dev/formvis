@@ -370,4 +370,7 @@ export const ko: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': '이 작업에 필요한 노드나 모델이 ComfyUI에 없습니다. 생성 > 안내형 Comfy 작업에서 무엇인지 알려 줍니다.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'ComfyUI의 FormBridge 팩으로 지우기, 추가, 확대, 개체 찾기, 이미지 설명을 할 수 있습니다.',
   'Open or create a picture first.': '먼저 이미지를 열거나 만드세요.',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis가 응용 프로그램 메뉴에 추가되었습니다. 지금 제거하거나 언제든지 환경 설정 > 일반에서 끌 수 있습니다.',
+  'Add to the applications menu (AppImage)': '응용 프로그램 메뉴에 추가 (AppImage)',
+  'The applications menu entry could not be changed.': '응용 프로그램 메뉴 항목을 변경할 수 없습니다.',
 };

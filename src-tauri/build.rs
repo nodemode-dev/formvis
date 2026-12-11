@@ -16,6 +16,8 @@ const APP_COMMANDS: &[&str] = &[
     "take_pending_opens",
     "take_pending_runs",
     "file_dialog_report",
+    "desktop_entry_status",
+    "desktop_entry_set",
     "confirm_exit",
     "check_for_update",
     "install_update",

@@ -1449,4 +1449,7 @@ export const nl: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'ComfyUI mist een node of model dat deze taak nodig heeft: Genereren > Begeleide Comfy-taak zegt welke.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Wissen, toevoegen, opschalen, een object vinden of de afbeelding beschrijven met het FormBridge-pakket in ComfyUI.',
   'Open or create a picture first.': 'Open of maak eerst een afbeelding.',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis is toegevoegd aan je toepassingenmenu. Je kunt het nu verwijderen of dit op elk moment uitzetten in Voorkeuren > Algemeen.',
+  'Add to the applications menu (AppImage)': 'Toevoegen aan het toepassingenmenu (AppImage)',
+  'The applications menu entry could not be changed.': 'Het item in het toepassingenmenu kon niet worden gewijzigd.',
 };

@@ -1449,4 +1449,7 @@ export const es: Record<string, string> = {
   'ComfyUI lacks a node or model this task needs: Generate > Guided Comfy Task says which.': 'A ComfyUI le falta un nodo o modelo que necesita la tarea: Generar > Tarea guiada de Comfy dice cuál.',
   'Erase, add, upscale, find an object or describe the picture with the FormBridge pack in ComfyUI.': 'Borre, añada, amplíe, encuentre un objeto o describa la imagen con el paquete FormBridge en ComfyUI.',
   'Open or create a picture first.': 'Abra o cree primero una imagen.',
+  'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis se ha añadido a tu menú de aplicaciones. Puedes quitarlo ahora o desactivarlo cuando quieras en Preferencias > General.',
+  'Add to the applications menu (AppImage)': 'Añadir al menú de aplicaciones (AppImage)',
+  'The applications menu entry could not be changed.': 'No se pudo cambiar la entrada del menú de aplicaciones.',
 };

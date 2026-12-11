@@ -824,7 +824,9 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
 - The installed app has the same server without the repository: its program takes `mcp` as the first argument (`formvis mcp`,
   or `./formvis.AppImage mcp` for the AppImage), finds the app's engine, and starts the app when none is running. `formvis agents
   install` registers that program with Claude Code, Codex, Cursor and Antigravity, and Window > Agent Connect shows the same line to paste.
-  The AppImage offers once, on its first run, to add itself to the applications menu; `--remove-launcher` takes it out again.
+  The AppImage adds itself to the applications menu on its first run, with its icon and the picture file types, and says
+  so once with a Remove button; Preferences > General > Add to the applications menu (AppImage) turns it off or on at any
+  time, and `--remove-launcher` takes it out too. A choice to leave it out, made in an earlier version, is kept.
 
 ## Script Console
 

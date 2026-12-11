@@ -1,5 +1,8 @@
 import { el, setHidden, setText } from '../dom';
 import { api } from '../../io/api';
+import { desktopEntrySeen, desktopEntryStatus, setDesktopEntry, type DesktopEntryStatus } from '../../io/disk';
+import { t } from '../i18n';
+import { toast } from '../toast';
 import { CANVAS_BORDERS, DISPLAY_SERVERS, GRAPHICS_BACKENDS, type Prefs } from '../prefs';
 import { loadExportPrefs, saveExportPrefs } from '../../io/export-prefs';
 import { toggleRow as checkRow, selectRow, sliderRow, numberRow } from './controls';
@@ -57,6 +60,7 @@ export class PagePrefsRows {
   private readonly askTiff = checkRow('Ask Before Saving Layered TIFF Files', (v) => this.change({ askLayeredTiff: v }));
   private readonly typeUnits = selectRow('Type Size Units', [['px', 'Pixels'], ['pt', 'Points']], (v) => this.change({ typeUnits: v === 'pt' ? 'pt' : 'px' }));
   private readonly legacyTransform = checkRow('Use Legacy Free Transform', (v) => this.change({ legacyTransform: v }));
+  private readonly menuEntry = checkRow('Add to the applications menu (AppImage)', (v) => { void setDesktopEntry(v).then((s) => this.menuEntry.set(s.enabled), () => { this.menuEntry.set(!v); toast(t('The applications menu entry could not be changed.'), 'error'); }); });
   private readonly lowRes = checkRow('Low-Resolution Previews', (v) => this.change({ lowResPreviews: v }));
   private readonly gpuBrush = checkRow('GPU Brush Coverage', (v) => this.change({ gpuBrushCoverage: v }));
   private readonly displayServer = selectRow('Linux Display Server (desktop app, next launch)', DISPLAY_SERVERS, (v) => this.change({ displayServer: v === 'x11' || v === 'wayland' ? v : 'auto' }));
@@ -71,6 +75,7 @@ export class PagePrefsRows {
     this.custom = [this.checkerA.el, this.checkerB.el];
     setHidden(this.displayServer.el, !/Linux/.test(navigator.platform));
     setHidden(this.graphicsBackend.el, !('__TAURI_INTERNALS__' in window));
+    setHidden(this.menuEntry.el, true);
   }
 
   get cursors(): HTMLElement[] {
@@ -83,7 +88,7 @@ export class PagePrefsRows {
     return [this.channelsColour.el, this.dynamicSliders.el, this.border.el, this.scrollbars.el, this.overscroll.el, note('Dynamic Color Sliders draw the hue, saturation and brightness sliders of the Color panel as the colors they would give. Show Channels in Color shows a single channel in the Channels panel and on the canvas in its own color instead of gray. Canvas Border draws a line or a drop shadow round the picture.')];
   }
   get generalRows(): HTMLElement[] {
-    return [this.exportClip.el, this.legacyTransform.el, note('Export Clipboard to the System puts what you copy on the system clipboard too, so other programs can paste it; off keeps it inside formvis. Use Legacy Free Transform makes a handle scale freely and Shift hold the proportions; off, Free Transform keeps the proportions (as Keep proportions says) and Shift gives them up.')];
+    return [this.exportClip.el, this.legacyTransform.el, this.menuEntry.el, note('Export Clipboard to the System puts what you copy on the system clipboard too, so other programs can paste it; off keeps it inside formvis. Use Legacy Free Transform makes a handle scale freely and Shift hold the proportions; off, Free Transform keeps the proportions (as Keep proportions says) and Shift gives them up.')];
   }
   get performance(): HTMLElement[] {
     return [this.memoryLine, this.lowRes.el, this.gpuBrush.el, this.displayServer.el, this.graphicsBackend.el, note('Memory in use is read when this page opens: the window\'s share where the browser reports it, and the engine\'s own as the system counts it. GPU Brush Coverage lays the plain round brush\'s dabs on the graphics processor and reads them back as you paint; strokes with dynamics, a shape, a texture, wet edges or sampled tips, and giant layers, stay on the CPU. On a large picture the read-back can cost more than it saves. Low-Resolution Previews run a filter\'s live preview on a copy of about half a megapixel instead of two, so large pictures preview faster; Full Resolution Previews wins when both are on. The Linux display server is read by the desktop app as it starts: Automatic leaves the choice to the system, X11 also turns off the web view\'s DMA-BUF renderer, and a GDK_BACKEND set in the environment is never replaced. The native renderer\'s graphics API is also read at the next launch: Automatic lets the renderer pick, and a WGPU_BACKEND set in the environment is never replaced.')];
@@ -121,6 +126,9 @@ export class PagePrefsRows {
     this.glyphProtection.set(p.glyphProtection); this.fontNamesEnglish.set(p.fontNamesEnglish);
     void this.scratch.refresh();
     void this.refreshMemory();
+    const entry = (s: DesktopEntryStatus): void => { this.menuEntry.set(s.enabled); setHidden(this.menuEntry.el, !s.appimage); };
+    entry(desktopEntrySeen());
+    void desktopEntryStatus().then(entry);
   }
 
   /** The memory line: this window's heap where the browser says (Chromium's performance.memory, or the whole-page measure on a cross-origin isolated page), and the engine process's resident size. */

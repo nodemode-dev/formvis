@@ -2,6 +2,12 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The applications menu notice and its switch · _v2.11.0 (io/disk.ts DesktopEntryStatus, desktopEntrySeen, desktopEntryStatus, setDesktopEntry new; app.ts start; ui/panels/page-prefs.ts menuEntry, generalRows, set; ui/i18n/more, 27 tables; docs/MANUAL.md)
+
+- Kind: feature · logged 2026-12-11.
+- At start the window asks `desktop_entry_status`; when this start added the AppImage's launcher it shows one notice through the app's own toast (kept until dismissed) with Remove, which calls `desktop_entry_set(false)`. Preferences > General has "Add to the applications menu (AppImage)", hidden unless the shell says this is an AppImage; the last answer is kept in `disk.ts`, so the row is shown or hidden before the page is drawn and nothing moves when the answer comes again. In a browser nothing is asked.
+- Three new sentences, in all 27 tables of `ui/i18n/more` (German by hand, the rest by a short script repeating it); `Remove` was already translated.
+
 ## Install buttons and Install commands · _v2.11.0 (dock-adapter.ts formvisDock install new; app.ts commands agent.install.*, ENGINE_ONLY; automation/command-meta.ts ROWS; ui/i18n/more, 27 tables; docs/MANUAL.md Terminal)
 
 - Kind: feature · logged 2026-12-11.
