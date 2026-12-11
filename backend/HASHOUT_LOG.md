@@ -2,6 +2,18 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.11.0 · _v2.11.0 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
+
+- Kind: release · logged 2026-12-11 · the FormAI full-suite sprint (finder 1.2.0, dock 2.3.1, Grok, Install buttons, Windows starts, the installer's engine stop, the AppImage menu entry, the interface size, themes, Home's header, README).
+- The CHANGELOG has a 2.11.0 section (Added, Changed, Fixed, and a line saying Chat already sends messages on standard input); the metainfo lists 2.11.0. Version lines replaced at 2.11.0, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.10.2"
+src-tauri/Cargo.toml: version = "2.10.2"
+src-tauri/Cargo.lock (formvis): version = "2.10.2"
+src-tauri/tauri.conf.json:  "version": "2.10.2",
+```
+
 ## An Antigravity tab can be restarted · _v2.11.0 (services/terminal.py restart)
 
 - Kind: fix · logged 2026-12-11.

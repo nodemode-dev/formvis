@@ -2,6 +2,18 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.11.0 · _v2.11.0 (version sites; demo/, demos/retouch, demos/design rebuilt)
+
+- The window's changes of this release are the entries below (backend/HASHOUT_LOG.md, Release 2.11.0, has the list). The three demos are rebuilt at this version (`npm run demo`, `npm run demos`). Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.10.2",
+frontend/package-lock.json (root):  "version": "2.10.2",
+frontend/package-lock.json (packages[""]):      "version": "2.10.2",
+frontend/src/version.ts: export const VERSION = '2.10.2';
+README.md:   <img alt="version 2.10.2" src="https://img.shields.io/badge/version-2.10.2-eef0f4?style=flat-square">
+```
+
 ## The skills' command references follow the release's commands · _v2.11.0 (formvis-driving references/commands.md; formvis-harness references/command-map.md; their .agents mirrors)
 
 - Kind: docs · logged 2026-12-11.
