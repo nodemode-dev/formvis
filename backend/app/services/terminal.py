@@ -69,9 +69,23 @@ def call_in_loop(fn, *args) -> None:
         _loop.call_soon_threadsafe(fn, *args)
 
 
+def windows_shell(env: dict | None = None) -> str:
+    """The person's shell on Windows, started directly with no words of formvis's: COMSPEC when it names a file, else cmd.exe,
+    pwsh.exe or powershell.exe from PATH. A quoted or missing COMSPEC would stop the pseudo terminal from starting."""
+    env = os.environ if env is None else env
+    comspec = (env.get("COMSPEC") or "").strip()
+    if comspec and '"' not in comspec and os.path.isfile(comspec):
+        return comspec
+    for name in ("cmd.exe", "pwsh.exe", "powershell.exe"):
+        found = shutil.which(name, path=env.get("PATH"))
+        if found:
+            return found
+    return "cmd.exe"
+
+
 def login_shell() -> list[str]:
     if os.name == "nt":
-        return [os.environ.get("COMSPEC", "cmd.exe")]
+        return [windows_shell()]
     shell = os.environ.get("SHELL") or shutil.which("bash") or "/bin/sh"
     return [shell, "-l"]
 

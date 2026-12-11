@@ -2,6 +2,13 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The shell tab finds a shell on Windows when COMSPEC is quoted or missing · _v2.11.0 (services/terminal.py windows_shell new, login_shell)
+
+- Kind: fix · logged 2026-12-11.
+- Why: the shell tab started `COMSPEC` as it stood. The pseudo terminal (pywinpty) looks the program up with `which`, so a quoted value or one naming a missing file stopped the tab from opening.
+- Now: `windows_shell` uses `COMSPEC` when it names a file and has no quote, else `cmd.exe`, `pwsh.exe` or `powershell.exe` from PATH. The tab still passes its folder only as the pseudo terminal's working folder (a path with spaces is fine there) and no words of formvis's, so cmd.exe parses nothing of the app's. Replaced, quoted exactly: `        return [os.environ.get("COMSPEC", "cmd.exe")]`.
+- Seen: pywinpty 3.0.5's `spawn` (quotes the words with `list2cmdline`, looks the program up on PATH). Not run: Windows.
+
 ## Claude Code starts on Windows when cmd.exe would refuse its words · _v2.11.0 (services/claude_code.py BESIDE, PASTE, CHAT_FILES, FILES, _private_file, private_file, forget_files, spaced, plain, beside, windows_files, type_when_ready, chat_argv, chat_launch, start, stop, terminal_argv, terminal_launch, open_terminal; .gitignore)
 
 - Kind: fix · logged 2026-12-11.
