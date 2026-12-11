@@ -2,6 +2,15 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Claude Code starts on Windows when cmd.exe would refuse its words · _v2.11.0 (services/claude_code.py BESIDE, PASTE, CHAT_FILES, FILES, _private_file, private_file, forget_files, spaced, plain, beside, windows_files, type_when_ready, chat_argv, chat_launch, start, stop, terminal_argv, terminal_launch, open_terminal; .gitignore)
+
+- Kind: fix · logged 2026-12-11.
+- Why: Claude Code installed by npm is a `.cmd`. When the finder cannot follow the shim, it starts through `cmd.exe /c` and refuses any word cmd.exe would change. The tab and Chat both passed the MCP settings as inline JSON (its `"` is refused), so on such a computer neither started; a first prompt with `&`, `%` or `!` was refused too.
+- Now, following formpdf: the words are tried as before; on a refusal on Windows, the system note goes in a private file passed with `--append-system-prompt-file`, the MCP settings (still only the `${FORMVIS_INAPP_TOKEN}` placeholder; the token stays in the environment) in a private file passed to `--mcp-config`, both 0600 in `<data>/AgentTokens` (0700). Spaced paths take their 8.3 short names (`agent_lookup.short_name`), and when a name still has a space the two files are copied to `.formvis-tab/` in the working folder and named relative to it. If the first prompt is still refused, the tab starts without it and `type_when_ready` types it as one bracketed paste once the screen has been still for 1.5 seconds. The tab's files go when the tab closes; Chat's when it stops or starts again. Elsewhere nothing changes.
+- Removed from `start`, quoted exactly: `    args = [found["path"], "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",` / `            "--permission-prompt-tool", "stdio", "--permission-mode", MODES[mode], "--append-system-prompt", NOTE]` and the `--mcp-config` and `--resume` lines after it, now in `chat_argv`. `terminal_argv` took `mcp` and `note`; before, `    cmd = [path, "--mcp-config", inapp_mcp_config(port), "--allowedTools", "mcp__formvis", "--append-system-prompt", TERMINAL_NOTE]`.
+- Codex, Cursor, Antigravity and Grok tabs pass only their program's path, which the finder gives by its short name when it has a space.
+- Seen: on Linux with the finder's Windows mode (`platform="win32"`) and a `.cmd` it cannot follow: the tab's words carry the two files and the prompt with `&` comes back to be typed; Chat's words carry the two files; all files removed after. Not run: Windows.
+
 ## Grok is the fifth agent program in a tab · _v2.11.0 (services/agent_programs.py PROGRAMS, TABS, FILE_KINDS new, _mcp_file, _entry new, write_tab_entry, remove_tab_entry, open_terminal; services/claude_code.py OVERRIDES; services/terminal.py restart; routers/terminal.py AgentBody; tests/conftest.py dock_start; tests/test_agent_programs.py)
 
 - Kind: feature · logged 2026-12-11.
