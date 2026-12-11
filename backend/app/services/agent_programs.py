@@ -1,7 +1,7 @@
-"""Other agent programs in a terminal tab (DOCK_SPEC 2): Codex, Cursor's agent and Antigravity (agy), offered as dock tabs only
+"""Other agent programs in a terminal tab (DOCK_SPEC 2): Codex, Cursor's agent, Antigravity (agy) and Grok, offered as dock tabs only
 when found on this computer. Each tab gets its own in-app token in the child's environment (FORMVIS_INAPP_TOKEN, with
-FORMVIS_MCP_URL beside it), never on its command line, and the token dies with the tab. Antigravity reads its MCP servers from a
-file, so its tab also gets the entry formvis_tab in its own working folder, taken out again when the tab closes."""
+FORMVIS_MCP_URL beside it), never on its command line, and the token dies with the tab. Antigravity and Grok read their MCP servers
+from a file, so their tabs also get the entry formvis_tab in their own working folder, taken out again when the tab closes."""
 
 from __future__ import annotations
 
@@ -16,8 +16,10 @@ PROGRAMS = {
     "codex": {"bin": "codex", "title": "Codex", "install": "npm install -g @openai/codex"},
     "cursor": {"bin": "cursor-agent", "title": "Cursor", "install": "curl https://cursor.com/install -fsS | bash"},
     "antigravity": {"bin": "agy", "title": "Antigravity", "install": agent_lookup.install("antigravity")},
+    "grok": {"bin": "grok", "title": "Grok", "install": agent_lookup.install("grok")},
 }
-TABS = ("codex", "cursor", "antigravity")
+TABS = ("codex", "cursor", "antigravity", "grok")
+FILE_KINDS = ("antigravity", "grok")
 TAB_ENTRY = "formvis_tab"
 TAB_HEADER = "x-formvis-inapp"
 
@@ -27,15 +29,20 @@ def find(kind: str) -> str | None:
 
 
 def tab_folder(kind: str) -> Path:
-    """The working folder of a program that reads its MCP servers from a file in its workspace (Antigravity): formvis's own,
+    """The working folder of a program that reads its MCP servers from a file in its workspace (Antigravity, Grok): formvis's own,
     inside the data folder, so a tab's token is never written into a folder of the person's pictures."""
     folder = config.data_dir() / "agent-tabs" / kind
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
 
-def _mcp_file(folder: Path) -> Path:
-    return folder / ".agents" / "mcp_config.json"
+def _mcp_file(folder: Path, kind: str = "antigravity") -> Path:
+    return folder / ".mcp.json" if kind == "grok" else folder / ".agents" / "mcp_config.json"
+
+
+def _entry(kind: str, port: int, token: str) -> dict:
+    url = f"http://127.0.0.1:{port}/mcp"
+    return {"type": "http", "url": url, "headers": {TAB_HEADER: token}} if kind == "grok" else {"serverUrl": url, "headers": {TAB_HEADER: token}}
 
 
 def _servers(path: Path) -> dict:
@@ -56,18 +63,19 @@ def _replace(path: Path, data: dict) -> None:
     os.replace(part, path)
 
 
-def write_tab_entry(folder: Path, port: int, token: str) -> None:
-    """The tab's own entry, formvis_tab, in <folder>/.agents/mcp_config.json (ANTIGRAVITY_SPEC): the address and the tab's token.
-    Every other entry and key in the file is kept; the file is replaced whole and is the user's alone."""
-    path = _mcp_file(folder)
+def write_tab_entry(folder: Path, port: int, token: str, kind: str = "antigravity") -> None:
+    """The tab's own entry, formvis_tab, in <folder>/.agents/mcp_config.json (ANTIGRAVITY_SPEC) or, for Grok, <folder>/.mcp.json in
+    Claude Code's format: the address and the tab's token. Every other entry and key in the file is kept; the file is replaced whole
+    and is the user's alone."""
+    path = _mcp_file(folder, kind)
     data = _servers(path)
-    data.setdefault("mcpServers", {})[TAB_ENTRY] = {"serverUrl": f"http://127.0.0.1:{port}/mcp", "headers": {TAB_HEADER: token}}
+    data.setdefault("mcpServers", {})[TAB_ENTRY] = _entry(kind, port, token)
     _replace(path, data)
 
 
-def remove_tab_entry(folder: Path, token: str) -> None:
+def remove_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> None:
     """Takes the tab's entry out when the tab closes, only while it still carries this tab's token; nothing else is touched."""
-    path = _mcp_file(folder)
+    path = _mcp_file(folder, kind)
     try:
         data = _servers(path)
         entry = data.get("mcpServers", {}).get(TAB_ENTRY)
@@ -97,18 +105,18 @@ def open_terminal(kind: str, port: int, cols: int, rows: int, document_folder: s
     argv = agent_lookup.start_argv([path])
     token = agents.issue_inapp()
     env = claude_code.terminal_env(token, path, {"FORMVIS_MCP_URL": f"http://127.0.0.1:{port}/mcp"})
-    own = tab_folder(kind) if kind == "antigravity" else None
+    own = tab_folder(kind) if kind in FILE_KINDS else None
     folder = str(own) if own else claude_code.workdir(document_folder) if document_folder else str(config.data_dir())
     try:
         if own:
-            write_tab_entry(own, port, token)
+            write_tab_entry(own, port, token, kind)
         session = terminal.open_session(folder, cols, rows, PROGRAMS[kind]["title"], argv, env, kind)
     except Exception:
         agents.revoke_inapp(token)
         if own:
-            remove_tab_entry(own, token)
+            remove_tab_entry(own, token, kind)
         raise
     session.on_close.append(lambda: agents.revoke_inapp(token))
     if own:
-        session.on_close.append(lambda: remove_tab_entry(own, token))
+        session.on_close.append(lambda: remove_tab_entry(own, token, kind))
     return session.describe()

@@ -163,7 +163,9 @@ def test_opening_a_tab_for_a_missing_or_broken_program_answers_with_the_sentence
     assert res.status_code == 409 and res.json()["detail"].startswith("Claude Code was found at ")
     res = client.post("/api/terminal/agent", json={"kind": "antigravity"})
     assert res.status_code == 404 and res.json()["detail"].startswith("Antigravity was not found. Looked in: PATH (/usr/bin:/bin:/usr/sbin:/sbin); ")
-    assert set(agent_programs.PROGRAMS) == {"codex", "cursor", "antigravity"} and agent_programs.TABS == ("codex", "cursor", "antigravity")
+    res = client.post("/api/terminal/agent", json={"kind": "grok"})
+    assert res.status_code == 404 and res.json()["detail"].startswith("Grok was not found. Looked in: PATH (/usr/bin:/bin:/usr/sbin:/sbin); ")
+    assert set(agent_programs.PROGRAMS) == {"codex", "cursor", "antigravity", "grok"} and agent_programs.TABS == ("codex", "cursor", "antigravity", "grok")
 
 
 NPM_SHIM = ('@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\nIF EXIST "%dp0%\\node.exe" (\r\n'

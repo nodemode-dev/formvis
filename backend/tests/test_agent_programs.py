@@ -26,8 +26,8 @@ def no_login_shell(dock_start):
 def test_the_status_says_codex_and_cursor_are_missing_with_how_to_get_them(client, no_login_shell, monkeypatch):
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
     agents = client.get("/api/claude-code/status").json()["agents"]
-    assert set(agents) == {"codex", "cursor", "antigravity"}
-    for kind in ("codex", "cursor", "antigravity"):
+    assert set(agents) == {"codex", "cursor", "antigravity", "grok"}
+    for kind in ("codex", "cursor", "antigravity", "grok"):
         assert agents[kind]["installed"] is False and agents[kind]["path"] is None and agents[kind]["install"]
 
 

@@ -2,6 +2,14 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Grok is the fifth agent program in a tab · _v2.11.0 (services/agent_programs.py PROGRAMS, TABS, FILE_KINDS new, _mcp_file, _entry new, write_tab_entry, remove_tab_entry, open_terminal; services/claude_code.py OVERRIDES; services/terminal.py restart; routers/terminal.py AgentBody; tests/conftest.py dock_start; tests/test_agent_programs.py)
+
+- Kind: feature · logged 2026-12-11.
+- Why: Grok Build (`grok`) joins Claude Code, Codex, Cursor and Antigravity in the dock.
+- Now: `PROGRAMS` and `TABS` list `grok` (its install line from the finder), `/api/claude-code/status` reports it under `agents`, `POST /api/terminal/agent` opens it, and `FORMVIS_GROK_BIN` overrides the finder. Grok reads project `.mcp.json` files in Claude Code's format, so like Antigravity it starts in `<data>/agent-tabs/grok`, whose `.mcp.json` gets `formvis_tab` (`type` http, `url`, the tab's token in `x-formvis-inapp`), mode 0600, other entries and keys kept, removed when the tab closes while it still carries that token. `_mcp_file` and the two entry functions take the kind; Antigravity's file and entry are unchanged. A Grok tab can be restarted.
+- The test guard clears `FORMVIS_GROK_BIN`; the status test expects four programs. Replaced, quoted exactly: `    assert set(agents) == {"codex", "cursor", "antigravity"}` and `    for kind in ("codex", "cursor", "antigravity"):`.
+- Seen: tests/test_agent_programs.py; the Grok entry written and taken out again around another entry (mode 0600). Not run: a real Grok.
+
 ## The shared finder is 1.2.0: Grok, install lines and short names · _v2.11.0 (services/agent_lookup.py VERSION, PROGRAMS, install_argv new, short_name new, start_argv; setup/agents.py LOOKUP_HASHES; tests/test_dock_manifest.py test_the_shared_finder_imports_nothing_from_the_app; docs/AGENT_LOOKUP.md)
 
 - Kind: feature · logged 2026-12-11.

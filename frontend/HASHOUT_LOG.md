@@ -2,6 +2,12 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## formvis offers the Grok tab · _v2.11.0 (dock-adapter.ts formvisDock return type, tabs, agentStatus; docs/MANUAL.md; .docs/wiki Terminal, Home; terminal-operator sub-skill)
+
+- Kind: feature · logged 2026-12-11.
+- `formvisDock` is `DockAdapter<'antigravity' | 'grok'>`, `tabs().builtin` ends with `grok`, and `agentStatus()` passes Grok's finder sentence as its `note` when it does not run, as it did for Antigravity alone. Replaced, quoted exactly: `      const agy = (now.agents as { antigravity?: DockProgramStatus & Told } | undefined)?.antigravity;` and `      return { ...(now.agents ?? {}), ...(agy ? { antigravity: { ...agy, ...(agy.finding !== 'runs' && typeof agy.said === 'string' ? { note: agy.said } : {}) } } : {}), claude: ...`.
+- The manual, the wiki and the terminal sub-skill name five programs where they listed the dock's; `./formvis agents install` still sets up four (Grok has no user-level entry here).
+
 ## Dock module 2.3.1: Grok, Install buttons, Claude Code first · _v2.11.0 (dock/ all files from the family's 2.3.1; setup/agents.py DOCK_VERSION, DOCK tabs; agents/manifest.json; ui/i18n/more, 27 tables; tests/dock-i18n.test.ts NAMES; backend/tests/test_dock_manifest.py; CLAUDE.md)
 
 - Kind: feature · logged 2026-12-11 · the FormAI full-suite sprint.

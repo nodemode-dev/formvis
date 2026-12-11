@@ -496,7 +496,7 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   back at once, marked as such.
 - Retry with another seed runs the same task again with a new random seed and does not reuse the earlier result. Run
   again after changing a field uses the kept result only when everything is the same.
-- Agents: Claude Code, Codex, Cursor and Antigravity have comfy_bridge_status and comfy_bridge_workflows (read what the
+- Agents: Claude Code, Codex, Cursor, Antigravity and Grok have comfy_bridge_status and comfy_bridge_workflows (read what the
   pack offers and which tasks are ready, with no window needed) and comfy_bridge_run (runs one task on the open picture,
   asks you first, and needs the window). They use the ComfyUI the window last used, so they take no address. The
   command bridge-run does the same from the command line or palette.
@@ -672,9 +672,9 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   to use formvis's own commands, and the row names come from the command labels. Undo This Turn takes back everything
   since your last message. It uses the language model set in Preferences > Plugins; a local model needs to support
   tool calling.
-- Outside agents (Claude Code, Codex, Cursor, Antigravity): ask them in plain language to edit what is open in formvis. In the
-  formvis folder, `./formvis agents install` sets all four up for your account (the MCP server and the editing skill);
-  inside the formvis repository they are already set up. formvis starts itself when an agent asks, opens a window if
+- Outside agents (Claude Code, Codex, Cursor, Antigravity, Grok): ask them in plain language to edit what is open in formvis. In the
+  formvis folder, `./formvis agents install` sets the first four up for your account (the MCP server and the editing skill);
+  inside the formvis repository they are already set up, Grok through the repository's `.mcp.json`. formvis starts itself when an agent asks, opens a window if
   none is open, and asks you in the window before the agent changes anything (see Agents below). They get 143 tools, from opening, saving and exporting files
   to layers, text, selections, filters, the video timeline and generative fill, which uses the models on this computer
   first.
@@ -700,7 +700,9 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   from there.
 - The first time the dock opens, a short guide points at its parts one step at a time (Back, Next, Done; the
   cross closes it). The menu button in the dock's head has Show me around to see it again, Outside agents to open
-  that setting, and Codex, Cursor and Antigravity when those programs are on this computer.
+  that setting, and Codex, Cursor, Antigravity and Grok when those programs are on this computer. A Grok tab, like an
+  Antigravity tab, starts in a folder of formvis's own whose MCP file (`.mcp.json` for Grok) holds that tab's entry, taken
+  out again when the tab closes.
 - Each tab is a shell started in the formvis folder by the engine on this computer, with formvis's own command
   (`./formvis`) first on the path. The plus button (or Window > New Terminal) opens another tab, the restart button
   starts a tab's shell again, and the cross on a tab ends it.
