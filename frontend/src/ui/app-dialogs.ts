@@ -23,10 +23,11 @@ import { languages, onLanguage, setLanguage, t, type Lang } from './i18n';
 import { icon } from './icons';
 import { evalExpr } from './number-fields';
 import { brandMark } from './brand';
-import { THEMES, readChoice, setAccent, setIntensity, setTheme, themeSwatchesHtml } from './themes';
+import { OFFERED, THEMES, readChoice, setAccent, setIntensity, setTheme, themeSwatchesHtml } from './themes';
+import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS, readScale, setScale } from './ui-scale';
 import { toast } from './toast';
 import { DEFAULT_PREFS, INTERPOLATIONS, LINE_STYLES, type LineStyle } from './prefs';
-import { CHECKER_COLORS, CHECKER_SIZES, ENGINE_CHOICES, GRID_UNITS, PAINT_CURSORS, PRESSURE_CURVES, RAW_WB_CHOICES, RECOVERY_CHOICES, RULER_UNITS, UI_FONT_SIZES, UI_SCALES, gridUnitPx, loadPrefs, openResolution, recalled, remembered, savePrefs, setUiScale, uiScaleChoice, type CheckerColors, type CheckerSize, type EngineDevice, type GridUnit, type PaintCursor, type Prefs, type PressureCurve, type RulerUnits, type UiFontSize } from './prefs';
+import { CHECKER_COLORS, CHECKER_SIZES, ENGINE_CHOICES, GRID_UNITS, PAINT_CURSORS, PRESSURE_CURVES, RAW_WB_CHOICES, RECOVERY_CHOICES, RULER_UNITS, UI_FONT_SIZES, gridUnitPx, loadPrefs, openResolution, recalled, remembered, savePrefs, type CheckerColors, type CheckerSize, type EngineDevice, type GridUnit, type PaintCursor, type Prefs, type PressureCurve, type RulerUnits, type UiFontSize } from './prefs';
 import { POWER_CHOICES, RENDERER_CHOICES, type GpuPower, type GpuRenderer } from '../gpu/probe';
 import { FRAME_PACING } from '../gpu/frame-trace';
 import { TILE_SIZES } from '../engine/tiled';
@@ -535,8 +536,8 @@ export class SettingsDialog extends Dialog {
   private readonly placeFitRow = checkRow('Resize Image During Place', (v) => this.change({ placeFit: v }));
   private readonly placeSmartRow = checkRow('Always Create Smart Objects When Placing', (v) => this.change({ placeSmart: v }));
   private readonly themeAutoRow = checkRow('Match System Appearance', (v) => this.change({ themeAuto: v }));
-  private readonly themeLightRow = selectRow('Light theme', Object.entries(THEMES).filter(([, th]) => th.light).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeLight: v }));
-  private readonly themeDarkRow = selectRow('Dark theme', Object.entries(THEMES).filter(([, th]) => !th.light).map(([k, th]) => [k, th.label] as const), (v) => this.change({ themeDark: v }));
+  private readonly themeLightRow = selectRow('Light theme', [...new Set([...OFFERED, loadPrefs().themeLight])].filter((k) => THEMES[k]?.light).map((k) => [k, THEMES[k].label] as const), (v) => this.change({ themeLight: v }));
+  private readonly themeDarkRow = selectRow('Dark theme', [...new Set([...OFFERED, loadPrefs().themeDark])].filter((k) => THEMES[k] && !THEMES[k].light).map((k) => [k, THEMES[k].label] as const), (v) => this.change({ themeDark: v }));
   private readonly rawToneRow =checkRow('Apply Auto Tone', (v) => this.change({ rawAutoTone: v }));
   private readonly rawSmartRow = checkRow('Open as a Smart Object', (v) => this.change({ rawSmart: v }));
   private readonly rawAskRow = checkRow('Show the Camera Raw dialog on open', (v) => this.change({ rawAsk: v }));
@@ -547,7 +548,12 @@ export class SettingsDialog extends Dialog {
   private readonly autoShowPanelsRow = checkRow('Auto-Show Hidden Panels', (v) => this.change({ autoShowPanels: v }));
   private readonly curveRow = selectRow('Pen Pressure Curve', PRESSURE_CURVES, (v) => this.change({ pressureCurve: v as PressureCurve }));
   private readonly fontSizeRow = selectRow('Interface Text Size', UI_FONT_SIZES, (v) => this.change({ uiFontSize: v as UiFontSize }));
-  private readonly scaleRow = selectRow('Interface Scale', UI_SCALES, (v) => setUiScale(v));
+  private readonly scaleRow = selectRow('Interface size', [...UI_SCALE_PRESETS.map((s) => [String(s), `${Math.round(s * 100)}%`] as const), ['custom', 'Custom']], (v) => { if (v === 'custom') this.scaleCustomRow.input.focus(); else void setScale(Number(v)).then((s) => this.showScale(s)); });
+  private readonly scaleCustomRow = numberRow('Custom size (%)', UI_SCALE_MIN * 100, UI_SCALE_MAX * 100, 5, (v) => { if (v >= UI_SCALE_MIN * 100 && v <= UI_SCALE_MAX * 100) void setScale(v / 100).then((s) => this.showScale(s, true)); });
+  private showScale(scale: number, typed = false): void {
+    this.scaleRow.set((UI_SCALE_PRESETS as readonly number[]).includes(scale) ? String(scale) : 'custom');
+    if (!typed) this.scaleCustomRow.set(Math.round(scale * 100));
+  }
   private readonly releaseRow = sliderRow('Free background document caches after (seconds, 0 keeps them)', 0, 600, 5, (v) => this.change({ backgroundReleaseSec: v }));
   private readonly releaseSizeRow = sliderRow('Free background caches at once above (MB, 0 off)', 0, 4096, 16, (v) => this.change({ backgroundCacheMB: v }));
   private readonly reserveRow = sliderRow('Keep free of the memory limit (MB, 0 off)', 0, 4096, 16, (v) => this.change({ memoryReserveMB: v }));
@@ -713,7 +719,7 @@ export class SettingsDialog extends Dialog {
     this.intensityRow.set(Math.round((readChoice().intensity ?? 1) * 100));
     add('Interface',
       grp('Theme', row, nt('Right-click a theme to favorite it. Theme and accent are shared with NodeMode on this device.'), this.themeAutoRow.el, cols(this.themeLightRow.el, this.themeDarkRow.el), nt('Match System Appearance switches between the light and dark theme chosen here when the appearance of the computer changes; a theme picked by hand stays until the next change of a preference or of the appearance.'), accentRow, this.intensityRow.el, nt('Intensity sets how strongly the accent tints what it marks; 100% is the design\'s.'), this.skins.el),
-      grp('Language, Text and Scale', this.languageRow.el, nt('The language of the whole interface. Names you give layers and documents stay as you wrote them.'), cols(this.fontSizeRow.el, this.scaleRow.el), nt('Text size scales the interface\'s text.')),
+      grp('Language, Text and Scale', this.languageRow.el, nt('The language of the whole interface. Names you give layers and documents stay as you wrote them.'), cols(this.fontSizeRow.el, this.scaleRow.el), this.scaleCustomRow.el, nt('Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.')),
       grp('Motion and Notices', this.animationsRow.el, this.noticeSecondsRow.el),
       grp('Canvas Appearance', this.canvasColourRow.el, nt('Canvas Color is the pasteboard around the picture (the same as View > Pasteboard).'), ...this.pageRows.interfaceRows));
     add('Performance',
@@ -953,7 +959,7 @@ export class SettingsDialog extends Dialog {
     this.rawSpaceRow.set(this.prefs.rawWide ? 'prophoto' : 'srgb'); this.rawSharpenRow.set(this.prefs.rawSharpen); this.rawSharpenAmountRow.set(this.prefs.rawSharpenAmount); this.autoShowPanelsRow.set(this.prefs.autoShowPanels);
     this.rawAskRow.set(this.prefs.rawAsk); this.rawToneRow.set(this.prefs.rawAutoTone); this.rawSmartRow.set(this.prefs.rawSmart); this.rawPpiRow.set(this.prefs.rawPpi);
     this.fontSizeRow.set(this.prefs.uiFontSize);
-    this.scaleRow.set(uiScaleChoice());
+    this.showScale(readScale());
     this.animationsRow.set(this.prefs.animations);
     this.pressureRow.set(this.prefs.usePressure);
     this.firstSnapRow.set(this.prefs.autoFirstSnapshot);

@@ -39,6 +39,7 @@ class Session:
         self.argv = argv
         self.env = env
         self.on_close: list = []
+        self.banner = ""
 
     def describe(self) -> dict:
         return {"id": self.id, "title": self.title, "cwd": self.cwd, "alive": self.alive, "kind": self.kind}
@@ -69,9 +70,23 @@ def call_in_loop(fn, *args) -> None:
         _loop.call_soon_threadsafe(fn, *args)
 
 
+def windows_shell(env: dict | None = None) -> str:
+    """The person's shell on Windows, started directly with no words of formvis's: COMSPEC when it names a file, else cmd.exe,
+    pwsh.exe or powershell.exe from PATH. A quoted or missing COMSPEC would stop the pseudo terminal from starting."""
+    env = os.environ if env is None else env
+    comspec = (env.get("COMSPEC") or "").strip()
+    if comspec and '"' not in comspec and os.path.isfile(comspec):
+        return comspec
+    for name in ("cmd.exe", "pwsh.exe", "powershell.exe"):
+        found = shutil.which(name, path=env.get("PATH"))
+        if found:
+            return found
+    return "cmd.exe"
+
+
 def login_shell() -> list[str]:
     if os.name == "nt":
-        return [os.environ.get("COMSPEC", "cmd.exe")]
+        return [windows_shell()]
     shell = os.environ.get("SHELL") or shutil.which("bash") or "/bin/sh"
     return [shell, "-l"]
 
@@ -134,7 +149,7 @@ def _spawn(cwd: str, cols: int, rows: int, argv: list[str] | None = None, env: d
 
 
 def open_session(cwd: str | None = None, cols: int = 100, rows: int = 30, title: str | None = None,
-                 argv: list[str] | None = None, env: dict | None = None, kind: str = "shell") -> Session:
+                 argv: list[str] | None = None, env: dict | None = None, kind: str = "shell", banner: str = "") -> Session:
     where = cwd or str(config.REPO_DIR)
     if not os.path.isdir(where):
         raise FileNotFoundError(f"There is no folder {where}.")
@@ -143,6 +158,9 @@ def open_session(cwd: str | None = None, cols: int = 100, rows: int = 30, title:
     shells = sum(1 for s in SESSIONS.values() if s.kind == "shell")
     session = Session(sid, title or f"Terminal {shells + 1}", where, proc, kind, argv, env)
     session.cols, session.rows = max(MIN_COLS, cols), max(MIN_ROWS, rows)
+    session.banner = banner
+    if banner:
+        session.keep(banner)
     SESSIONS[sid] = session
     threading.Thread(target=_pump, args=(session, proc, 0), name=f"pty-{sid}", daemon=True).start()
     return session
@@ -150,7 +168,7 @@ def open_session(cwd: str | None = None, cols: int = 100, rows: int = 30, title:
 
 def restart(sid: str) -> Session:
     session = get(sid)
-    if session.kind not in ("shell", "claude", "codex", "cursor"):
+    if session.kind not in ("shell", "claude", "codex", "cursor", "antigravity", "grok"):
         raise ValueError("The Claude terminal has no shell to restart.")
     old = session.proc
     session.gen += 1
@@ -167,6 +185,9 @@ def restart(sid: str) -> Session:
     session.proc = proc
     session.alive = True
     _send(session, "\x1bc")
+    if session.banner:
+        session.keep(session.banner)
+        _send(session, session.banner)
     threading.Thread(target=_pump, args=(session, proc, gen), name=f"pty-{sid}-{gen}", daemon=True).start()
     return session
 

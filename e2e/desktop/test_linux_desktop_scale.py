@@ -1,4 +1,4 @@
-"""Interface zoom in the real Linux window: the View commands zoom the web view itself and the shell keeps the factor in window.json.
+"""Interface zoom in the real Linux window: the View commands zoom the web view itself and the shell keeps the factor in ui-scale.json.
 The page reads its own choice from localStorage, which belongs to the stand-in engine's port and so starts empty on each launch here;
 the restore across launches is therefore not asserted."""
 import json
@@ -13,7 +13,8 @@ def width_of_body(app) -> float:
 
 
 def kept_zoom(app) -> float:
-    return json.loads(app.config_file.read_text()).get("zoom", 0) if app.config_file.exists() else 0
+    kept = app.config_file.with_name("ui-scale.json")
+    return json.loads(kept.read_text()).get("scale", 0) if kept.exists() else 0
 
 
 def test_interface_zoom_in_zooms_the_web_view_keeps_the_factor_and_reset_returns_to_100(fresh):

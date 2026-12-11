@@ -1,6 +1,6 @@
 """PC-AU-0167: the Linux display server preference (Preferences > Performance) is written by the desktop shell to
-$XDG_CONFIG_HOME/formvis/display-server and read by it as it starts. PC-AU-0199: the Interface Scale preference (Preferences >
-Interface) zooms the real window's web view through the shell and the shell keeps the factor in window.json; the View > Interface
+$XDG_CONFIG_HOME/formvis/display-server and read by it as it starts. PC-AU-0199: the Interface size preference (Preferences >
+Interface) zooms the real window's web view through the shell and the shell keeps the factor in ui-scale.json; the View > Interface
 Zoom commands are in test_linux_desktop_scale.py."""
 import json
 import time
@@ -74,7 +74,7 @@ def body_width(app) -> float:
 
 def kept_zoom(app) -> float:
     try:
-        return json.loads(app.config_file.read_text()).get("zoom", 0)
+        return json.loads(app.config_file.with_name("ui-scale.json").read_text()).get("scale", 0)
     except (OSError, ValueError):
         return 0
 
@@ -83,24 +83,13 @@ def test_interface_scale_in_preferences_zooms_the_window_and_the_shell_keeps_it(
     fresh.launch()
     base = body_width(fresh)
     open_preferences(fresh)
-    preference(fresh, "Interface Scale", "150%")
-    fresh.wait_for(lambda: abs(kept_zoom(fresh) - 1.5) < 0.02, timeout=20, what="window.json to keep 1.5")
+    preference(fresh, "Interface size", "150%")
+    fresh.wait_for(lambda: abs(kept_zoom(fresh) - 1.5) < 0.02, timeout=20, what="ui-scale.json to keep 1.5")
     zoomed = fresh.wait_for(lambda: (w := body_width(fresh)) < base * 0.8 and w, timeout=20, what="the page to lay out narrower in CSS pixels")
     assert abs(zoomed * 1.5 - base) < base * 0.03
-    preference(fresh, "Interface Scale", "80%")
-    fresh.wait_for(lambda: abs(kept_zoom(fresh) - 0.8) < 0.02, timeout=20, what="window.json to keep 0.8")
+    preference(fresh, "Interface size", "75%")
+    fresh.wait_for(lambda: abs(kept_zoom(fresh) - 0.75) < 0.02, timeout=20, what="ui-scale.json to keep 0.75")
     fresh.wait_for(lambda: body_width(fresh) > base * 1.2, timeout=20, what="the page to lay out wider")
-    preference(fresh, "Interface Scale", "100%")
-    fresh.wait_for(lambda: abs(kept_zoom(fresh) - 1.0) < 1e-6, timeout=20, what="window.json to keep 1")
+    preference(fresh, "Interface size", "100%")
+    fresh.wait_for(lambda: abs(kept_zoom(fresh) - 1.0) < 1e-6, timeout=20, what="ui-scale.json to keep 1")
     fresh.wait_for(lambda: abs(body_width(fresh) - base) < 3, timeout=20, what="100 percent again")
-
-
-def test_interface_scale_auto_leaves_a_normal_display_at_100_percent(fresh):
-    fresh.launch()
-    base = body_width(fresh)
-    open_preferences(fresh)
-    preference(fresh, "Interface Scale", "150%")
-    fresh.wait_for(lambda: abs(kept_zoom(fresh) - 1.5) < 0.02, timeout=20, what="window.json to keep 1.5")
-    preference(fresh, "Interface Scale", "Auto (follow the display)")
-    fresh.wait_for(lambda: abs(kept_zoom(fresh) - 1.0) < 1e-6, timeout=20, what="Auto to return a 1600 pixel display to 100 percent")
-    fresh.wait_for(lambda: abs(body_width(fresh) - base) < 3, timeout=20, what="the page at its first width")

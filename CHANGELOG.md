@@ -4,6 +4,35 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.11.0 · 2026-12-11
+
+The FormAI family release: Grok is the fifth agent program, any missing one installs with one click, Claude Code and the shell start on Windows when a path has a space or a prompt has a special character, the AppImage joins the applications menu, the interface size goes from 50 to 200%, and new users start on the family's FORM-DARK theme.
+
+### Added
+
+- Grok (xAI's `grok`, Grok Build) is the fifth agent program beside Claude Code, Codex, Cursor and Antigravity: the terminal dock gives it a tab when it is on this computer, and the tab's own connection to formvis lives in a `.mcp.json` of formvis's own, taken out when the tab closes. Grok also reads the repository's `.mcp.json`. Grok needs a SuperGrok or X Premium+ plan to sign in.
+- Install buttons: a program that is not on this computer has an Install button in the dock's More agents menu (Claude Code's in its note too), and the palette has Install Claude Code, Codex, Cursor, Antigravity and Grok. One click opens a tab that shows and runs the maker's own install command for this system (PowerShell on Windows); when it ends, the dock finds the program and opens it. Outside agents cannot run these commands.
+- The terminal dock is the family's module 2.3.1: it opens on Claude Code when that is installed and Chat was not the last tab shown.
+- Linux AppImage: formvis adds itself to the applications menu on its first start, with its icon and the picture file types, and says so once with a Remove button. Preferences > General > Add to the applications menu (AppImage) turns it off or on at any time; a choice to leave it out made in an earlier version is kept.
+- Interface size (Preferences > Interface): 75, 90, 100, 110, 125 or 150%, or a custom size from 50 to 200%; View > Interface Zoom In, Interface Zoom Out and Reset Interface Zoom (Alt+Ctrl or Alt+Cmd with `=`, `-` and `0`) change it by 10%. The desktop app zooms its web view, so text stays sharp and each monitor's own scaling still applies, and the size is in place before the window first shows. An interface scale chosen in an earlier version is carried over once; Auto becomes the size it gave on this display.
+- Themes: the pickers offer 26 themes, formvis's own looks and the family's, with FORM-DARK, Paper, Mist, Sage and Blossom new. New users start on FORM-DARK with formvis's lavender accent (`#a98bf0`); everyone else keeps the theme and accent they chose and can switch at any time. Ember, Violet Haze, Slate, Mono Ink, Deep Ocean, Rose Noir, Terminal Green and High Contrast are no longer offered but keep working for anyone who has one chosen.
+- Home's side panel starts with the formvis mark, its name and "by nodemode.ai".
+
+### Changed
+
+- AMOLED Black is true black on every background and panel. Text on the accent colour (primary buttons, the highlighted menu item, selected tabs and chips) is black or white, whichever reads better on the accent chosen.
+- The shared agent finder is 1.2.0 and the dock module 2.3.1, the versions every Form app copies from formvis.
+- Things that picked Studio Dark as the dark theme (Match System Appearance, Sync with System, Next Appearance Mode, the title bar's light or dark button) pick FORM-DARK; a dark theme chosen there is kept.
+
+### Fixed
+
+- Windows: Claude Code tabs and Chat start when Claude Code was installed by npm and cannot be started directly. Its instructions and connection settings now go in private files instead of on the command line, a path with a space is given by its short name, and a first prompt with a character the command interpreter would change is typed into the tab once it is ready.
+- Windows: the terminal tab starts when the COMSPEC variable is quoted or names a missing file, falling back to cmd.exe, then PowerShell.
+- Windows: installing or uninstalling while formvis runs no longer stops at a file in use; the installer ends the running engine first.
+- An Antigravity tab can be restarted from the dock.
+
+Chat already sends your messages to Claude Code on its standard input, never as words on its command line.
+
 ## 2.10.2 · 2026-12-10
 
 A build fix: 2.10.1 was never published because its macOS builds stopped, so this release carries the Linux AppImage fix of 2.10.1 below.

@@ -1,5 +1,6 @@
 import type { Engine } from '../engine';
 import { el, setClass, setDisabled, setHidden, setText, swapMedia } from './dom';
+import { brandMark } from './brand';
 import { HomeFiles } from './home-files';
 import { icon } from './icons';
 import { DEMOS, demoCover, demoCoverSrc } from '../demos';
@@ -45,7 +46,7 @@ export class HomeScreen {
     const demos = DEMOS.map((d) => `<button class="cv-home-demo" type="button" data-demo-open="${d.id}" aria-busy="false"><span class="cv-home-demo-pic"><img data-src="${demoCover(d)}" alt="" width="320" height="180" decoding="async" draggable="false"></span><span class="cv-home-demo-title">${d.title}</span><span>${d.blurb}</span></button>`).join('');
     const sizes = PRESETS.map((p, i) => `<button class="cv-home-size" type="button" data-size="${i}"><span class="cv-home-size-box"><span style="aspect-ratio: ${p.w} / ${p.h}"></span></span><span class="cv-home-size-name">${p.name}</span><span class="cv-home-size-meta">${p.w} x ${p.h} px${p.ppi !== 72 ? ` · ${p.ppi} ppi` : ''}</span></button>`).join('');
     this.root.innerHTML = `<nav class="cv-home-nav" aria-label="Home">
-      <div class="cv-home-brand">formvis <span>by nodemode.ai</span></div>
+      <div class="cv-home-brand">${brandMark(26)}formvis <span translate="no">by nodemode.ai</span></div>
       ${navItem('start', 'image', 'Start')}${navItem('recent', 'history', 'Recent')}${navItem('projects', 'folder', 'Projects')}${navItem('outputs', 'download', 'Outputs')}
       <div class="cv-home-nav-sep"></div>
       <div class="cv-home-nav-title">Create</div>

@@ -1,16 +1,23 @@
 # The shared agent finder
 
-`backend/app/services/agent_lookup.py` is the one finder and starter for the agent programs a Form engine runs for the person (Claude Code, Codex, Cursor's agent and Antigravity). FormVis is its source. Other Form apps copy the file unchanged; nothing in it is app specific, and it imports only the standard library.
+`backend/app/services/agent_lookup.py` is the one finder and starter for the agent programs a Form engine runs for the person (Claude Code, Codex, Cursor's agent, Antigravity and Grok). FormVis is its source. Other Form apps copy the file unchanged; nothing in it is app specific, and it imports only the standard library.
 
 ## Current version
 
 | Field | Value |
 | --- | --- |
 | File | `backend/app/services/agent_lookup.py` |
-| Version | 1.1.0 (`VERSION` in the file) |
-| SHA-256 | `313fcd40541199c920314516026a0b225aeb4915e9a5dc26bf51d1ba05f1da8e` |
+| Version | 1.2.0 (`VERSION` in the file) |
+| SHA-256 | `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b` |
 
 FormVis records each version's hash in `LOOKUP_HASHES` in `setup/agents.py`. `./formvis agents sync` and `./formvis agents sync --check` fail when the file does not match the hash recorded for the version it states, and `tests/test_dock_manifest.py` checks the same in the engine tests.
+
+## What 1.2.0 adds
+
+- Grok (`grok`) is the fifth program, found on PATH and in `~/.grok/bin`, on Windows also in `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`, with its maker's install lines.
+- Cursor has its Windows install line (`irm 'https://cursor.com/install?win32=true' | iex`).
+- `install_argv(kind)` gives the words that run a program's install line in a terminal tab: PowerShell on Windows, the login shell elsewhere; empty when there is no line for the system.
+- When a `.cmd` or `.bat` program's path and another word both have a space, `start_argv` gives each such word that names a file or folder by its short (8.3) name (`short_name`) before refusing; it refuses only when that is not enough.
 
 ## What 1.1.0 does on Windows
 
@@ -24,9 +31,9 @@ FormVis records each version's hash in `LOOKUP_HASHES` in `setup/agents.py`. `./
 ## Copying it into another Form app
 
 1. Copy the file byte for byte from FormVis `main` into the app's own place for it (for example `backend/app/services/agent_lookup.py`). Do not reformat it or change its line endings.
-2. Check the copy: `shasum -a 256 <path>` (or `certutil -hashfile <path> SHA256` on Windows) must print the SHA-256 above, and `grep '^VERSION' <path>` must print `VERSION = "1.1.0"`.
+2. Check the copy: `shasum -a 256 <path>` (or `certutil -hashfile <path> SHA256` on Windows) must print the SHA-256 above, and `grep '^VERSION' <path>` must print `VERSION = "1.2.0"`.
 3. Add the version and hash to the app's own record (`LOOKUP_HASHES` or its equivalent), keeping the earlier lines.
-4. Remove any wrapper the app kept around `start_argv` for the Windows command interpreter; 1.1.0 does that work. Code that caught the app's own refusal should catch `agent_lookup.CommandLineRefused` (or `OSError`).
+4. Remove any wrapper the app kept around `start_argv` for the Windows command interpreter; 1.1.0 and later do that work. Code that caught the app's own refusal should catch `agent_lookup.CommandLineRefused` (or `OSError`).
 5. Run the app's tests.
 
 A change to the file is a new version: change it here first, raise `VERSION`, record the new hash in `setup/agents.py` and update this page, then copy it out.

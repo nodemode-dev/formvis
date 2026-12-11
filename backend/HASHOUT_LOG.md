@@ -2,6 +2,88 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.11.0 · _v2.11.0 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
+
+- Kind: release · logged 2026-12-11 · the FormAI full-suite sprint (finder 1.2.0, dock 2.3.1, Grok, Install buttons, Windows starts, the installer's engine stop, the AppImage menu entry, the interface size, themes, Home's header, README).
+- The CHANGELOG has a 2.11.0 section (Added, Changed, Fixed, and a line saying Chat already sends messages on standard input); the metainfo lists 2.11.0. Version lines replaced at 2.11.0, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.10.2"
+src-tauri/Cargo.toml: version = "2.10.2"
+src-tauri/Cargo.lock (formvis): version = "2.10.2"
+src-tauri/tauri.conf.json:  "version": "2.10.2",
+```
+
+## An Antigravity tab can be restarted · _v2.11.0 (services/terminal.py restart)
+
+- Kind: fix · logged 2026-12-11.
+- Why: the dock's restart button on an Antigravity tab answered 409 "The Claude terminal has no shell to restart.": `restart` listed every program kind but `antigravity` (added at 2.4.0 without it), so only the read-only Claude terminal should get that answer.
+- Now: `antigravity` is in the list beside `grok`. The tab starts again with the same words, environment and folder, whose `.agents/mcp_config.json` still holds that tab's entry until it closes. Replaced, quoted exactly: `    if session.kind not in ("shell", "claude", "codex", "cursor", "grok"):`.
+
+## The interface size is the family's ui_scale, applied as each page loads · _v2.11.0 (src-tauri/src/ui_scale.rs new; src-tauri/src/window_state.rs module doc, restore, carry_zoom new, ui_zoom removed; src-tauri/src/main.rs mod list, invoke_handler, main window's place, on_page_load; src-tauri/build.rs APP_COMMANDS; src-tauri/capabilities/default.json)
+
+- Kind: feature · logged 2026-12-11 · the family's interface size.
+- Why: formvis had its own interface zoom (`ui_zoom`, kept as `zoom` in window.json and set after the window was built). The family's is one file in every app, kept in `ui-scale.json` in the config folder and set on the web view as each page loads, so a reload or a second window gets it too.
+- Now: `ui_scale.rs` is the family file byte for byte; `ui_scale_get` and `ui_scale_set` are registered, in `APP_COMMANDS` and allowed, with `core:webview:allow-set-webview-zoom`; the main window's `on_page_load` calls `ui_scale::apply` before its own work. `carry_zoom` runs once before the window is built: a `zoom` kept by an earlier formvis becomes `ui-scale.json` when there is none yet, and is then set to 0 in window.json, so the two never both apply. `restore` no longer zooms.
+- Removed, quoted in full: the command `ui_zoom(window: tauri::WebviewWindow, memory: tauri::State<Memory>, factor: Option<f64>) -> Result<f64, String>`, which read `kept.place.zoom` (1.0 when 0), returned it with no factor, and otherwise clamped the factor to `ZOOM_RANGE`, called `window.set_zoom(asked)`, kept it in `kept.place.zoom` and wrote window.json; and in `restore`: `    if place.zoom > 0.0 && (place.zoom - 1.0).abs() > 1e-6 {` / `        let _ = window.set_zoom(place.zoom);` / `    }`. Its build.rs name `"ui_zoom"` and capability `"allow-ui-zoom"` went with it.
+- Seen: `cargo check` of src-tauri on Linux, no warnings. Not run: the desktop window (the desktop e2e tests now read `ui-scale.json`).
+
+## The AppImage adds itself to the applications menu and says so once · _v2.11.0 (src-tauri/src/integration.rs Outcome, DesktopEntry, Status, declined, sync, status, set_enabled new, first_run removed; src-tauri/src/main.rs desktop_entry_status, desktop_entry_set new, builder manage, invoke_handler, setup; src-tauri/build.rs APP_COMMANDS; src-tauri/capabilities/default.json)
+
+- Kind: feature · logged 2026-12-11 · the family's Linux menu entry.
+- Why: the family adds an AppImage to the applications menu on its first start, then says so once with Remove and a switch in the settings. formvis already wrote a fuller launcher than the family's `desktop_entry.rs` (the wrapper with the library check, the icon and the picture file types, under the same `ai.nodemode.formvis.desktop`), behind a yes or no question. Copying the family file beside it would write two different entries to one path, so formvis keeps its own writer and takes the family's behaviour, commands and answers.
+- Now: `integration::sync` runs first in `setup` on Linux (after `system_wayland`, which runs first in `main`). With no marker it adds the launcher and keeps `added` (`Added`); with `added` it writes it again when the AppImage moved (`Updated`) or leaves it (`Kept`); `declined`, from the old question or from Remove, is `Off`; not an AppImage is `None`. `desktop_entry_status` answers `{outcome, appimage, enabled, path}` and `desktop_entry_set(on)` adds (keeps `added`) or removes (keeps `declined`) and answers the status. Elsewhere both answer `{"outcome": "none", "appimage": false, "enabled": false, "path": ""}`. Both are in `APP_COMMANDS` and allowed in the capability.
+- Removed `first_run` and its dialog, quoted exactly: `            .message("Add formvis to your applications menu? This puts a launcher, an icon and the picture file types in your own applications folder. Nothing is installed for other users and nothing is sent anywhere. formvis --remove-launcher takes it out again.")`, with `.title("formvis")`, `.buttons(MessageDialogButtons::YesNo)` and `.show(move |yes| keep(&marker, if yes && add(&image).is_ok() { "added" } else { "declined" }))`; and its call after the window was built: `                        integration::first_run(&handle);`.
+- Seen: `cargo check` of src-tauri on Linux. Not run: an AppImage.
+
+## The Windows installer stops a running engine first · _v2.11.0 (src-tauri/windows/hooks.nsh new; src-tauri/tauri.conf.json bundle.windows.nsis)
+
+- Kind: fix · logged 2026-12-11.
+- Why: installing over a running formvis, or uninstalling it, on Windows met `formvis-engine.exe` still running from the old copy and stopped with an error about a file in use.
+- Now: `NSIS_HOOK_PREINSTALL` and `NSIS_HOOK_PREUNINSTALL` run `"$SYSDIR\taskkill.exe" /F /T /IM formvis-engine.exe` (the tree, so the engine's own children go too), drop its exit code and wait 800 ms; `bundle.windows.nsis.installerHooks` names the file beside the existing `wix` settings. The MSI (WiX) is unchanged.
+- Not run: a Windows build or install.
+
+## Install buttons: the maker's install command in a shell tab · _v2.11.0 (services/agent_programs.py PROGRAMS codex and cursor install, TITLES new, _forget_when_done new, install_tab new; services/terminal.py Session.banner, open_session banner, restart; routers/agents.py InstallBody new, install new; routers/mcp.py WINDOW_ONLY, module doc)
+
+- Kind: feature · logged 2026-12-11.
+- Why: the dock module 2.3.1 gives a missing program an Install button when the adapter offers `install`.
+- Now: `POST /api/agents/install {kind, cols, rows}` (claude, codex, cursor, antigravity or grok; the window key and a local origin, like every terminal route) opens a shell tab titled "Install <Program>" in the home folder running `agent_lookup.install_argv(kind)` (PowerShell on Windows, the login shell elsewhere). The tab's scrollback starts with `$ <line>`, kept again after a restart (`Session.banner`). It answers 404 for a kind with no line on this system, 422 for an unknown kind, and gives the running install tab on a second click. When the tab ends, `agent_lookup.forget()` and Claude Code's status cache are cleared, so the dock's next `agentStatus()` finds the program.
+- Codex's and Cursor's status line now comes from the finder (`agent_lookup.install`), so Cursor shows its Windows line there and the line shown is the one the button runs. Replaced, quoted exactly: `    "codex": {"bin": "codex", "title": "Codex", "install": "npm install -g @openai/codex"},` and `    "cursor": {"bin": "cursor-agent", "title": "Cursor", "install": "curl https://cursor.com/install -fsS | bash"},`.
+- `WINDOW_ONLY` has `agent.install`, so no agent runs the new Install commands through `run_command`; installing a program is the person's own act. Before, quoted exactly: `WINDOW_ONLY = ("terminal.", "claudecode.", "chat.", "agent.claude", "agent.chat")`.
+- Seen: with a stand-in login shell, the Grok tab's scrollback is the `$` line then the shell's words; an unknown kind is 422 and a call without the window key 403. Not run: a real install of any of the five.
+
+## The shell tab finds a shell on Windows when COMSPEC is quoted or missing · _v2.11.0 (services/terminal.py windows_shell new, login_shell)
+
+- Kind: fix · logged 2026-12-11.
+- Why: the shell tab started `COMSPEC` as it stood. The pseudo terminal (pywinpty) looks the program up with `which`, so a quoted value or one naming a missing file stopped the tab from opening.
+- Now: `windows_shell` uses `COMSPEC` when it names a file and has no quote, else `cmd.exe`, `pwsh.exe` or `powershell.exe` from PATH. The tab still passes its folder only as the pseudo terminal's working folder (a path with spaces is fine there) and no words of formvis's, so cmd.exe parses nothing of the app's. Replaced, quoted exactly: `        return [os.environ.get("COMSPEC", "cmd.exe")]`.
+- Seen: pywinpty 3.0.5's `spawn` (quotes the words with `list2cmdline`, looks the program up on PATH). Not run: Windows.
+
+## Claude Code starts on Windows when cmd.exe would refuse its words · _v2.11.0 (services/claude_code.py BESIDE, PASTE, CHAT_FILES, FILES, _private_file, private_file, forget_files, spaced, plain, beside, windows_files, type_when_ready, chat_argv, chat_launch, start, stop, terminal_argv, terminal_launch, open_terminal; .gitignore)
+
+- Kind: fix · logged 2026-12-11.
+- Why: Claude Code installed by npm is a `.cmd`. When the finder cannot follow the shim, it starts through `cmd.exe /c` and refuses any word cmd.exe would change. The tab and Chat both passed the MCP settings as inline JSON (its `"` is refused), so on such a computer neither started; a first prompt with `&`, `%` or `!` was refused too.
+- Now, following formpdf: the words are tried as before; on a refusal on Windows, the system note goes in a private file passed with `--append-system-prompt-file`, the MCP settings (still only the `${FORMVIS_INAPP_TOKEN}` placeholder; the token stays in the environment) in a private file passed to `--mcp-config`, both 0600 in `<data>/AgentTokens` (0700). Spaced paths take their 8.3 short names (`agent_lookup.short_name`), and when a name still has a space the two files are copied to `.formvis-tab/` in the working folder and named relative to it. If the first prompt is still refused, the tab starts without it and `type_when_ready` types it as one bracketed paste once the screen has been still for 1.5 seconds. The tab's files go when the tab closes; Chat's when it stops or starts again. Elsewhere nothing changes.
+- Removed from `start`, quoted exactly: `    args = [found["path"], "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",` / `            "--permission-prompt-tool", "stdio", "--permission-mode", MODES[mode], "--append-system-prompt", NOTE]` and the `--mcp-config` and `--resume` lines after it, now in `chat_argv`. `terminal_argv` took `mcp` and `note`; before, `    cmd = [path, "--mcp-config", inapp_mcp_config(port), "--allowedTools", "mcp__formvis", "--append-system-prompt", TERMINAL_NOTE]`.
+- Codex, Cursor, Antigravity and Grok tabs pass only their program's path, which the finder gives by its short name when it has a space.
+- Seen: on Linux with the finder's Windows mode (`platform="win32"`) and a `.cmd` it cannot follow: the tab's words carry the two files and the prompt with `&` comes back to be typed; Chat's words carry the two files; all files removed after. Not run: Windows.
+
+## Grok is the fifth agent program in a tab · _v2.11.0 (services/agent_programs.py PROGRAMS, TABS, FILE_KINDS new, _mcp_file, _entry new, write_tab_entry, remove_tab_entry, open_terminal; services/claude_code.py OVERRIDES; services/terminal.py restart; routers/terminal.py AgentBody; tests/conftest.py dock_start; tests/test_agent_programs.py)
+
+- Kind: feature · logged 2026-12-11.
+- Why: Grok Build (`grok`) joins Claude Code, Codex, Cursor and Antigravity in the dock.
+- Now: `PROGRAMS` and `TABS` list `grok` (its install line from the finder), `/api/claude-code/status` reports it under `agents`, `POST /api/terminal/agent` opens it, and `FORMVIS_GROK_BIN` overrides the finder. Grok reads project `.mcp.json` files in Claude Code's format, so like Antigravity it starts in `<data>/agent-tabs/grok`, whose `.mcp.json` gets `formvis_tab` (`type` http, `url`, the tab's token in `x-formvis-inapp`), mode 0600, other entries and keys kept, removed when the tab closes while it still carries that token. `_mcp_file` and the two entry functions take the kind; Antigravity's file and entry are unchanged. A Grok tab can be restarted.
+- The test guard clears `FORMVIS_GROK_BIN`; the status test expects four programs. Replaced, quoted exactly: `    assert set(agents) == {"codex", "cursor", "antigravity"}` and `    for kind in ("codex", "cursor", "antigravity"):`.
+- Seen: tests/test_agent_programs.py; the Grok entry written and taken out again around another entry (mode 0600). Not run: a real Grok.
+
+## The shared finder is 1.2.0: Grok, install lines and short names · _v2.11.0 (services/agent_lookup.py VERSION, PROGRAMS, install_argv new, short_name new, start_argv; setup/agents.py LOOKUP_HASHES; tests/test_dock_manifest.py test_the_shared_finder_imports_nothing_from_the_app; docs/AGENT_LOOKUP.md)
+
+- Kind: feature · logged 2026-12-11.
+- Why: the family adds Grok Build as the fifth agent program, an Install button per program, and a Windows start that survives a user folder with a space in it.
+- Now: `PROGRAMS` has `grok` (PATH, `~/.grok/bin`; Windows `%USERPROFILE%\.grok\bin` and `%LOCALAPPDATA%\Programs\grok`) with its maker's install lines, and Cursor has its Windows line. `install_argv(kind)` gives PowerShell words on Windows and the login shell's elsewhere. `start_argv` tries `short_name` (8.3) on spaced words before it refuses. The file is the family's 1.2.0 byte for byte; `LOOKUP_HASHES` records `1.2.0`: `83cce4f6826747d70ade7f0340e69602187ca27b8e386e0f913ac06b5bfd911b`, older lines kept.
+- The import test now allows `ctypes` (standard library, used only on Windows by `short_name`). Replaced, quoted exactly: `    assert imports == {"__future__", "dataclasses", "os", "pathlib", "re", "shutil", "signal", "subprocess", "sys", "threading", "time", "winreg"}`.
+- Seen: tests/test_agent_lookup.py and tests/test_agent_lookup_windows.py on Linux, also with short names stood in. The Windows suite's spaced paths do not exist, so they stay refusals on a real runner. Not run: Windows itself.
+
 ## The HEIC build ignores a build constraint meant for OpenCV · _v2.10.2 (setup/heif_decode.py _pip_pillow_heif)
 
 - Kind: fix · logged 2026-12-10.

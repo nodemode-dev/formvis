@@ -4,13 +4,14 @@ same local-origin rule as the terminals."""
 
 import asyncio
 import json
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
 from app.core import window_key
 from app.routers.terminal import origin_ok, release_socket, require_local, take_socket
-from app.services import agents
+from app.services import agent_programs, agents
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
 
@@ -113,6 +114,23 @@ async def approve(body: ApproveBody, request: Request) -> dict:
 async def stop(body: StopBody, request: Request) -> dict:
     require_local(request)
     return {"stopped": agents.stop(body.client)} | agents.state()
+
+
+class InstallBody(BaseModel):
+    kind: Literal["claude", "codex", "cursor", "antigravity", "grok"]
+    cols: int = Field(100, ge=10, le=500)
+    rows: int = Field(30, ge=4, le=200)
+
+
+@router.post("/install")
+def install(body: InstallBody, request: Request) -> dict:
+    require_local(request)
+    try:
+        return agent_programs.install_tab(body.kind, body.cols, body.rows)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"The install could not start: {exc}")
 
 
 @router.websocket("/stream")

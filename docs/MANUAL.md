@@ -496,7 +496,7 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   back at once, marked as such.
 - Retry with another seed runs the same task again with a new random seed and does not reuse the earlier result. Run
   again after changing a field uses the kept result only when everything is the same.
-- Agents: Claude Code, Codex, Cursor and Antigravity have comfy_bridge_status and comfy_bridge_workflows (read what the
+- Agents: Claude Code, Codex, Cursor, Antigravity and Grok have comfy_bridge_status and comfy_bridge_workflows (read what the
   pack offers and which tasks are ready, with no window needed) and comfy_bridge_run (runs one task on the open picture,
   asks you first, and needs the window). They use the ComfyUI the window last used, so they take no address. The
   command bridge-run does the same from the command line or palette.
@@ -672,9 +672,9 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   to use formvis's own commands, and the row names come from the command labels. Undo This Turn takes back everything
   since your last message. It uses the language model set in Preferences > Plugins; a local model needs to support
   tool calling.
-- Outside agents (Claude Code, Codex, Cursor, Antigravity): ask them in plain language to edit what is open in formvis. In the
-  formvis folder, `./formvis agents install` sets all four up for your account (the MCP server and the editing skill);
-  inside the formvis repository they are already set up. formvis starts itself when an agent asks, opens a window if
+- Outside agents (Claude Code, Codex, Cursor, Antigravity, Grok): ask them in plain language to edit what is open in formvis. In the
+  formvis folder, `./formvis agents install` sets the first four up for your account (the MCP server and the editing skill);
+  inside the formvis repository they are already set up, Grok through the repository's `.mcp.json`. formvis starts itself when an agent asks, opens a window if
   none is open, and asks you in the window before the agent changes anything (see Agents below). They get 143 tools, from opening, saving and exporting files
   to layers, text, selections, filters, the video timeline and generative fill, which uses the models on this computer
   first.
@@ -700,7 +700,13 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   from there.
 - The first time the dock opens, a short guide points at its parts one step at a time (Back, Next, Done; the
   cross closes it). The menu button in the dock's head has Show me around to see it again, Outside agents to open
-  that setting, and Codex, Cursor and Antigravity when those programs are on this computer.
+  that setting, and Codex, Cursor, Antigravity and Grok when those programs are on this computer. A program that is
+  not there has an Install button (Claude Code's has one in the dock's note too, and the palette has Install Claude
+  Code, Install Codex, Install Cursor, Install Antigravity and Install Grok): one click opens a tab that shows and runs
+  the maker's install command for this computer (PowerShell on Windows), and when it ends the dock looks for the program
+  again and opens it. Grok needs a SuperGrok or X Premium+ plan to sign in. A Grok tab, like an
+  Antigravity tab, starts in a folder of formvis's own whose MCP file (`.mcp.json` for Grok) holds that tab's entry, taken
+  out again when the tab closes.
 - Each tab is a shell started in the formvis folder by the engine on this computer, with formvis's own command
   (`./formvis`) first on the path. The plus button (or Window > New Terminal) opens another tab, the restart button
   starts a tab's shell again, and the cross on a tab ends it.
@@ -818,7 +824,9 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
 - The installed app has the same server without the repository: its program takes `mcp` as the first argument (`formvis mcp`,
   or `./formvis.AppImage mcp` for the AppImage), finds the app's engine, and starts the app when none is running. `formvis agents
   install` registers that program with Claude Code, Codex, Cursor and Antigravity, and Window > Agent Connect shows the same line to paste.
-  The AppImage offers once, on its first run, to add itself to the applications menu; `--remove-launcher` takes it out again.
+  The AppImage adds itself to the applications menu on its first run, with its icon and the picture file types, and says
+  so once with a Remove button; Preferences > General > Add to the applications menu (AppImage) turns it off or on at any
+  time, and `--remove-launcher` takes it out too. A choice to leave it out, made in an earlier version, is kept.
 
 ## Script Console
 

@@ -78,6 +78,15 @@ const isLaunchRun = (x: unknown): x is LaunchRun => !!x && typeof (x as LaunchRu
 /** Linux: keeps the display server chosen in Preferences > Performance (auto, x11 or wayland) for the shell to apply at the next launch. */
 export const setDisplayServer = (server: string): Promise<void> => invoke<void>('set_display_server', { server });
 
+/** Linux AppImage: the applications menu entry the desktop app adds on its first start. `outcome` is what this start did. */
+export interface DesktopEntryStatus { outcome: 'none' | 'added' | 'updated' | 'kept' | 'off' | 'failed'; appimage: boolean; enabled: boolean; path: string }
+const NO_ENTRY: DesktopEntryStatus = { outcome: 'none', appimage: false, enabled: false, path: '' };
+let seenEntry = NO_ENTRY;
+const seen = (s: DesktopEntryStatus): DesktopEntryStatus => (seenEntry = s);
+export const desktopEntrySeen = (): DesktopEntryStatus => seenEntry;
+export const desktopEntryStatus = (): Promise<DesktopEntryStatus> => (hasPanels() ? invoke<DesktopEntryStatus>('desktop_entry_status', {}).then(seen, () => NO_ENTRY) : Promise.resolve(NO_ENTRY));
+export const setDesktopEntry = (on: boolean): Promise<DesktopEntryStatus> => invoke<DesktopEntryStatus>('desktop_entry_set', { on }).then(seen);
+
 /** The graphics API the native renderer uses from the next launch (auto, vulkan, gl, metal, dx12), kept by the shell. */
 export const setGraphicsBackend = (backend: string): Promise<void> => invoke<void>('set_graphics_backend', { backend });
 

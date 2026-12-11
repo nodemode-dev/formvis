@@ -2,7 +2,7 @@ import type { Commands } from './commands';
 import { el, setClass, setHidden, setText } from './dom';
 import { t } from './i18n';
 import { icon } from './icons';
-import { readChoice, setTheme } from './themes';
+import { DEFAULT_THEME, readChoice, setTheme } from './themes';
 import { enhanceSelect } from './dropdown';
 
 /** The title bar's right-hand tools, as the target's (Phase 21, UI_SPEC.md section 2): a theme toggle (Studio Dark and
@@ -125,7 +125,7 @@ export class TitleTools {
       (theme.children[1] as HTMLElement).hidden = !light;
       theme.setAttribute('aria-pressed', String(light));
     };
-    theme.addEventListener('click', () => { setTheme(readChoice().theme === 'light' ? 'studio' : 'light'); syncTheme(); });
+    theme.addEventListener('click', () => { setTheme(readChoice().theme === 'light' ? DEFAULT_THEME : 'light'); syncTheme(); });
     syncTheme();
     document.addEventListener('nm:ui-settings-changed', syncTheme);
     this.ws = ws;

@@ -24,3 +24,4 @@ src-tauri/engine/
 *.cer
 *.certSigningRequest
 .claude/settings.local.json
+.formvis-tab/

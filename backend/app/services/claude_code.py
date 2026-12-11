@@ -7,17 +7,19 @@ import asyncio
 import json
 import logging
 import os
+import secrets
 import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 from app.core import config
 from app.services import agent_lookup, agents, terminal
 
 log = logging.getLogger("formvis.claude_code")
 KEEP_ENV = agent_lookup.KEEP_ENV
-OVERRIDES = {"claude": ("FORMVIS_CLAUDE_BIN",), "codex": ("FORMVIS_CODEX_BIN",), "cursor": ("FORMVIS_CURSOR_BIN",), "antigravity": ("FORMVIS_ANTIGRAVITY_BIN",)}
+OVERRIDES = {"claude": ("FORMVIS_CLAUDE_BIN",), "codex": ("FORMVIS_CODEX_BIN",), "cursor": ("FORMVIS_CURSOR_BIN",), "antigravity": ("FORMVIS_ANTIGRAVITY_BIN",), "grok": ("FORMVIS_GROK_BIN",)}
 SHELL_WAIT = 10.0
 CHECK_WAIT = 15.0
 OTHERWISE = ""
@@ -29,6 +31,86 @@ NOTE = ("You are answering in formvis, a layered image editor, inside a panel ne
 PERMISSION_WAIT = 600
 LOG_KEEP = 3000
 _cache: dict = {"at": 0.0, "value": None}
+BESIDE = ".formvis-tab"
+PASTE = ("\x1b[200~", "\x1b[201~")
+CHAT_FILES = "chat"
+FILES: dict[str, list[Path]] = {}
+
+
+def _private_file(path: Path, text: str) -> Path:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
+
+
+def private_file(owner: str, stem: str, text: str, suffix: str) -> str:
+    """A file only this user can read (0600, in the data folder's AgentTokens, 0700), removed by forget_files(owner)."""
+    folder = config.data_dir() / "AgentTokens"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = _private_file(folder / f"{stem}-{secrets.token_hex(8)}{suffix}", text)
+    FILES.setdefault(owner, []).append(path)
+    return str(path)
+
+
+def forget_files(owner: str) -> None:
+    for gone in FILES.pop(owner, []):
+        try:
+            gone.unlink()
+            if gone.parent.name == BESIDE:
+                gone.parent.rmdir()
+        except OSError:
+            pass
+
+
+def spaced(word: str) -> bool:
+    return any(c in word for c in " \t")
+
+
+def plain(path: str) -> str:
+    return agent_lookup.short_name(path) if spaced(path) else path
+
+
+def beside(folder: Path, owner: str, *paths: str) -> list[str]:
+    """Private copies of files in <folder>/.formvis-tab, named relative to the folder a program starts in, for a data folder
+    whose path keeps a space even by its short name."""
+    home = folder / BESIDE
+    home.mkdir(mode=0o700, exist_ok=True)
+    out = []
+    for path in paths:
+        copy = _private_file(home / f"{secrets.token_hex(8)}{Path(path).suffix}", Path(path).read_text(encoding="utf-8"))
+        FILES.setdefault(owner, []).append(copy)
+        out.append(os.path.join(BESIDE, copy.name))
+    return out
+
+
+def windows_files(owner: str, folder: Path, note: str, mcp: str | None = None) -> tuple[str | None, str]:
+    """On Windows, when cmd.exe would refuse the words: the system note and the MCP settings in private files, by short names,
+    or copied beside the working folder when those still have a space."""
+    note_file = plain(private_file(owner, "note", note, ".txt"))
+    mcp_file = plain(private_file(owner, "mcp", mcp, ".json")) if mcp else None
+    if spaced(note_file) or (mcp_file and spaced(mcp_file)):
+        try:
+            copies = beside(folder, owner, *[p for p in (mcp_file, note_file) if p])
+        except OSError:
+            return mcp_file, note_file
+        mcp_file, note_file = (copies[0], copies[1]) if mcp_file else (None, copies[0])
+    return mcp_file, note_file
+
+
+def type_when_ready(session: terminal.Session, text: str, limit: float = 45.0) -> None:
+    """Types a first message into a tab once its screen has been still for a moment, as one bracketed paste."""
+    def wait() -> None:
+        started, seen, still = time.time(), "", 0.0
+        while session.alive and time.time() - started < limit:
+            time.sleep(0.3)
+            now = session.scrollback()[-2000:]
+            still = still + 0.3 if now and now == seen else 0.0
+            seen = now
+            if still >= 1.5:
+                terminal.write(session.id, PASTE[0] + text + PASTE[1] + "\r")
+                return
+    threading.Thread(target=wait, name=f"first-message-{session.id}", daemon=True).start()
 
 
 def child_env(path: str | None = None) -> dict:
@@ -293,6 +375,29 @@ def mcp_config() -> str | None:
     return str(path) if path.is_file() else None
 
 
+def chat_argv(path: str, mode: str, port: int | None, session: str | None, mcp: str | None = None, note: str | None = None) -> list[str]:
+    args = [path, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+            "--permission-prompt-tool", "stdio", "--permission-mode", MODES[mode]] + (["--append-system-prompt-file", note] if note else ["--append-system-prompt", NOTE])
+    conf = mcp_config()
+    if port:
+        args += ["--mcp-config", mcp or inapp_mcp_config(port), "--strict-mcp-config"]
+    elif conf:
+        args += ["--mcp-config", conf]
+    if session:
+        args += ["--resume", session]
+    return agent_lookup.start_argv(args)
+
+
+def chat_launch(path: str, mode: str, port: int | None, session: str | None) -> list[str]:
+    try:
+        return chat_argv(path, mode, port, session)
+    except agent_lookup.CommandLineRefused:
+        if not agent_lookup.windows():
+            raise
+    mcp, note = windows_files(CHAT_FILES, config.REPO_DIR, NOTE, inapp_mcp_config(port) if port else None)
+    return chat_argv(plain(path), mode, port, session, mcp, note)
+
+
 def start(mode: str = "ask", fresh: bool = False, port: int | None = None) -> dict:
     if mode not in MODES:
         raise ValueError("The mode is ask, auto-edits or plan.")
@@ -309,15 +414,6 @@ def start(mode: str = "ask", fresh: bool = False, port: int | None = None) -> di
         with AGENT.lock:
             AGENT.log.clear()
     AGENT.mode = mode
-    args = [found["path"], "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-            "--permission-prompt-tool", "stdio", "--permission-mode", MODES[mode], "--append-system-prompt", NOTE]
-    conf = mcp_config()
-    if port:
-        args += ["--mcp-config", inapp_mcp_config(port), "--strict-mcp-config"]
-    elif conf:
-        args += ["--mcp-config", conf]
-    if AGENT.session:
-        args += ["--resume", AGENT.session]
     AGENT.gen += 1
     gen = AGENT.gen
     AGENT.stderr_tail.clear()
@@ -326,8 +422,9 @@ def start(mode: str = "ask", fresh: bool = False, port: int | None = None) -> di
     set_state("starting")
     try:
         AGENT.token = agents.issue_inapp() if port else ""
-        proc = subprocess.Popen(agent_lookup.start_argv(args), cwd=str(config.REPO_DIR), env=child_env(found["path"]) | ({INAPP_VAR: AGENT.token} if port else {}), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+        proc = subprocess.Popen(chat_launch(found["path"], mode, port, AGENT.session), cwd=str(config.REPO_DIR), env=child_env(found["path"]) | ({INAPP_VAR: AGENT.token} if port else {}), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
     except OSError as exc:
+        forget_files(CHAT_FILES)
         set_state("exited")
         raise RuntimeError(f"Claude Code could not start: {exc}")
     AGENT.proc = proc
@@ -353,6 +450,7 @@ def stop(quiet: bool = False) -> dict:
     AGENT.proc = None
     agents.revoke_inapp(getattr(AGENT, "token", ""))
     AGENT.token = ""
+    forget_files(CHAT_FILES)
     for gate in list(AGENT.waiting.values()):
         gate["allow"] = False
         gate["event"].set()
@@ -391,13 +489,30 @@ def terminal_env(token: str, path: str | None = None, extra: dict | None = None)
     return agent_lookup.child_env(path, base=terminal.base_env(), front=[config.REPO_DIR], extra={INAPP_VAR: token} | (extra or {}), shell_timeout=SHELL_WAIT)
 
 
-def terminal_argv(path: str, port: int, prompt: str | None, resume: str | None) -> list[str]:
-    cmd = [path, "--mcp-config", inapp_mcp_config(port), "--allowedTools", "mcp__formvis", "--append-system-prompt", TERMINAL_NOTE]
+def terminal_argv(path: str, port: int, prompt: str | None, resume: str | None, mcp: str | None = None, note: str | None = None) -> list[str]:
+    cmd = [path, "--mcp-config", mcp or inapp_mcp_config(port), "--allowedTools", "mcp__formvis"] + (["--append-system-prompt-file", note] if note else ["--append-system-prompt", TERMINAL_NOTE])
     if resume:
         cmd += ["--strict-mcp-config", "--resume", resume]
     if prompt:
         cmd += ["--", prompt]
     return agent_lookup.start_argv(cmd)
+
+
+def terminal_launch(path: str, port: int, prompt: str | None, resume: str | None, token: str, folder: str) -> tuple[list[str], str | None]:
+    """The tab's words, and a first prompt to type into it later when cmd.exe would refuse it as a word (Windows only)."""
+    try:
+        return terminal_argv(path, port, prompt, resume), None
+    except agent_lookup.CommandLineRefused:
+        if not agent_lookup.windows():
+            raise
+    mcp, note = windows_files(token, Path(folder), TERMINAL_NOTE, inapp_mcp_config(port))
+    path = plain(path)
+    try:
+        return terminal_argv(path, port, prompt, resume, mcp, note), None
+    except agent_lookup.CommandLineRefused:
+        if not prompt:
+            raise
+    return terminal_argv(path, port, None, resume, mcp, note), prompt
 
 
 def workdir(document_folder: str | None = None) -> str:
@@ -422,9 +537,14 @@ def open_terminal(port: int, prompt: str | None = None, resume: str | None = Non
         folder = str(config.REPO_DIR) if resume else workdir(document_folder)   # a conversation is kept per folder, and the Chat tab's runs in the repository
         token = agents.issue_inapp()
         try:
-            session = terminal.open_session(folder, cols, rows, title, terminal_argv(path, port, prompt, resume), terminal_env(token, path), "claude")
+            argv, later = terminal_launch(path, port, prompt, resume, token, folder)
+            session = terminal.open_session(folder, cols, rows, title, argv, terminal_env(token, path), "claude")
         except Exception:
             agents.revoke_inapp(token)
+            forget_files(token)
             raise
         session.on_close.append(lambda: agents.revoke_inapp(token))
+        session.on_close.append(lambda: forget_files(token))
+        if later:
+            type_when_ready(session, later)
         return session.describe()

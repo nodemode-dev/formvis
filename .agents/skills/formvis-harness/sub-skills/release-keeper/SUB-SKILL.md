@@ -20,7 +20,7 @@ The version is `v*.*.*` with dots and moves together. The current one is in `fro
 | 5 | `src-tauri/Cargo.toml` | `version = "..."` |
 | 6 | `src-tauri/Cargo.lock` | the `formvis` package's `version` |
 | 7 | `src-tauri/tauri.conf.json` | `"version"` |
-| 8 | `README.md` | the badge: both `version-X.Y.Z` in the image URL and `alt="version X.Y.Z"` |
+| 8 | `README.md` | the two badges: the version badge (`version-X.Y.Z` in the image URL and `alt="version X.Y.Z"`) and the family's status badge (`Live%20--%20vX.Y.Z` in the image URL and `alt="Status: Live - vX.Y.Z"`) |
 
 `.docs/BRANCHING.md` and `.docs/wiki/Releasing.md` point at this table. A ninth place gets a new line each release without being one of the eight: the list of releases in `packaging/linux/ai.nodemode.formvis.metainfo.xml`. The native crate `native/formvis-render` has its own version (0.8.0) and is not a release site. `grep` for the old version number (with `git grep -n`) after the bump to prove nothing was missed.
 

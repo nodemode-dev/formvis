@@ -1,12 +1,14 @@
 //! Linux AppImage: a launcher (desktop entry), its icon and the file types, put into the person's own applications folder the
-//! way AppImage launchers do. Asked once on the first run, written from files compiled into the program (nothing is fetched),
-//! and removable again with `formvis --remove-launcher`.
+//! way AppImage launchers do. Added on the first run (the window then says so once, with Remove), written from files compiled
+//! into the program (nothing is fetched), kept pointing at the AppImage when it moves, and removable again in Preferences >
+//! General or with `formvis --remove-launcher`. The family's desktop_entry commands and answers, on formvis's own launcher.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 
+use serde::Serialize;
 use tauri::Manager;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 const NAME: &str = "ai.nodemode.formvis";
 const ENTRY: &str = include_str!("../../packaging/linux/ai.nodemode.formvis.desktop");
@@ -155,26 +157,85 @@ fn keep(marker: &Path, answer: &str) {
     let _ = std::fs::write(marker, answer);
 }
 
-/// The first run of an AppImage: asks once whether to add formvis to the applications menu and keeps the answer ("added" or
-/// "declined") in the config folder. After "added" the launcher is written again when the AppImage has moved, unless the
-/// person removed it.
-pub fn first_run(handle: &tauri::AppHandle) {
-    let (Some(image), Some(marker)) = (appimage(), marker(handle)) else {
-        return;
-    };
-    match std::fs::read_to_string(&marker).unwrap_or_default().trim() {
-        "declined" => {}
-        "added" => {
-            let moved = data_home().and_then(|home| std::fs::read_to_string(entry_path(&home)).ok().map(|text| (text, entry_text(&image, &home)))).is_some_and(|(text, wanted)| text != wanted);
-            if moved {
-                let _ = add(&image);
+#[derive(Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Outcome {
+    None,
+    Added,
+    Updated,
+    Kept,
+    Off,
+    Failed,
+}
+
+#[derive(Default)]
+pub struct DesktopEntry(Mutex<Option<Outcome>>);
+
+#[derive(Serialize)]
+pub struct Status {
+    outcome: Outcome,
+    appimage: bool,
+    enabled: bool,
+    path: String,
+}
+
+fn declined(marker: &Path) -> bool {
+    std::fs::read_to_string(marker).unwrap_or_default().trim() == "declined"
+}
+
+/// Run once in setup, on Linux, after system_wayland has restarted the program if it needed to. A first run adds the
+/// launcher and keeps "added" in the config folder ("declined" from an earlier formvis, or Remove, keeps it off); after that
+/// the launcher is written again when the AppImage has moved, unless the person removed it. What happened is kept for the window.
+pub fn sync(handle: &tauri::AppHandle) -> Outcome {
+    let outcome = match (appimage(), marker(handle)) {
+        (Some(image), Some(marker)) => match std::fs::read_to_string(&marker).unwrap_or_default().trim() {
+            "declined" => Outcome::Off,
+            "added" => {
+                let moved = data_home().and_then(|home| std::fs::read_to_string(entry_path(&home)).ok().map(|text| (text, entry_text(&image, &home)))).is_some_and(|(text, wanted)| text != wanted);
+                match (moved, moved && add(&image).is_ok()) {
+                    (false, _) => Outcome::Kept,
+                    (true, true) => Outcome::Updated,
+                    (true, false) => Outcome::Failed,
+                }
             }
-        }
-        _ => handle
-            .dialog()
-            .message("Add formvis to your applications menu? This puts a launcher, an icon and the picture file types in your own applications folder. Nothing is installed for other users and nothing is sent anywhere. formvis --remove-launcher takes it out again.")
-            .title("formvis")
-            .buttons(MessageDialogButtons::YesNo)
-            .show(move |yes| keep(&marker, if yes && add(&image).is_ok() { "added" } else { "declined" })),
+            _ => match add(&image) {
+                Ok(()) => {
+                    keep(&marker, "added");
+                    Outcome::Added
+                }
+                Err(_) => Outcome::Failed,
+            },
+        },
+        _ => Outcome::None,
+    };
+    if let Some(Ok(mut kept)) = handle.try_state::<DesktopEntry>().map(|state| state.inner().0.lock()) {
+        *kept = Some(outcome);
+    }
+    outcome
+}
+
+pub fn status(handle: &tauri::AppHandle) -> Status {
+    let outcome = handle.try_state::<DesktopEntry>().and_then(|state| state.inner().0.lock().ok().and_then(|kept| *kept)).unwrap_or(Outcome::None);
+    Status {
+        outcome,
+        appimage: appimage().is_some(),
+        enabled: !marker(handle).is_some_and(|m| declined(&m)),
+        path: data_home().map(|home| entry_path(&home).to_string_lossy().into_owned()).unwrap_or_default(),
+    }
+}
+
+/// Remove (the notice's button, or the switch in Preferences turned off) takes the launcher away and keeps "declined";
+/// turning the switch on writes it again now.
+pub fn set_enabled(handle: &tauri::AppHandle, on: bool) -> Result<Outcome, String> {
+    let marker = marker(handle).ok_or("no config folder")?;
+    if on {
+        let image = appimage().ok_or("this is not a running AppImage")?;
+        add(&image)?;
+        keep(&marker, "added");
+        Ok(Outcome::Added)
+    } else {
+        remove()?;
+        keep(&marker, "declined");
+        Ok(Outcome::Off)
     }
 }

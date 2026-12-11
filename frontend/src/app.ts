@@ -133,7 +133,7 @@ import { selectByPoints } from './extensions/tools/object-select';
 import { commitPendingCrop, cropPending, startPerspectiveCrop } from './extensions/tools/crop';
 import { HostLink } from './host';
 import { api, onServiceChange, serviceDown, serviceReady, type Capabilities, type CmykPsd, type OpenedProject } from './io/api';
-import { PROJECT_FILTER, baseName, checkForUpdate, chooseOpenPaths, chooseSavePath, confirmExit, dialogWatch, fileDialogReport, folderOf, hasPanels, installUpdate, isDiskPath, listenShell } from './io/disk';
+import { PROJECT_FILTER, baseName, checkForUpdate, chooseOpenPaths, chooseSavePath, confirmExit, desktopEntryStatus, dialogWatch, fileDialogReport, folderOf, hasPanels, installUpdate, isDiskPath, listenShell, setDesktopEntry } from './io/disk';
 import { findToRemove, installModel, localDepth, localDepth16, localDepthValues, localInpaint, modelReady, onMissingModel, skyMask, skyReady, warmLama } from './io/local-gen';
 import { needModel, offerModel, offerRecommended } from './ui/model-install';
 import { beforeSelection, onSelectionModelOffer } from './io/selection-models';
@@ -165,8 +165,9 @@ import { AboutDialog, BenchmarkDialog, NewCanvasDialog, OpenDialog, ReportIssueD
 import { HistoryLog } from './ui/history-log';
 import { extraOn, extrasOn, selectionTintOn, setAllExtras, setExtra, setExtras, setSelectionTint } from './ui/view-extras';
 import { installNumberFields } from './ui/number-fields';
-import { CHECKER_CELL, FONT_PREVIEWS, applyPrefs, applyUiFontSize, autoUiScale, checkerPair, DEFAULT_PREFS, loadPrefs, remembered, resendScratch, savePrefs, setShellZoom, updateAtStart, updatePrefs, type Prefs } from './ui/prefs';
-import { THEMES, readChoice, setTheme } from './ui/themes';
+import { CHECKER_CELL, FONT_PREVIEWS, applyPrefs, applyUiFontSize, checkerPair, DEFAULT_PREFS, loadPrefs, remembered, resendScratch, savePrefs, updateAtStart, updatePrefs, type Prefs } from './ui/prefs';
+import { UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, readScale, syncScale, zoomIn, zoomOut, zoomReset } from './ui/ui-scale';
+import { DEFAULT_THEME, OFFERED, THEMES, offeredThemes, readChoice, setTheme } from './ui/themes';
 import { installOptionMemory } from './ui/option-memory';
 import { chooseRenderer, detectedName, gpuStartFailedLastTime, markGpuStarted, markGpuStarting, probeGpu, type GpuProbe } from './gpu/probe';
 import { GpuDisplay, type ScreenDisplay } from './gpu/display';
@@ -470,26 +471,9 @@ export function startApp(): void {
   // Right-to-left layout: the document's direction flips the rail, the dock and the menu bar to the other side.
   const rtl = (): boolean => stored('formvis.rtl') === '1';
   const applyRtl = (): void => { if (document.documentElement.dir !== (rtl() ? 'rtl' : 'ltr')) { document.documentElement.dir = rtl() ? 'rtl' : 'ltr'; window.dispatchEvent(new Event('resize')); } };
-  // Interface zoom: the whole window scaled, kept between runs; the stage measures itself again. The desktop window zooms its web
-  // view through the shell (which also keeps it for the next launch); the browser, and a shell that refuses, use CSS zoom on the root.
-  const UI_ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-  const uiZoom = (): number => { const raw = stored('formvis.uiZoom'); if (raw === 'auto') return autoUiScale(); const n = parseFloat(raw ?? '1'); return UI_ZOOMS.includes(n) ? n : 1; };
-  const cssZoom = (zoom: number): void => { const z = zoom === 1 ? '' : String(zoom); if (document.documentElement.style.zoom !== z) { document.documentElement.style.zoom = z; window.dispatchEvent(new Event('resize')); } };
-  let shellZoomed: Promise<void> = Promise.resolve();
-  const applyUiZoom = (): void => {
-    const tauri = (window as unknown as { __TAURI_INTERNALS__?: { invoke(cmd: string, args: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
-    if (!tauri) { cssZoom(uiZoom()); return; }
-    shellZoomed = shellZoomed.then(async () => {
-      try {
-        const held = Number(await tauri.invoke('ui_zoom', { factor: null })) || 1;
-        setShellZoom(held);
-        const want = uiZoom();
-        if (want !== held) setShellZoom(Number(await tauri.invoke('ui_zoom', { factor: want })) || want);
-        cssZoom(1);
-      } catch { setShellZoom(1); cssZoom(uiZoom()); }
-    });
-  };
-  const stepUiZoom = (by: number): void => { store('formvis.uiZoom', String(UI_ZOOMS[Math.max(0, Math.min(UI_ZOOMS.length - 1, UI_ZOOMS.indexOf(uiZoom()) + by))])); applyUiZoom(); };
+  // Interface size (ui-scale.ts, the family's): the web view's own zoom in the desktop app, CSS zoom on the root in a browser,
+  // kept between runs; the stage measures itself again after a change.
+  document.addEventListener(UI_SCALE_EVENT, () => window.dispatchEvent(new Event('resize')));
   // The pasteboard around the picture: the theme's own, or a fixed grey (View > Pasteboard).
   const PASTEBOARDS: Record<string, string> = { default: '', black: '#000000', dark: '#303030', mid: '#808080', light: '#c8c8c8' };
   const pasteboard = (): string => { const v = stored('formvis.pasteboard') ?? 'default'; return v in PASTEBOARDS ? v : 'default'; };
@@ -512,9 +496,9 @@ export function startApp(): void {
       const fav = loadPrefs().favouriteThemes, at = fav.indexOf(readChoice().theme), next = fav[(at + 1) % fav.length];
       if (next) { setTheme(next); toast(`Theme: ${THEMES[next]?.label ?? next}.`, 'info'); }
     } },
-    { id: 'interface-zoom-in', label: 'Interface Zoom In', keys: ['Alt+Mod+='], run: () => stepUiZoom(1) },
-    { id: 'interface-zoom-out', label: 'Interface Zoom Out', keys: ['Alt+Mod+-'], run: () => stepUiZoom(-1) },
-    { id: 'interface-zoom-reset', label: 'Reset Interface Zoom', keys: ['Alt+Mod+0'], enabled: () => uiZoom() !== 1, run: () => { store('formvis.uiZoom', '1'); applyUiZoom(); } },
+    { id: 'interface-zoom-in', label: 'Interface Zoom In', keys: ['Alt+Mod+='], enabled: () => readScale() < UI_SCALE_MAX, run: () => void zoomIn() },
+    { id: 'interface-zoom-out', label: 'Interface Zoom Out', keys: ['Alt+Mod+-'], enabled: () => readScale() > UI_SCALE_MIN, run: () => void zoomOut() },
+    { id: 'interface-zoom-reset', label: 'Reset Interface Zoom', keys: ['Alt+Mod+0'], enabled: () => readScale() !== 1, run: () => void zoomReset() },
     { id: 'custom-title-bar', label: 'Custom Title Bar', enabled: () => wantsCustomTitleBar(), checked: () => captionButtons.active, run: () => { store('formvis.customTitleBar', captionButtons.active ? '0' : '1'); captionButtons.sync(); } },
     { id: 'menus-in-window', label: 'Menus in Window', enabled: () => '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform), checked: menusInWindow, run: () => { store(MENUS_IN_WINDOW_KEY, menusInWindow() ? '0' : '1'); toast(menusInWindow() ? 'The menus stay in the window from the next start.' : 'The menus go to the menu bar from the next start.', 'info'); } },
     pasteboardCmd('pasteboard-default', 'Pasteboard: Theme Default', 'default'),
@@ -533,11 +517,7 @@ export function startApp(): void {
   applyChromeParts();
   applyPasteboard();
   applyRtl();
-  applyUiZoom();
-  window.addEventListener('formvis:ui-zoom', applyUiZoom);   // Preferences > Interface > Interface Scale
-  // Auto follows the display: a window moved to a screen with another pixel ratio is sized again at once.
-  const watchRatio = (): void => { matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => { if (stored('formvis.uiZoom') === 'auto') applyUiZoom(); watchRatio(); }, { once: true }); };
-  watchRatio();
+  void syncScale();
   applyPrefs(engine, loadPrefs());
   const stage = new Stage(q(root, '.cv-stage'), engine);
   q(root, '.cv-stage').addEventListener('contextmenu', (e) => {
@@ -3216,7 +3196,7 @@ export function startApp(): void {
     if (stored(THEME_SYNC_KEY) !== '1') return;
     const current = readChoice().theme, isLight = !!THEMES[current]?.light;
     if (systemScheme.matches && !isLight) setTheme('light');
-    else if (!systemScheme.matches && isLight) setTheme('studio');
+    else if (!systemScheme.matches && isLight) setTheme(DEFAULT_THEME);
   }
   // View > Snap and Snap To: remembered between sessions.
   const snapSave = (): void => { store('formvis.snap', JSON.stringify(snapOptions)); };
@@ -3231,7 +3211,7 @@ export function startApp(): void {
   // The theme one step darker (-1) or lighter (1) by its background, or null at the end of the range.
   function themeStep(dir: 1 | -1): string | null {
     const lum = (id: string): number => { const h = (THEMES[id]?.vars['--bg-primary'] ?? '#000000').replace('#', ''); const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16) || 0; return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); };
-    const ids = Object.keys(THEMES).sort((a, b) => lum(a) - lum(b) || a.localeCompare(b)), at = ids.indexOf(readChoice().theme);
+    const ids = offeredThemes().sort((a, b) => lum(a) - lum(b) || a.localeCompare(b)), at = ids.indexOf(readChoice().theme);
     return at < 0 ? null : ids[at + dir] ?? null;
   }
   systemScheme.addEventListener('change', applySystemTheme);
@@ -3605,6 +3585,10 @@ export function startApp(): void {
   dialogs.settings.workspaceLock = { get: () => dock.locked, set: (on) => { dock.locked = on; } };   // Preferences > Workspace
   dialogs.settings.checkUpdates = () => checkUpdates();   // Preferences > Plugins > Updates
   if (hasPanels() && updateAtStart()) window.setTimeout(() => void checkUpdates(true), 8000);   // the shell no longer asks by itself
+  void desktopEntryStatus().then((s) => {
+    if (s.outcome !== 'added') return;
+    toast(t('formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.'), 'info', { ms: 0, actions: [{ label: t('Remove'), run: () => { void setDesktopEntry(false).catch(() => toast(t('The applications menu entry could not be changed.'), 'error')); } }] });
+  });
   dialogs.settings.applyTiled = (on) => { engine.tiledDocuments = on; };   // Preferences > Performance > Rendering
   dialogs.settings.restartWindow = () => void commands.run('reload-window');
   dialogs.settings.canvasColour = { get: pasteboard, set: (k) => { store('formvis.pasteboard', k); applyPasteboard(); } };   // Preferences > Interface
@@ -4102,6 +4086,7 @@ export function startApp(): void {
     { id: 'terminal.new', label: 'New Terminal', run: () => void termDock.newTerminal() },
     { id: 'agent.claude.open', label: 'Claude Code', checked: () => termDock.isShowing('claude'), run: () => void termDock.toggleKind('claude') },
     { id: 'agent.chat', label: 'Chat with Claude', checked: () => termDock.isShowing('chat'), run: () => void termDock.toggleKind('chat') },
+    ...([['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok']] as const).map(([kind, name]) => ({ id: `agent.install.${kind}`, label: `Install ${name}`, run: () => void termDock.install(kind) })),
     { id: 'help', label: 'formvis Help', keys: ['F1'], run: () => help.show() },   // 1.52.3
     { id: 'whats-new', label: 'What\'s New...', run: () => whatsNew.show() },
     ...DEMOS.map((d) => ({ id: `demo-${d.id}`, label: d.title, enabled: () => demoOpening === null, run: () => openDemo(d.id) })),
@@ -4671,12 +4656,12 @@ export function startApp(): void {
     { id: 'next-document', label: 'Next Document', keys: ['Mod+Tab'], enabled: () => engine.projects.length > 1, run: () => stepDocument(1) },
     { id: 'previous-document', label: 'Previous Document', keys: ['Shift+Mod+Tab'], enabled: () => engine.projects.length > 1, run: () => stepDocument(-1) },
     { id: 'theme-sync-system', label: 'Sync Theme with System', checked: () => stored(THEME_SYNC_KEY) === '1', run: () => { store(THEME_SYNC_KEY, stored(THEME_SYNC_KEY) === '1' ? '0' : '1'); applySystemTheme(); } },
-    ...Object.entries(THEMES).map(([tid, th]) => ({ id: `theme-${tid}`, label: `Theme: ${th.label}`, checked: () => readChoice().theme === tid, run: () => { if (readChoice().theme !== tid) setTheme(tid); } })),
+    ...OFFERED.map((tid) => [tid, THEMES[tid]] as const).map(([tid, th]) => ({ id: `theme-${tid}`, label: `Theme: ${th.label}`, checked: () => readChoice().theme === tid, run: () => { if (readChoice().theme !== tid) setTheme(tid); } })),
     { id: 'interface-darken', label: 'Darken Interface', keys: ['Shift+Mod+F1'], enabled: () => themeStep(-1) !== null, run: () => { const id = themeStep(-1); if (id) setTheme(id); } },
     { id: 'interface-lighten', label: 'Lighten Interface', keys: ['Shift+Mod+F2'], enabled: () => themeStep(1) !== null, run: () => { const id = themeStep(1); if (id) setTheme(id); } },
     { id: 'next-appearance', label: 'Next Appearance Mode', run: () => {
       // Dark, then Light, then Auto (follows the system), then Dark again.
-      if (stored(THEME_SYNC_KEY) === '1') { store(THEME_SYNC_KEY, '0'); setTheme('studio'); toast('Appearance: Dark'); }
+      if (stored(THEME_SYNC_KEY) === '1') { store(THEME_SYNC_KEY, '0'); setTheme(DEFAULT_THEME); toast('Appearance: Dark'); }
       else if (THEMES[readChoice().theme]?.light) { store(THEME_SYNC_KEY, '1'); applySystemTheme(); toast('Appearance: Auto'); }
       else { setTheme('light'); toast('Appearance: Light'); }
     } },
@@ -6225,7 +6210,7 @@ export function startApp(): void {
       { label: 'Screen Mode', items: ['screen-standard', 'screen-menu', 'screen-full'] }, 'os-full-screen', 'toggle-panels', 'rail-columns', 'interface-rtl', 'next-favourite-theme', 'interface-zoom-in', 'interface-zoom-out', 'interface-zoom-reset', 'custom-title-bar', 'menus-in-window', { label: 'Pasteboard', items: ['pasteboard-default', 'pasteboard-black', 'pasteboard-dark', 'pasteboard-mid', 'pasteboard-light'] }] },
     { label: 'Plugins', items: () => { const ids = [...pluginHost.commandIds(), ...folderPlugins.commandIds()]; return ['manage-plugins', 'reload-plugins', 'open-plugins-folder', ...(ids.length && loadPrefs().showExtPanels ? ['-', ...ids] : [])]; } },
     { label: 'Extensions', items: () => formExt.menuItems() },
-    { label: 'Window', items: [{ label: 'Arrange', items: ['new-window', 'float-window', 'float-all-windows', 'arrange-cascade', '-', 'arrange-tabs','arrange-2up-v', 'arrange-2up-h', 'arrange-3up', 'arrange-3up-v', 'arrange-3up-h', 'arrange-4up', 'arrange-6up', 'arrange-tile-v', 'arrange-tile-h', 'arrange-tile', '-', 'match-zoom', 'match-location', 'match-rotation', 'match-all'] }, 'assistant', 'agent.claude.open', 'agent.chat', 'agent.connect.open', 'agent.connect.copy-claude-code', 'agent.connect.copy-claude-desktop', 'terminal.toggle', 'terminal.new', 'script-console', 'brush-settings', { label: 'Brush Size', items: ['brush-size-up', 'brush-size-down', 'brush-harder', 'brush-softer'] }, { label: 'Brush Presets', items: ['save-brush-preset', 'rename-brush-preset', 'delete-brush-preset', 'move-brush-preset', 'rename-brush-group', '-', 'set-brush', 'get-brush'] }, 'paragraph-styles', 'character-styles', 'glyphs', 'tool-presets', '-', ...ALL_PANELS.map((pn) => `panel-${pn.id}`), 'panel-paths', 'panel-channels', 'panel-color', 'panel-tools', 'panel-options', 'panel-properties-col', 'merge-columns', 'toggle-dock-panels', '-', 'panel-float', 'panel-dock', 'panel-activate', 'panel-group', 'panel-close-group', '-', { label: 'Workspace', items: ['workspace-pixelart', '-', 'new-workspace', 'delete-workspace'] }, 'reset-panels', '-', 'next-document', 'previous-document', 'notices', 'jobs-list', '-', { label: 'Theme', items: Object.keys(THEMES).map((tid) => `theme-${tid}`) }, 'theme-sync-system', 'next-appearance', 'interface-darken', 'interface-lighten', '-', 'reload-window', 'developer-tools'] },
+    { label: 'Window', items: [{ label: 'Arrange', items: ['new-window', 'float-window', 'float-all-windows', 'arrange-cascade', '-', 'arrange-tabs','arrange-2up-v', 'arrange-2up-h', 'arrange-3up', 'arrange-3up-v', 'arrange-3up-h', 'arrange-4up', 'arrange-6up', 'arrange-tile-v', 'arrange-tile-h', 'arrange-tile', '-', 'match-zoom', 'match-location', 'match-rotation', 'match-all'] }, 'assistant', 'agent.claude.open', 'agent.chat', 'agent.connect.open', 'agent.connect.copy-claude-code', 'agent.connect.copy-claude-desktop', 'terminal.toggle', 'terminal.new', 'script-console', 'brush-settings', { label: 'Brush Size', items: ['brush-size-up', 'brush-size-down', 'brush-harder', 'brush-softer'] }, { label: 'Brush Presets', items: ['save-brush-preset', 'rename-brush-preset', 'delete-brush-preset', 'move-brush-preset', 'rename-brush-group', '-', 'set-brush', 'get-brush'] }, 'paragraph-styles', 'character-styles', 'glyphs', 'tool-presets', '-', ...ALL_PANELS.map((pn) => `panel-${pn.id}`), 'panel-paths', 'panel-channels', 'panel-color', 'panel-tools', 'panel-options', 'panel-properties-col', 'merge-columns', 'toggle-dock-panels', '-', 'panel-float', 'panel-dock', 'panel-activate', 'panel-group', 'panel-close-group', '-', { label: 'Workspace', items: ['workspace-pixelart', '-', 'new-workspace', 'delete-workspace'] }, 'reset-panels', '-', 'next-document', 'previous-document', 'notices', 'jobs-list', '-', { label: 'Theme', items: OFFERED.map((tid) => `theme-${tid}`) }, 'theme-sync-system', 'next-appearance', 'interface-darken', 'interface-lighten', '-', 'reload-window', 'developer-tools'] },
     { label: 'Help', items: ['help', 'whats-new', { label: 'Demos', items: DEMOS.map((d) => `demo-${d.id}`) }, '-','shortcuts', 'console-log', 'copy-error-log', 'copy-engine-log', 'benchmark', 'record-performance', 'frame-trace', 'copy-frame-trace', 'tile-grid', 'simulate-gpu-loss', '-', 'help-github', 'report-issue', '-', 'check-for-updates', 'system-info', 'about'] },
   ];
   const menubar = new MenuBar(q(root, '.cv-menubar'), commands, menus);
@@ -6587,7 +6572,7 @@ export function startApp(): void {
   // agents, ComfyUI and NodeMode, LittleCMS conversions). With it not running they are off, with a title saying why.
   const ENGINE_ONLY = new Set<string>(['save', 'save-as', 'save-as-history', 'save-copy', 'open', 'revert', 'export-tiff', 'export-pdf', 'export-avif', 'convert-profile', 'mode-cmyk', 'mode-convert',
     'remove-bg', 'remove-bg-lite', 'select-subject', 'select-object', 'generative-fill', 'generate-image', 'generative-expand', 'upscale-2x', 'upscale-4x', 'assistant',
-    'terminal.toggle', 'terminal.new', 'agent.claude.open', 'agent.chat', 'send-nodemode', 'send-comfyui', 'comfyui-run', 'photomerge', 'merge-hdr', 'manage-plugins', 'reload-plugins', 'open-plugins-folder',
+    'terminal.toggle', 'terminal.new', 'agent.claude.open', 'agent.chat', 'agent.install.claude', 'agent.install.codex', 'agent.install.cursor', 'agent.install.antigravity', 'agent.install.grok', 'send-nodemode', 'send-comfyui', 'comfyui-run', 'photomerge', 'merge-hdr', 'manage-plugins', 'reload-plugins', 'open-plugins-folder',
     'import-video', 'video-layer-from-file', 'video-replace-footage', 'video-reload-frame', 'export-mp4', 'render-video']);
   // Relight lights the 8-bit RGB picture beneath it (its shader reads and writes 8-bit RGBA), so other modes and depths say why it waits.
   const relightWhy = (): string => {

@@ -13,7 +13,8 @@ import { transformPrefs } from '../engine/transform';
 import { typePrefs } from '../engine/text';
 import { samplingDefault } from '../engine/types';
 import { hasPanels, setDisplayServer, setGraphicsBackend } from '../io/disk';
-import { THEMES, readChoice, setTheme } from './themes';
+import { DEFAULT_THEME, THEMES, readChoice, setTheme } from './themes';
+import { setScale, syncScale } from './ui-scale';
 import { slicePrefs } from '../extensions/tools/slice';
 import type { RawSharpen, RawSharpenAmount } from '../io/raw-sharpen';
 import { isLang, LANG_CODES, type Lang } from './i18n/langs';
@@ -222,7 +223,7 @@ export const ENGINE_CHOICES: ReadonlyArray<readonly [EngineDevice, string]> = [[
 export const DEFAULT_PREFS: Prefs = { language: 'en', profileMismatch: 'convert', colour: DEFAULT_COLOUR, colourPresets: [], shortcuts: {}, restoreSession: true, agentsAllowed: false, comfyuiUrl: 'http://127.0.0.1:8188', nodemodeUrl: 'http://localhost:8000', historyStates: 100, historyMB: 256, historyAuto: true, memoryLimitMB: 0, effectCacheMB: 256, backgroundReleaseSec: 30, backgroundCacheMB: 512, memoryReserveMB: 256, cacheLevels: 6, regionRedraws: true, layerReuse: true, fullPreviews: false, recoverySeconds: 20, autoShowHome: true, useGpu: true, gpuFilters: true, renderer: 'auto', gpuMemoryMB: 1024, gpuPower: 'high-performance', lowLatency: false, hdrDisplay: true, framePacingMs: 0, cacheTilePx: 2048, tileFromMp: 0, workerThreads: 0, workerComposite: false, engineDevice: 'auto',
   zoomWheel: false, autoFirstSnapshot: true, snapshotMB: 768, narrowCollapse: true, rememberLayout: true, largeTabs: false, narrowOptions: false, paintCursor: 'tip', cursorCrosshair: false,
   checkerSize: 'medium', checkerColors: 'auto', checkerTheme: true, rulerUnits: 'px', guideColor: '', gridColor: '', gridSpacing: 100, gridSubdivisions: 4, gridUnit: 'px',
-  homeOnLastClose: false, whatsNewAuto: true, whatsNewSeen: '', toolOptions: {}, dialogValues: {}, spellWords: [], measureDataPoints: [...DEFAULT_MEASURE_POINTS], fontPreview: 'medium', toolbar: null, pressureCurve: 'linear', uiFontSize: 'default', recentFontCount: 5, recentFonts: [], rawWb: 'as_shot', rawBits: 8, rawAutoTone: false, rawSmart: false, rawAsk: true, rawPpi: 0, rawWide: false, rawSharpen: 'none', rawSharpenAmount: 'standard', autoShowPanels: true, historyLog: false, placeTransform: true, placeFit: true, placeSmart: false, themeAuto: false, themeLight: 'light', themeDark: 'studio', animatedZoom: true, systemPicker: false, zoomResizes: false, beepWhenDone: false, interpolation: 'high', floatDocking: true, showTooltips: true, shiftToolSwitch: true, zoomClickCentre: false, lowerExtension: true, recentFileCount: 20, saveInBackground: true, historyCapMb: 0, gamutColor: '#808080', gamutOpacity: 100, guideStyle: 'solid', gridStyle: 'solid', gridOpacity: 100, noticeSeconds: 0, sliceColor: '', sliceNumbers: true, shortcutSets: {}, menuHidden: [], menuColors: {}, animations: true, usePressure: true, ...PAGE_DEFAULTS };
+  homeOnLastClose: false, whatsNewAuto: true, whatsNewSeen: '', toolOptions: {}, dialogValues: {}, spellWords: [], measureDataPoints: [...DEFAULT_MEASURE_POINTS], fontPreview: 'medium', toolbar: null, pressureCurve: 'linear', uiFontSize: 'default', recentFontCount: 5, recentFonts: [], rawWb: 'as_shot', rawBits: 8, rawAutoTone: false, rawSmart: false, rawAsk: true, rawPpi: 0, rawWide: false, rawSharpen: 'none', rawSharpenAmount: 'standard', autoShowPanels: true, historyLog: false, placeTransform: true, placeFit: true, placeSmart: false, themeAuto: false, themeLight: 'light', themeDark: DEFAULT_THEME, animatedZoom: true, systemPicker: false, zoomResizes: false, beepWhenDone: false, interpolation: 'high', floatDocking: true, showTooltips: true, shiftToolSwitch: true, zoomClickCentre: false, lowerExtension: true, recentFileCount: 20, saveInBackground: true, historyCapMb: 0, gamutColor: '#808080', gamutOpacity: 100, guideStyle: 'solid', gridStyle: 'solid', gridOpacity: 100, noticeSeconds: 0, sliceColor: '', sliceNumbers: true, shortcutSets: {}, menuHidden: [], menuColors: {}, animations: true, usePressure: true, ...PAGE_DEFAULTS };
 export const RECOVERY_CHOICES: ReadonlyArray<readonly [string, string]> = [['10', '10 seconds'], ['20', '20 seconds'], ['60', '1 minute'], ['300', '5 minutes'], ['600', '10 minutes']];
 const KEY = 'formvis.prefs';
 
@@ -367,7 +368,7 @@ export function loadPrefs(): Prefs {
       placeTransform: r.placeTransform !== false,
       placeFit: r.placeFit !== false, placeSmart: r.placeSmart === true, themeAuto: r.themeAuto === true,
       themeLight: typeof r.themeLight === 'string' && THEMES[r.themeLight]?.light ? r.themeLight : 'light',
-      themeDark: typeof r.themeDark === 'string' && THEMES[r.themeDark] && !THEMES[r.themeDark].light ? r.themeDark : 'studio',
+      themeDark: typeof r.themeDark === 'string' && THEMES[r.themeDark] && !THEMES[r.themeDark].light ? r.themeDark : DEFAULT_THEME,
       animatedZoom: r.animatedZoom !== false, systemPicker: r.systemPicker === true, zoomResizes: r.zoomResizes === true, beepWhenDone: r.beepWhenDone === true, interpolation: INTERPOLATIONS.some(([k]) => k === r.interpolation) ? r.interpolation as ResampleMethod : 'high', floatDocking: r.floatDocking !== false, showTooltips: r.showTooltips !== false, shiftToolSwitch: r.shiftToolSwitch !== false, zoomClickCentre: r.zoomClickCentre === true, lowerExtension: r.lowerExtension !== false,
       recentFileCount: Math.round(num(r.recentFileCount, 0, 40, DEFAULT_PREFS.recentFileCount)),
       saveInBackground: r.saveInBackground !== false,
@@ -466,24 +467,19 @@ function scalePxFonts(k: number): void {
   pxFontSheet.textContent = css;
 }
 
-/** Interface scale: the whole window zoomed (CSS zoom on the root in the browser, the web view's own zoom in the desktop
- *  app), kept on this device (the View > Interface Zoom commands use the same key). */
-export const UI_SCALES: ReadonlyArray<readonly [string, string]> = [['auto', 'Auto (follow the display)'], ['0.8', '80%'], ['0.9', '90%'], ['1', '100%'], ['1.1', '110%'], ['1.25', '125%'], ['1.5', '150%'], ['1.75', '175%'], ['2', '200%']];
-export function uiScaleChoice(): string {
-  try { const v = localStorage.getItem('formvis.uiZoom') ?? '1'; return UI_SCALES.some(([k]) => k === v) ? v : '1'; } catch { return '1'; }
-}
-let shellZoom = 1;
-/** The zoom the desktop window already holds (its shell reports it): a zoomed web view reports a larger pixel ratio, which Auto divides out. */
-export function setShellZoom(zoom: number): void { shellZoom = zoom > 0 ? zoom : 1; }
-/** What Auto means: a display the system already scales (devicePixelRatio above 1) is left at 100%; one reported at 1 that is 3000 pixels wide or more gets 150%, and from 3800 pixels 200%. */
-export function autoUiScale(): number {
-  const ratio = (window.devicePixelRatio || 1) / shellZoom, wide = screen.width || 0;
-  if (ratio > 1.01) return 1;
-  return wide >= 3800 ? 2 : wide >= 3000 ? 1.5 : 1;
-}
-export function setUiScale(v: string): void {
-  try { localStorage.setItem('formvis.uiZoom', v); } catch { /* kept for this session only */ }
-  window.dispatchEvent(new Event('formvis:ui-zoom'));
+/** The interface scale of a formvis before 2.11.0 (formvis.uiZoom: Auto or 80 to 200%), carried once into the family's
+ *  interface size (ui-scale.ts) and then forgotten, so only one ever applies. The desktop shell carries its own copy before
+ *  the window is built; Auto becomes the size it meant on this display. */
+export async function carryUiZoom(): Promise<void> {
+  let old: string | null = null, kept = false;
+  try { old = localStorage.getItem('formvis.uiZoom'); kept = localStorage.getItem('formai.uiScale') !== null; } catch { return; }
+  if (old === null) return;
+  try { localStorage.removeItem('formvis.uiZoom'); } catch { return; }
+  if (kept) return;
+  if ('__TAURI_INTERNALS__' in window) { await syncScale(); return; }
+  const wide = screen.width || 0, auto = (window.devicePixelRatio || 1) > 1.01 ? 1 : wide >= 3800 ? 2 : wide >= 3000 ? 1.5 : 1;
+  const v = old === 'auto' ? auto : parseFloat(old);
+  if (Number.isFinite(v) && v !== 1) await setScale(v);
 }
 
 /** Preferences > Plugins > Updates: whether the desktop app looks for a new version when it starts (on unless turned off). */

@@ -1,6 +1,6 @@
 # formvis commands
 
-Generated from the window's command catalogue (1677 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
+Generated from the window's command catalogue (1679 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
 
 ## Contents
 
@@ -19,7 +19,7 @@ Generated from the window's command catalogue (1677 commands) by `./formvis agen
 - Tools: 53
 - Type: 66
 - View: 102
-- Window: 157
+- Window: 159
 
 ## Edit
 
@@ -1596,9 +1596,9 @@ Generated from the window's command catalogue (1677 commands) by `./formvis agen
 | `guides-from-shape` | New Guides From Shape |  | Places guides on the edges, the center or both of the active shape layer or of the selection; the source, edges and center can be chosen. |
 | `guides-from-shape-centre` | New Guides From Shape Center |  | Places one vertical and one horizontal guide through the center of the active shape layer, or of the selection. |
 | `interface-rtl` | Right-to-Left Layout |  | Mirrors the window for right-to-left reading: the toolbar, the panels and the menu bar swap sides. The choice is kept. |
-| `interface-zoom-in` | Interface Zoom In | Alt+Mod+= | Makes the whole window larger by one step (80, 90, 100, 110, 125, 150, 175, 200 percent); the choice is kept. |
-| `interface-zoom-out` | Interface Zoom Out | Alt+Mod+- | Makes the whole window smaller by one step; the choice is kept. |
-| `interface-zoom-reset` | Reset Interface Zoom | Alt+Mod+0 | Returns the window to 100 percent interface zoom. |
+| `interface-zoom-in` | Interface Zoom In | Alt+Mod+= | Makes the whole window 10 percent larger, up to 200 percent (the interface size of Preferences > Interface); the choice is kept. |
+| `interface-zoom-out` | Interface Zoom Out | Alt+Mod+- | Makes the whole window 10 percent smaller, down to 50 percent; the choice is kept. |
+| `interface-zoom-reset` | Reset Interface Zoom | Alt+Mod+0 | Returns the window to 100 percent interface size. |
 | `layer-based-slice` | New Layer Based Slice |  | Adds a slice over the visible pixels of the active layer, tied to that layer. (changes the picture) |
 | `lock-guides` | Lock Guides | Alt+Mod+; | Locks or unlocks guides so they cannot be dragged. |
 | `lock-slices` | Lock Slices |  | Locks or unlocks the slices so the Slice and Slice Select tools cannot add, move, resize or delete them. |
@@ -1690,6 +1690,11 @@ Generated from the window's command catalogue (1677 commands) by `./formvis agen
 | `agent.connect.copy-claude-code` | Copy Claude Code Connect Line |  | Copies the claude mcp add line that registers formvis in Claude Code. |
 | `agent.connect.copy-claude-desktop` | Copy Claude Desktop Connect JSON |  | Copies the mcpServers JSON, with this copy of formvis installed path, for Claude Desktop settings. |
 | `agent.connect.open` | Agent Connect |  | Shows or hides Agent Connect: which outside agents may act, their policy, approvals and activity. |
+| `agent.install.antigravity` | Install Antigravity |  | Opens a terminal tab that runs the maker's install command for Antigravity on this computer, showing the command; when it ends, formvis looks for the program again and opens it. |
+| `agent.install.claude` | Install Claude Code |  | Opens a terminal tab that runs the maker's install command for Claude Code on this computer, showing the command; when it ends, formvis looks for the program again and opens it. |
+| `agent.install.codex` | Install Codex |  | Opens a terminal tab that runs the maker's install command for Codex on this computer, showing the command; when it ends, formvis looks for the program again and opens it. |
+| `agent.install.cursor` | Install Cursor |  | Opens a terminal tab that runs the maker's install command for Cursor's agent on this computer, showing the command; when it ends, formvis looks for the program again and opens it. |
+| `agent.install.grok` | Install Grok |  | Opens a terminal tab that runs the maker's install command for Grok on this computer, showing the command; when it ends, formvis looks for the program again and opens it. Grok needs a SuperGrok or X Premium+ plan to sign in. |
 | `arrange-2up-h` | 2-up Horizontal |  | Shows the active document and one other stacked top and bottom; the other is a read-only view tile. |
 | `arrange-2up-v` | 2-up Vertical |  | Shows the active document and one other side by side; the other is a read-only view tile. |
 | `arrange-3up` | 3-up |  | Shows the active document with two others as read-only view tiles. |
@@ -1807,33 +1812,30 @@ Generated from the window's command catalogue (1677 commands) by `./formvis agen
 | `theme-adwaita-dark` | Theme: Adwaita Dark |  | Switches the window to the Adwaita Dark theme; nothing in the window is rebuilt. |
 | `theme-adwaita-light` | Theme: Adwaita Light |  | Switches the window to the Adwaita Light theme; nothing in the window is rebuilt. |
 | `theme-amoled` | Theme: AMOLED Black |  | Switches the window to the AMOLED Black theme; nothing in the window is rebuilt. |
+| `theme-blossom` | Theme: Blossom (light) |  | Switches the window to the Blossom (light) theme; nothing in the window is rebuilt. |
 | `theme-breeze-dark` | Theme: Breeze Dark |  | Switches the window to the Breeze Dark theme; nothing in the window is rebuilt. |
 | `theme-classic` | Theme: Classic |  | Switches the window to the Classic theme; nothing in the window is rebuilt. |
-| `theme-contrast` | Theme: High Contrast |  | Switches the window to the High Contrast theme; nothing in the window is rebuilt. |
 | `theme-duck` | Theme: Duck |  | Switches the window to the Duck theme; nothing in the window is rebuilt. |
-| `theme-ember` | Theme: Ember |  | Switches the window to the Ember theme; nothing in the window is rebuilt. |
 | `theme-forest` | Theme: Forest |  | Switches the window to the Forest theme; nothing in the window is rebuilt. |
+| `theme-form-dark` | Theme: FORM-DARK |  | Switches the window to the FORM-DARK theme; nothing in the window is rebuilt. |
 | `theme-github-dark` | Theme: GitHub Dark |  | Switches the window to the GitHub Dark theme; nothing in the window is rebuilt. |
 | `theme-light` | Theme: Light |  | Switches the window to the Light theme; nothing in the window is rebuilt. |
 | `theme-midnight` | Theme: Midnight Blue |  | Switches the window to the Midnight Blue theme; nothing in the window is rebuilt. |
-| `theme-mono` | Theme: Mono Ink |  | Switches the window to the Mono Ink theme; nothing in the window is rebuilt. |
+| `theme-mist` | Theme: Mist (light) |  | Switches the window to the Mist (light) theme; nothing in the window is rebuilt. |
 | `theme-nineties` | Theme: 90s |  | Switches the window to the 90s theme; nothing in the window is rebuilt. |
 | `theme-nodemode-dark` | Theme: NodeMode Dark |  | Switches the window to the NodeMode Dark theme; nothing in the window is rebuilt. |
-| `theme-ocean` | Theme: Deep Ocean |  | Switches the window to the Deep Ocean theme; nothing in the window is rebuilt. |
+| `theme-paper` | Theme: Paper (light) |  | Switches the window to the Paper (light) theme; nothing in the window is rebuilt. |
 | `theme-pro-dark` | Theme: Pro Dark |  | Switches the window to the Pro Dark theme; nothing in the window is rebuilt. |
 | `theme-pro-light` | Theme: Pro Light |  | Switches the window to the Pro Light theme; nothing in the window is rebuilt. |
 | `theme-pro-light-grey` | Theme: Pro Light Gray |  | Switches the window to the Pro Light Gray theme; nothing in the window is rebuilt. |
 | `theme-pro-medium-grey` | Theme: Pro Medium Gray |  | Switches the window to the Pro Medium Gray theme; nothing in the window is rebuilt. |
-| `theme-rose` | Theme: Rose Noir |  | Switches the window to the Rose Noir theme; nothing in the window is rebuilt. |
+| `theme-sage` | Theme: Sage (light) |  | Switches the window to the Sage (light) theme; nothing in the window is rebuilt. |
 | `theme-sand` | Theme: Sand (light) |  | Switches the window to the Sand (light) theme; nothing in the window is rebuilt. |
-| `theme-slate` | Theme: Slate |  | Switches the window to the Slate theme; nothing in the window is rebuilt. |
 | `theme-soft-dark` | Theme: Soft Dark |  | Switches the window to the Soft Dark theme; nothing in the window is rebuilt. |
 | `theme-soft-light` | Theme: Soft Light |  | Switches the window to the Soft Light theme; nothing in the window is rebuilt. |
 | `theme-solarized-dark` | Theme: Solarized Dark |  | Switches the window to the Solarized Dark theme; nothing in the window is rebuilt. |
 | `theme-studio` | Theme: Studio Dark |  | Switches the window to the Studio Dark theme; nothing in the window is rebuilt. |
-| `theme-sync-system` | Sync Theme with System |  | Follows the system light or dark scheme: the theme becomes Light when the system is light and Studio Dark when it is dark, and changes live with the system. |
-| `theme-terminal` | Theme: Terminal Green |  | Switches the window to the Terminal Green theme; nothing in the window is rebuilt. |
-| `theme-violet` | Theme: Violet Haze |  | Switches the window to the Violet Haze theme; nothing in the window is rebuilt. |
+| `theme-sync-system` | Sync Theme with System |  | Follows the system light or dark scheme: the theme becomes Light when the system is light and FORM-DARK when it is dark, and changes live with the system. |
 | `tool-preset-apply` | Apply Tool Preset |  | Applies a saved tool preset by name: switches to its tool and sets its options. |
 | `tool-presets` | Tool Presets |  | Opens Tool Presets, saved sets of a tool's options. |
 | `tween-frames` | Tween... |  | Opens the Tween dialog to add in-between frames. (changes the picture) |
