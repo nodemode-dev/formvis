@@ -2,6 +2,13 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## README: the family's status badge, built and released, five agent programs · _v2.11.0 (README.md; .docs/BRANCHING.md; release-keeper sub-skill site 8)
+
+- Kind: docs · logged 2026-12-11.
+- The status badge is the family's `Live - v2.11.0` (green `2ea043`) where the old one stood; before, quoted exactly: `  <img alt="Status: released" src="https://img.shields.io/badge/status-released-d69e2e?style=flat-square">`. It stays an `<img>` like the badges beside it, inside the centred HTML block. The release-keeper table's site 8 and `.docs/BRANCHING.md` name both README badges, so the status badge moves with each release.
+- The status note says built and released for macOS, Windows and Linux; removed, quoted exactly: `> **Status:** released. FormVis is built and bundled for macOS, Windows and Linux and has been tested on all three; see [`CHANGELOG.md`](CHANGELOG.md).`
+- Grok is named with the other programs (the Agent-ready cell, `./formvis mcp`), `.mcp.json` is noted as read by Claude Code and Grok, and the dock's tabs and Install buttons are named. The Size line follows `./formvis counts` (TypeScript 176,300, Python 25,900, Rust 6,900; before 175,500, 25,700 and 6,600).
+
 ## Home's side panel starts with the formvis mark · _v2.11.0 (ui/home.ts Home markup; styles/shell.css .cv-home-brand)
 
 - Kind: feature · logged 2026-12-11 · FormDeck's side panel header across the family.
