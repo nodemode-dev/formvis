@@ -2,6 +2,12 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Home's side panel starts with the formvis mark · _v2.11.0 (ui/home.ts Home markup; styles/shell.css .cv-home-brand)
+
+- Kind: feature · logged 2026-12-11 · FormDeck's side panel header across the family.
+- Home's side panel header is the app mark (`brandMark(26)`, the inline artwork of the desktop icon, painted with the first frame), then "formvis" and "by nodemode.ai" (`translate="no"`), centred on one 36 pixel row as FormDeck's `fd-home-brand`. Replaced, quoted exactly: `      <div class="cv-home-brand">formvis <span>by nodemode.ai</span></div>` and `.cv-home-brand { display: flex; align-items: baseline; gap: 8px; flex: none; height: 36px; margin-bottom: 14px; padding: 8px 8px 0; color: var(--text-primary); font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }`.
+- About already shows `VERSION` (`FormVis 2.11.0` after the release bump); no change there.
+
 ## Interface size in Preferences: presets, a custom size, and its words · _v2.11.0 (ui/app-dialogs.ts scaleRow, scaleCustomRow new, showScale new, Interface page, fill; ui/i18n/more, 27 tables; e2e/desktop/test_linux_desktop_display.py)
 
 - Kind: feature · logged 2026-12-11.
