@@ -5,7 +5,7 @@ handshake, no session; server/discover; the version on every request) and still 
 window, which collects requests from /api/mcp/bridge only while Allow outside agents is on in Preferences > Plugins;
 anything that costs money asks the user there first. The Claude Code the window's own terminal dock starts sends the
 x-formvis-inapp header with the token of its own tab (agents.issue_inapp): it is never asked the Allow question and is served with outside
-agents off. The terminal and Claude Code commands (WINDOW_ONLY) are refused to every agent."""
+agents off. The terminal, Claude Code and Install commands (WINDOW_ONLY) are refused to every agent."""
 
 import asyncio
 import collections
@@ -1185,7 +1185,7 @@ async def _call(name: str, args: dict) -> dict:
     return out if out is not None else _fail("formvis did not answer in time: it may be busy with a long task. Check the formvis window, then retry.")
 
 
-WINDOW_ONLY = ("terminal.", "claudecode.", "chat.", "agent.claude", "agent.chat")   # the terminal dock, its Chat tab and Claude Code are the person's own: no agent reaches them through a command
+WINDOW_ONLY = ("terminal.", "claudecode.", "chat.", "agent.claude", "agent.chat", "agent.install")   # the terminal dock, its Chat tab, Claude Code and the Install commands are the person's own: no agent reaches them through a command
 
 
 async def _command_ids(name: str, args: dict) -> list:

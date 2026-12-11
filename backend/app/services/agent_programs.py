@@ -7,14 +7,16 @@ from __future__ import annotations
 
 import json
 import os
+import threading
+import time
 from pathlib import Path
 
 from app.core import config
 from app.services import agent_lookup, agents, claude_code, terminal
 
 PROGRAMS = {
-    "codex": {"bin": "codex", "title": "Codex", "install": "npm install -g @openai/codex"},
-    "cursor": {"bin": "cursor-agent", "title": "Cursor", "install": "curl https://cursor.com/install -fsS | bash"},
+    "codex": {"bin": "codex", "title": "Codex", "install": agent_lookup.install("codex")},
+    "cursor": {"bin": "cursor-agent", "title": "Cursor", "install": agent_lookup.install("cursor")},
     "antigravity": {"bin": "agy", "title": "Antigravity", "install": agent_lookup.install("antigravity")},
     "grok": {"bin": "grok", "title": "Grok", "install": agent_lookup.install("grok")},
 }
@@ -120,3 +122,32 @@ def open_terminal(kind: str, port: int, cols: int, rows: int, document_folder: s
     if own:
         session.on_close.append(lambda: remove_tab_entry(own, token, kind))
     return session.describe()
+
+
+TITLES = {"claude": "Claude Code", **{kind: p["title"] for kind, p in PROGRAMS.items()}}
+
+
+def _forget_when_done(session: terminal.Session) -> None:
+    def wait() -> None:
+        while session.alive and session.id in terminal.SESSIONS:
+            time.sleep(1.0)
+        agent_lookup.forget()
+        claude_code._cache["value"] = None
+    threading.Thread(target=wait, name=f"install-{session.id}", daemon=True).start()
+
+
+def install_tab(kind: str, cols: int = 100, rows: int = 30) -> dict:
+    """The maker's install line for a program in a shell tab titled "Install <Program>", the line shown first; a second click
+    gives the running tab. When it ends the finder forgets what it saw, so the dock finds the program and opens it."""
+    if kind not in TITLES:
+        raise ValueError(f"No agent program called {kind}")
+    argv, line = agent_lookup.install_argv(kind), agent_lookup.install(kind)
+    if not argv:
+        raise LookupError(f"formvis has no install command for {TITLES[kind]} on this computer")
+    title = f"Install {TITLES[kind]}"
+    running = next((s for s in terminal.SESSIONS.values() if s.kind == "shell" and s.alive and s.title == title), None)
+    if running is not None:
+        return running.describe() | {"install": line}
+    session = terminal.open_session(str(Path.home()), cols, rows, title, argv, terminal.base_env(), "shell", banner=f"$ {line}\r\n")
+    _forget_when_done(session)
+    return session.describe() | {"install": line}

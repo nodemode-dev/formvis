@@ -172,6 +172,12 @@ export function formvisDock(openSettings: () => void = () => undefined, layerOpe
       close: (id) => api.closeTerminal(id),
       channel: (id) => socketChannel(socketTo(`/terminal/${id}/stream`)),
     },
+    install: async (kind, o) => {
+      const r = await post('/api/agents/install', { kind, cols: o.cols, rows: o.rows });
+      const body = (await r.json().catch(() => ({}))) as { detail?: unknown } & DockTerminal;
+      if (!r.ok) throw new ApiError(typeof body.detail === 'string' ? body.detail : r.statusText, r.status);
+      return body;
+    },
     agentStatus: async () => {
       let now: (Partial<DockProgramStatus> & { agents?: DockAgentStatus }) | null = null;
       try { const r = await fetch('/api/claude-code/status'); now = r.ok ? (await r.json()) as Partial<DockProgramStatus> & { agents?: DockAgentStatus } : null; } catch { now = null; }

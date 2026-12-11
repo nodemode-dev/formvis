@@ -4102,6 +4102,7 @@ export function startApp(): void {
     { id: 'terminal.new', label: 'New Terminal', run: () => void termDock.newTerminal() },
     { id: 'agent.claude.open', label: 'Claude Code', checked: () => termDock.isShowing('claude'), run: () => void termDock.toggleKind('claude') },
     { id: 'agent.chat', label: 'Chat with Claude', checked: () => termDock.isShowing('chat'), run: () => void termDock.toggleKind('chat') },
+    ...([['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok']] as const).map(([kind, name]) => ({ id: `agent.install.${kind}`, label: `Install ${name}`, run: () => void termDock.install(kind) })),
     { id: 'help', label: 'formvis Help', keys: ['F1'], run: () => help.show() },   // 1.52.3
     { id: 'whats-new', label: 'What\'s New...', run: () => whatsNew.show() },
     ...DEMOS.map((d) => ({ id: `demo-${d.id}`, label: d.title, enabled: () => demoOpening === null, run: () => openDemo(d.id) })),
@@ -6587,7 +6588,7 @@ export function startApp(): void {
   // agents, ComfyUI and NodeMode, LittleCMS conversions). With it not running they are off, with a title saying why.
   const ENGINE_ONLY = new Set<string>(['save', 'save-as', 'save-as-history', 'save-copy', 'open', 'revert', 'export-tiff', 'export-pdf', 'export-avif', 'convert-profile', 'mode-cmyk', 'mode-convert',
     'remove-bg', 'remove-bg-lite', 'select-subject', 'select-object', 'generative-fill', 'generate-image', 'generative-expand', 'upscale-2x', 'upscale-4x', 'assistant',
-    'terminal.toggle', 'terminal.new', 'agent.claude.open', 'agent.chat', 'send-nodemode', 'send-comfyui', 'comfyui-run', 'photomerge', 'merge-hdr', 'manage-plugins', 'reload-plugins', 'open-plugins-folder',
+    'terminal.toggle', 'terminal.new', 'agent.claude.open', 'agent.chat', 'agent.install.claude', 'agent.install.codex', 'agent.install.cursor', 'agent.install.antigravity', 'agent.install.grok', 'send-nodemode', 'send-comfyui', 'comfyui-run', 'photomerge', 'merge-hdr', 'manage-plugins', 'reload-plugins', 'open-plugins-folder',
     'import-video', 'video-layer-from-file', 'video-replace-footage', 'video-reload-frame', 'export-mp4', 'render-video']);
   // Relight lights the 8-bit RGB picture beneath it (its shader reads and writes 8-bit RGBA), so other modes and depths say why it waits.
   const relightWhy = (): string => {

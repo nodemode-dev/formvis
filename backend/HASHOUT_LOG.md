@@ -2,6 +2,15 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Install buttons: the maker's install command in a shell tab · _v2.11.0 (services/agent_programs.py PROGRAMS codex and cursor install, TITLES new, _forget_when_done new, install_tab new; services/terminal.py Session.banner, open_session banner, restart; routers/agents.py InstallBody new, install new; routers/mcp.py WINDOW_ONLY, module doc)
+
+- Kind: feature · logged 2026-12-11.
+- Why: the dock module 2.3.1 gives a missing program an Install button when the adapter offers `install`.
+- Now: `POST /api/agents/install {kind, cols, rows}` (claude, codex, cursor, antigravity or grok; the window key and a local origin, like every terminal route) opens a shell tab titled "Install <Program>" in the home folder running `agent_lookup.install_argv(kind)` (PowerShell on Windows, the login shell elsewhere). The tab's scrollback starts with `$ <line>`, kept again after a restart (`Session.banner`). It answers 404 for a kind with no line on this system, 422 for an unknown kind, and gives the running install tab on a second click. When the tab ends, `agent_lookup.forget()` and Claude Code's status cache are cleared, so the dock's next `agentStatus()` finds the program.
+- Codex's and Cursor's status line now comes from the finder (`agent_lookup.install`), so Cursor shows its Windows line there and the line shown is the one the button runs. Replaced, quoted exactly: `    "codex": {"bin": "codex", "title": "Codex", "install": "npm install -g @openai/codex"},` and `    "cursor": {"bin": "cursor-agent", "title": "Cursor", "install": "curl https://cursor.com/install -fsS | bash"},`.
+- `WINDOW_ONLY` has `agent.install`, so no agent runs the new Install commands through `run_command`; installing a program is the person's own act. Before, quoted exactly: `WINDOW_ONLY = ("terminal.", "claudecode.", "chat.", "agent.claude", "agent.chat")`.
+- Seen: with a stand-in login shell, the Grok tab's scrollback is the `$` line then the shell's words; an unknown kind is 422 and a call without the window key 403. Not run: a real install of any of the five.
+
 ## The shell tab finds a shell on Windows when COMSPEC is quoted or missing · _v2.11.0 (services/terminal.py windows_shell new, login_shell)
 
 - Kind: fix · logged 2026-12-11.

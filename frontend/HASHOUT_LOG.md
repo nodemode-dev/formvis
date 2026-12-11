@@ -2,6 +2,13 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Install buttons and Install commands · _v2.11.0 (dock-adapter.ts formvisDock install new; app.ts commands agent.install.*, ENGINE_ONLY; automation/command-meta.ts ROWS; ui/i18n/more, 27 tables; docs/MANUAL.md Terminal)
+
+- Kind: feature · logged 2026-12-11.
+- The adapter's `install(kind, {cols, rows})` posts to `/api/agents/install` and returns the tab record, so the dock shows Install in More agents for a missing program and in Claude Code's not-installed note, runs it in a tab with the command shown, and opens the program when the tab ends.
+- The catalogue has `agent.install.claude`, `.codex`, `.cursor`, `.antigravity` and `.grok` ("Install Claude Code" and so on) for the palette, with their words in `command-meta.ts`; they need the engine (`ENGINE_ONLY`) and agents cannot run them (`WINDOW_ONLY` in the engine). The five labels are in all 27 tables of `ui/i18n/more`, each made from that table's own translation of `Install {program}` (German by hand, the rest by a short script repeating it).
+- Not run: `./formvis counts --commands --check` and the command references need the window's catalogue (see the release entry).
+
 ## formvis offers the Grok tab · _v2.11.0 (dock-adapter.ts formvisDock return type, tabs, agentStatus; docs/MANUAL.md; .docs/wiki Terminal, Home; terminal-operator sub-skill)
 
 - Kind: feature · logged 2026-12-11.
