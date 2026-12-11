@@ -2,6 +2,12 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## An Antigravity tab can be restarted · _v2.11.0 (services/terminal.py restart)
+
+- Kind: fix · logged 2026-12-11.
+- Why: the dock's restart button on an Antigravity tab answered 409 "The Claude terminal has no shell to restart.": `restart` listed every program kind but `antigravity` (added at 2.4.0 without it), so only the read-only Claude terminal should get that answer.
+- Now: `antigravity` is in the list beside `grok`. The tab starts again with the same words, environment and folder, whose `.agents/mcp_config.json` still holds that tab's entry until it closes. Replaced, quoted exactly: `    if session.kind not in ("shell", "claude", "codex", "cursor", "grok"):`.
+
 ## The interface size is the family's ui_scale, applied as each page loads · _v2.11.0 (src-tauri/src/ui_scale.rs new; src-tauri/src/window_state.rs module doc, restore, carry_zoom new, ui_zoom removed; src-tauri/src/main.rs mod list, invoke_handler, main window's place, on_page_load; src-tauri/build.rs APP_COMMANDS; src-tauri/capabilities/default.json)
 
 - Kind: feature · logged 2026-12-11 · the family's interface size.
