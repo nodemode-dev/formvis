@@ -1456,4 +1456,7 @@ export const srLatn: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis je dodat u meni aplikacija. Možete ga ukloniti sada ili ovo isključiti u bilo kom trenutku u Postavke > Opšte.',
   'Add to the applications menu (AppImage)': 'Dodaj u meni aplikacija (AppImage)',
   'The applications menu entry could not be changed.': 'Stavka u meniju aplikacija nije mogla da se promeni.',
+  'Interface size': 'Veličina interfejsa',
+  'Custom size (%)': 'Prilagođena veličina (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Veličina teksta menja veličinu tekstova interfejsa. Veličina interfejsa zumira ceo prozor, od 50 do 200%; komande za uvećanje i umanjenje interfejsa u meniju Prikaz menjaju je u koracima od 10%.',
 };

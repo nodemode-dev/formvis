@@ -377,4 +377,7 @@ export const id: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis telah ditambahkan ke menu aplikasi Anda. Anda dapat menghapusnya sekarang atau mematikan ini kapan saja di Preferensi > Umum.',
   'Add to the applications menu (AppImage)': 'Tambahkan ke menu aplikasi (AppImage)',
   'The applications menu entry could not be changed.': 'Entri menu aplikasi tidak dapat diubah.',
+  'Interface size': 'Ukuran antarmuka',
+  'Custom size (%)': 'Ukuran khusus (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Ukuran teks menskalakan teks antarmuka. Ukuran antarmuka memperbesar seluruh jendela, dari 50 hingga 200%; perintah perbesar dan perkecil antarmuka di menu Tampilan mengubahnya dengan langkah 10%.',
 };

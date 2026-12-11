@@ -1456,4 +1456,7 @@ export const hu: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'A formvis bekerült az alkalmazások menüjébe. Most eltávolíthatja, vagy bármikor kikapcsolhatja ezt a Beállítások > Általános helyen.',
   'Add to the applications menu (AppImage)': 'Hozzáadás az alkalmazások menüjéhez (AppImage)',
   'The applications menu entry could not be changed.': 'Az alkalmazások menüjének bejegyzését nem sikerült módosítani.',
+  'Interface size': 'Felület mérete',
+  'Custom size (%)': 'Egyéni méret (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'A szövegméret a felület szövegeit méretezi. A felület mérete az egész ablakot nagyítja 50 és 200% között; a Nézet menü felületnagyító és -kicsinyítő parancsai 10%-os lépésekben módosítják.',
 };

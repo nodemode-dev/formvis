@@ -165,7 +165,8 @@ import { AboutDialog, BenchmarkDialog, NewCanvasDialog, OpenDialog, ReportIssueD
 import { HistoryLog } from './ui/history-log';
 import { extraOn, extrasOn, selectionTintOn, setAllExtras, setExtra, setExtras, setSelectionTint } from './ui/view-extras';
 import { installNumberFields } from './ui/number-fields';
-import { CHECKER_CELL, FONT_PREVIEWS, applyPrefs, applyUiFontSize, autoUiScale, checkerPair, DEFAULT_PREFS, loadPrefs, remembered, resendScratch, savePrefs, setShellZoom, updateAtStart, updatePrefs, type Prefs } from './ui/prefs';
+import { CHECKER_CELL, FONT_PREVIEWS, applyPrefs, applyUiFontSize, checkerPair, DEFAULT_PREFS, loadPrefs, remembered, resendScratch, savePrefs, updateAtStart, updatePrefs, type Prefs } from './ui/prefs';
+import { UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, readScale, syncScale, zoomIn, zoomOut, zoomReset } from './ui/ui-scale';
 import { DEFAULT_THEME, OFFERED, THEMES, offeredThemes, readChoice, setTheme } from './ui/themes';
 import { installOptionMemory } from './ui/option-memory';
 import { chooseRenderer, detectedName, gpuStartFailedLastTime, markGpuStarted, markGpuStarting, probeGpu, type GpuProbe } from './gpu/probe';
@@ -470,26 +471,9 @@ export function startApp(): void {
   // Right-to-left layout: the document's direction flips the rail, the dock and the menu bar to the other side.
   const rtl = (): boolean => stored('formvis.rtl') === '1';
   const applyRtl = (): void => { if (document.documentElement.dir !== (rtl() ? 'rtl' : 'ltr')) { document.documentElement.dir = rtl() ? 'rtl' : 'ltr'; window.dispatchEvent(new Event('resize')); } };
-  // Interface zoom: the whole window scaled, kept between runs; the stage measures itself again. The desktop window zooms its web
-  // view through the shell (which also keeps it for the next launch); the browser, and a shell that refuses, use CSS zoom on the root.
-  const UI_ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-  const uiZoom = (): number => { const raw = stored('formvis.uiZoom'); if (raw === 'auto') return autoUiScale(); const n = parseFloat(raw ?? '1'); return UI_ZOOMS.includes(n) ? n : 1; };
-  const cssZoom = (zoom: number): void => { const z = zoom === 1 ? '' : String(zoom); if (document.documentElement.style.zoom !== z) { document.documentElement.style.zoom = z; window.dispatchEvent(new Event('resize')); } };
-  let shellZoomed: Promise<void> = Promise.resolve();
-  const applyUiZoom = (): void => {
-    const tauri = (window as unknown as { __TAURI_INTERNALS__?: { invoke(cmd: string, args: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
-    if (!tauri) { cssZoom(uiZoom()); return; }
-    shellZoomed = shellZoomed.then(async () => {
-      try {
-        const held = Number(await tauri.invoke('ui_zoom', { factor: null })) || 1;
-        setShellZoom(held);
-        const want = uiZoom();
-        if (want !== held) setShellZoom(Number(await tauri.invoke('ui_zoom', { factor: want })) || want);
-        cssZoom(1);
-      } catch { setShellZoom(1); cssZoom(uiZoom()); }
-    });
-  };
-  const stepUiZoom = (by: number): void => { store('formvis.uiZoom', String(UI_ZOOMS[Math.max(0, Math.min(UI_ZOOMS.length - 1, UI_ZOOMS.indexOf(uiZoom()) + by))])); applyUiZoom(); };
+  // Interface size (ui-scale.ts, the family's): the web view's own zoom in the desktop app, CSS zoom on the root in a browser,
+  // kept between runs; the stage measures itself again after a change.
+  document.addEventListener(UI_SCALE_EVENT, () => window.dispatchEvent(new Event('resize')));
   // The pasteboard around the picture: the theme's own, or a fixed grey (View > Pasteboard).
   const PASTEBOARDS: Record<string, string> = { default: '', black: '#000000', dark: '#303030', mid: '#808080', light: '#c8c8c8' };
   const pasteboard = (): string => { const v = stored('formvis.pasteboard') ?? 'default'; return v in PASTEBOARDS ? v : 'default'; };
@@ -512,9 +496,9 @@ export function startApp(): void {
       const fav = loadPrefs().favouriteThemes, at = fav.indexOf(readChoice().theme), next = fav[(at + 1) % fav.length];
       if (next) { setTheme(next); toast(`Theme: ${THEMES[next]?.label ?? next}.`, 'info'); }
     } },
-    { id: 'interface-zoom-in', label: 'Interface Zoom In', keys: ['Alt+Mod+='], run: () => stepUiZoom(1) },
-    { id: 'interface-zoom-out', label: 'Interface Zoom Out', keys: ['Alt+Mod+-'], run: () => stepUiZoom(-1) },
-    { id: 'interface-zoom-reset', label: 'Reset Interface Zoom', keys: ['Alt+Mod+0'], enabled: () => uiZoom() !== 1, run: () => { store('formvis.uiZoom', '1'); applyUiZoom(); } },
+    { id: 'interface-zoom-in', label: 'Interface Zoom In', keys: ['Alt+Mod+='], enabled: () => readScale() < UI_SCALE_MAX, run: () => void zoomIn() },
+    { id: 'interface-zoom-out', label: 'Interface Zoom Out', keys: ['Alt+Mod+-'], enabled: () => readScale() > UI_SCALE_MIN, run: () => void zoomOut() },
+    { id: 'interface-zoom-reset', label: 'Reset Interface Zoom', keys: ['Alt+Mod+0'], enabled: () => readScale() !== 1, run: () => void zoomReset() },
     { id: 'custom-title-bar', label: 'Custom Title Bar', enabled: () => wantsCustomTitleBar(), checked: () => captionButtons.active, run: () => { store('formvis.customTitleBar', captionButtons.active ? '0' : '1'); captionButtons.sync(); } },
     { id: 'menus-in-window', label: 'Menus in Window', enabled: () => '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform), checked: menusInWindow, run: () => { store(MENUS_IN_WINDOW_KEY, menusInWindow() ? '0' : '1'); toast(menusInWindow() ? 'The menus stay in the window from the next start.' : 'The menus go to the menu bar from the next start.', 'info'); } },
     pasteboardCmd('pasteboard-default', 'Pasteboard: Theme Default', 'default'),
@@ -533,11 +517,7 @@ export function startApp(): void {
   applyChromeParts();
   applyPasteboard();
   applyRtl();
-  applyUiZoom();
-  window.addEventListener('formvis:ui-zoom', applyUiZoom);   // Preferences > Interface > Interface Scale
-  // Auto follows the display: a window moved to a screen with another pixel ratio is sized again at once.
-  const watchRatio = (): void => { matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => { if (stored('formvis.uiZoom') === 'auto') applyUiZoom(); watchRatio(); }, { once: true }); };
-  watchRatio();
+  void syncScale();
   applyPrefs(engine, loadPrefs());
   const stage = new Stage(q(root, '.cv-stage'), engine);
   q(root, '.cv-stage').addEventListener('contextmenu', (e) => {

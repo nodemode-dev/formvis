@@ -1456,4 +1456,7 @@ export const nl: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis is toegevoegd aan je toepassingenmenu. Je kunt het nu verwijderen of dit op elk moment uitzetten in Voorkeuren > Algemeen.',
   'Add to the applications menu (AppImage)': 'Toevoegen aan het toepassingenmenu (AppImage)',
   'The applications menu entry could not be changed.': 'Het item in het toepassingenmenu kon niet worden gewijzigd.',
+  'Interface size': 'Interfacegrootte',
+  'Custom size (%)': 'Eigen grootte (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Tekstgrootte schaalt de teksten van de interface. Interfacegrootte zoomt het hele venster, van 50 tot 200%; de opdrachten voor in- en uitzoomen van de interface in het menu Weergave veranderen haar in stappen van 10%.',
 };

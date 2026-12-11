@@ -376,4 +376,7 @@ export const ja: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis をアプリケーションメニューに追加しました。今すぐ削除することも、環境設定 > 一般 でいつでもオフにすることもできます。',
   'Add to the applications menu (AppImage)': 'アプリケーションメニューに追加 (AppImage)',
   'The applications menu entry could not be changed.': 'アプリケーションメニューの項目を変更できませんでした。',
+  'Interface size': 'インターフェイスのサイズ',
+  'Custom size (%)': 'カスタムサイズ (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'テキストサイズはインターフェイスの文字の大きさを変えます。インターフェイスのサイズはウィンドウ全体を 50 から 200% まで拡大縮小し、表示メニューのインターフェイスの拡大と縮小のコマンドで 10% ずつ変更できます。',
 };

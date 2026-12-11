@@ -1456,4 +1456,7 @@ export const cs: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis byl přidán do nabídky aplikací. Můžete ho nyní odebrat nebo to kdykoli vypnout v Předvolby > Obecné.',
   'Add to the applications menu (AppImage)': 'Přidat do nabídky aplikací (AppImage)',
   'The applications menu entry could not be changed.': 'Položku v nabídce aplikací nelze změnit.',
+  'Interface size': 'Velikost rozhraní',
+  'Custom size (%)': 'Vlastní velikost (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Velikost textu mění velikost textů rozhraní. Velikost rozhraní zvětšuje nebo zmenšuje celé okno, od 50 do 200 %; příkazy pro přiblížení a oddálení rozhraní v nabídce Zobrazení ji mění po krocích 10 %.',
 };

@@ -20,6 +20,7 @@ mod reveal;
 mod system_wayland;
 mod text_edit;
 mod traffic_lights;
+mod ui_scale;
 #[cfg(windows)]
 mod win_job;
 mod window_state;
@@ -756,7 +757,8 @@ fn main() {
             desktop_entry_set,
             note_recent_document,
             display::display_profile,
-            window_state::ui_zoom,
+            ui_scale::ui_scale_get,
+            ui_scale::ui_scale_set,
             traffic_lights::set_window_title,
             reveal::app_ready,
             text_edit::text_edit,
@@ -881,7 +883,8 @@ fn main() {
                         } else {
                             format!("http://127.0.0.1:{port}")
                         };
-                        let place = window_state::load(&handle);
+                        let mut place = window_state::load(&handle);
+                        window_state::carry_zoom(&handle, &mut place);
                         let (width, height) = if place.width > 0.0 {
                             (place.width, place.height)
                         } else {
@@ -933,6 +936,7 @@ fn main() {
                             .title_bar_style(tauri::TitleBarStyle::Overlay)
                             .hidden_title(true);
                         let builder = builder.on_page_load(|window, payload| {
+                            ui_scale::apply(window.as_ref());
                             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                                 traffic_lights::place(&window.as_ref().window());
                             }

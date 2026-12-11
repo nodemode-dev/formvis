@@ -376,4 +376,7 @@ export const ar: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'تمت إضافة formvis إلى قائمة التطبيقات. يمكنك إزالته الآن أو إيقاف ذلك في أي وقت من التفضيلات > عام.',
   'Add to the applications menu (AppImage)': 'إضافة إلى قائمة التطبيقات (AppImage)',
   'The applications menu entry could not be changed.': 'تعذّر تغيير إدخال قائمة التطبيقات.',
+  'Interface size': 'حجم الواجهة',
+  'Custom size (%)': 'حجم مخصص (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'يغيّر حجم النص حجمَ نصوص الواجهة. يكبّر حجم الواجهة النافذة كلها أو يصغّرها، من 50 إلى 200%؛ وتغيّره أوامر تكبير الواجهة وتصغيرها في قائمة عرض بخطوات قدرها 10%.',
 };

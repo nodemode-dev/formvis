@@ -1456,4 +1456,7 @@ export const el: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'Το formvis προστέθηκε στο μενού εφαρμογών σας. Μπορείτε να το αφαιρέσετε τώρα ή να το απενεργοποιήσετε οποιαδήποτε στιγμή στις Προτιμήσεις > Γενικά.',
   'Add to the applications menu (AppImage)': 'Προσθήκη στο μενού εφαρμογών (AppImage)',
   'The applications menu entry could not be changed.': 'Δεν ήταν δυνατή η αλλαγή της καταχώρισης στο μενού εφαρμογών.',
+  'Interface size': 'Μέγεθος διεπαφής',
+  'Custom size (%)': 'Προσαρμοσμένο μέγεθος (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Το μέγεθος κειμένου κλιμακώνει τα κείμενα της διεπαφής. Το μέγεθος διεπαφής μεγεθύνει όλο το παράθυρο, από 50 έως 200%· οι εντολές μεγέθυνσης και σμίκρυνσης της διεπαφής στο μενού Προβολή το αλλάζουν ανά 10%.',
 };

@@ -1456,4 +1456,7 @@ export const ru: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis добавлен в меню приложений. Его можно удалить сейчас или отключить это в любое время в разделе Установки > Основные.',
   'Add to the applications menu (AppImage)': 'Добавить в меню приложений (AppImage)',
   'The applications menu entry could not be changed.': 'Не удалось изменить пункт в меню приложений.',
+  'Interface size': 'Размер интерфейса',
+  'Custom size (%)': 'Свой размер (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Размер текста меняет размер надписей интерфейса. Размер интерфейса масштабирует всё окно, от 50 до 200%; команды увеличения и уменьшения интерфейса в меню Просмотр меняют его шагами по 10%.',
 };

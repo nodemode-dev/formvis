@@ -377,4 +377,7 @@ export const zhTW: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis 已加入你的應用程式選單。你可以現在移除它，或隨時在 偏好設定 > 一般 中關閉此功能。',
   'Add to the applications menu (AppImage)': '加入應用程式選單 (AppImage)',
   'The applications menu entry could not be changed.': '無法變更應用程式選單中的項目。',
+  'Interface size': '介面大小',
+  'Custom size (%)': '自訂大小 (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': '文字大小縮放介面上的文字。介面大小縮放整個視窗，範圍為 50% 到 200%；檢視選單中的介面放大與縮小命令以 10% 為一步變更它。',
 };

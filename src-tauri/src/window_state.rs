@@ -1,5 +1,6 @@
-//! The main window between launches: its size, position and maximised state, and the interface zoom the page asked for,
-//! kept in window.json in the app's config folder; and, on Linux and macOS, the recovery of its web view after the renderer crashed.
+//! The main window between launches: its size, position and maximised state, kept in window.json in the app's config folder
+//! (with the interface zoom of a formvis before 2.11.0, carried once into ui_scale); and, on Linux and macOS, the recovery of its
+//! web view after the renderer crashed.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -82,13 +83,27 @@ pub fn load(handle: &tauri::AppHandle) -> Place {
     place
 }
 
-/// Maximises the new window and zooms its web view the way the last run left them.
+/// Maximises the new window the way the last run left it. Its zoom is the interface size (ui_scale), applied as each page loads.
 pub fn restore(window: &tauri::WebviewWindow, place: &Place) {
     if place.maximized {
         let _ = window.maximize();
     }
-    if place.zoom > 0.0 && (place.zoom - 1.0).abs() > 1e-6 {
-        let _ = window.set_zoom(place.zoom);
+}
+
+/// Once, before the window is built: an interface zoom kept by a formvis before 2.11.0 becomes the interface size, unless one is
+/// already kept, and is then forgotten here, so only one of the two ever applies.
+pub fn carry_zoom(handle: &tauri::AppHandle, place: &mut Place) {
+    if place.zoom <= 0.0 {
+        return;
+    }
+    let had = handle.path().app_config_dir().ok().is_some_and(|dir| dir.join("ui-scale.json").exists());
+    if !had && (place.zoom - 1.0).abs() > 1e-6 {
+        let _ = crate::ui_scale::ui_scale_set(handle.clone(), place.zoom);
+    }
+    place.zoom = 0.0;
+    if let Ok(mut kept) = handle.state::<Memory>().0.lock() {
+        kept.place.zoom = 0.0;
+        write(handle, &kept.place);
     }
 }
 
@@ -134,31 +149,6 @@ pub fn track(window: &tauri::Window, event: &WindowEvent) {
         WindowEvent::Destroyed => flush(window.app_handle()),
         _ => {}
     }
-}
-
-/// Preferences > Interface > Interface Scale for the desktop window: the page asks for a factor and the web view is zoomed to
-/// it, kept for the next launch; with no factor it only reads the zoom in effect. The page divides that zoom out of its pixel
-/// ratio, so Auto does not follow its own change.
-#[tauri::command]
-pub fn ui_zoom(window: tauri::WebviewWindow, memory: tauri::State<Memory>, factor: Option<f64>) -> Result<f64, String> {
-    let busy = || "the window state is busy".to_string();
-    let current = {
-        let kept = memory.0.lock().map_err(|_| busy())?;
-        if kept.place.zoom > 0.0 {
-            kept.place.zoom
-        } else {
-            1.0
-        }
-    };
-    let Some(asked) = factor else { return Ok(current) };
-    let asked = asked.clamp(ZOOM_RANGE.0, ZOOM_RANGE.1);
-    if (asked - current).abs() > 1e-6 {
-        window.set_zoom(asked).map_err(|err| err.to_string())?;
-        let mut kept = memory.0.lock().map_err(|_| busy())?;
-        kept.place.zoom = asked;
-        write(window.app_handle(), &kept.place);
-    }
-    Ok(asked)
 }
 
 const CRASH_WINDOW: Duration = Duration::from_secs(120);

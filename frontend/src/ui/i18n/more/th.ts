@@ -377,4 +377,7 @@ export const th: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'เพิ่ม formvis ลงในเมนูแอปพลิเคชันแล้ว คุณสามารถเอาออกได้ตอนนี้ หรือปิดการทำงานนี้ได้ทุกเมื่อที่ ค่ากำหนด > ทั่วไป',
   'Add to the applications menu (AppImage)': 'เพิ่มลงในเมนูแอปพลิเคชัน (AppImage)',
   'The applications menu entry could not be changed.': 'ไม่สามารถเปลี่ยนรายการในเมนูแอปพลิเคชันได้',
+  'Interface size': 'ขนาดอินเทอร์เฟซ',
+  'Custom size (%)': 'ขนาดกำหนดเอง (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'ขนาดข้อความปรับขนาดตัวอักษรของอินเทอร์เฟซ ขนาดอินเทอร์เฟซซูมทั้งหน้าต่าง ตั้งแต่ 50 ถึง 200% คำสั่งขยายและย่ออินเทอร์เฟซในเมนูมุมมองจะเปลี่ยนครั้งละ 10%',
 };

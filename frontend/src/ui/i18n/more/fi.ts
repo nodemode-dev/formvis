@@ -1456,4 +1456,7 @@ export const fi: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis lisättiin sovellusvalikkoosi. Voit poistaa sen nyt tai ottaa tämän pois käytöstä milloin tahansa kohdassa Asetukset > Yleiset.',
   'Add to the applications menu (AppImage)': 'Lisää sovellusvalikkoon (AppImage)',
   'The applications menu entry could not be changed.': 'Sovellusvalikon kohdetta ei voitu muuttaa.',
+  'Interface size': 'Käyttöliittymän koko',
+  'Custom size (%)': 'Oma koko (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Tekstin koko skaalaa käyttöliittymän tekstit. Käyttöliittymän koko zoomaa koko ikkunaa 50–200 %; Näytä-valikon käyttöliittymän lähennys- ja loitonnuskomennot muuttavat sitä 10 %:n askelin.',
 };

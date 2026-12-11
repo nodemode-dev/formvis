@@ -1456,4 +1456,7 @@ export const ptBR: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'O formvis foi adicionado ao seu menu de aplicativos. Você pode removê-lo agora ou desativar isso a qualquer momento em Preferências > Geral.',
   'Add to the applications menu (AppImage)': 'Adicionar ao menu de aplicativos (AppImage)',
   'The applications menu entry could not be changed.': 'Não foi possível alterar a entrada do menu de aplicativos.',
+  'Interface size': 'Tamanho da interface',
+  'Custom size (%)': 'Tamanho personalizado (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'O tamanho do texto ajusta os textos da interface. O tamanho da interface amplia a janela inteira, de 50 a 200%; os comandos de ampliar e reduzir a interface do menu Exibir o mudam em passos de 10%.',
 };

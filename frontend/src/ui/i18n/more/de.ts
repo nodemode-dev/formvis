@@ -1456,4 +1456,7 @@ export const de: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis wurde Ihrem Anwendungsmenü hinzugefügt. Sie können es jetzt entfernen oder dies jederzeit unter Voreinstellungen > Allgemein ausschalten.',
   'Add to the applications menu (AppImage)': 'Zum Anwendungsmenü hinzufügen (AppImage)',
   'The applications menu entry could not be changed.': 'Der Eintrag im Anwendungsmenü konnte nicht geändert werden.',
+  'Interface size': 'Oberflächengröße',
+  'Custom size (%)': 'Eigene Größe (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Die Textgröße skaliert die Texte der Oberfläche. Die Oberflächengröße zoomt das ganze Fenster, von 50 bis 200 %; Ansicht > Oberfläche vergrößern und verkleinern ändern sie in Schritten von 10 %.',
 };

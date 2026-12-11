@@ -376,4 +376,7 @@ export const vi: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis đã được thêm vào menu ứng dụng của bạn. Bạn có thể gỡ nó ngay bây giờ hoặc tắt tính năng này bất cứ lúc nào trong Tùy chọn > Chung.',
   'Add to the applications menu (AppImage)': 'Thêm vào menu ứng dụng (AppImage)',
   'The applications menu entry could not be changed.': 'Không thể thay đổi mục trong menu ứng dụng.',
+  'Interface size': 'Kích thước giao diện',
+  'Custom size (%)': 'Kích thước tùy chỉnh (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Cỡ chữ thay đổi kích thước chữ của giao diện. Kích thước giao diện phóng to cả cửa sổ, từ 50 đến 200%; các lệnh phóng to và thu nhỏ giao diện trong menu Xem thay đổi nó theo từng bước 10%.',
 };

@@ -1456,4 +1456,7 @@ export const sv: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis har lagts till i programmenyn. Du kan ta bort det nu eller stänga av detta när som helst under Inställningar > Allmänt.',
   'Add to the applications menu (AppImage)': 'Lägg till i programmenyn (AppImage)',
   'The applications menu entry could not be changed.': 'Posten i programmenyn kunde inte ändras.',
+  'Interface size': 'Gränssnittsstorlek',
+  'Custom size (%)': 'Egen storlek (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Textstorlek skalar gränssnittets texter. Gränssnittsstorlek zoomar hela fönstret, från 50 till 200 %; Visa-menyns kommandon för att zooma in och ut gränssnittet ändrar den i steg om 10 %.',
 };

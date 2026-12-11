@@ -390,4 +390,7 @@ export const hi: Record<string, string> = {
   'formvis was added to your applications menu. You can remove it now or turn this off at any time in Preferences > General.': 'formvis को आपके ऐप्लिकेशन मेनू में जोड़ दिया गया है। आप इसे अभी हटा सकते हैं या किसी भी समय प्राथमिकताएँ > सामान्य में इसे बंद कर सकते हैं।',
   'Add to the applications menu (AppImage)': 'ऐप्लिकेशन मेनू में जोड़ें (AppImage)',
   'The applications menu entry could not be changed.': 'ऐप्लिकेशन मेनू की प्रविष्टि बदली नहीं जा सकी।',
+  'Interface size': 'इंटरफ़ेस आकार',
+  'Custom size (%)': 'कस्टम आकार (%)',
+  'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'टेक्स्ट आकार इंटरफ़ेस के टेक्स्ट को छोटा-बड़ा करता है। इंटरफ़ेस आकार पूरी विंडो को 50 से 200% तक ज़ूम करता है; देखें मेनू के इंटरफ़ेस ज़ूम इन और ज़ूम आउट कमांड इसे 10% के चरणों में बदलते हैं।',
 };

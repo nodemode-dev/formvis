@@ -2,6 +2,14 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The interface size is the family's ui_scale, applied as each page loads · _v2.11.0 (src-tauri/src/ui_scale.rs new; src-tauri/src/window_state.rs module doc, restore, carry_zoom new, ui_zoom removed; src-tauri/src/main.rs mod list, invoke_handler, main window's place, on_page_load; src-tauri/build.rs APP_COMMANDS; src-tauri/capabilities/default.json)
+
+- Kind: feature · logged 2026-12-11 · the family's interface size.
+- Why: formvis had its own interface zoom (`ui_zoom`, kept as `zoom` in window.json and set after the window was built). The family's is one file in every app, kept in `ui-scale.json` in the config folder and set on the web view as each page loads, so a reload or a second window gets it too.
+- Now: `ui_scale.rs` is the family file byte for byte; `ui_scale_get` and `ui_scale_set` are registered, in `APP_COMMANDS` and allowed, with `core:webview:allow-set-webview-zoom`; the main window's `on_page_load` calls `ui_scale::apply` before its own work. `carry_zoom` runs once before the window is built: a `zoom` kept by an earlier formvis becomes `ui-scale.json` when there is none yet, and is then set to 0 in window.json, so the two never both apply. `restore` no longer zooms.
+- Removed, quoted in full: the command `ui_zoom(window: tauri::WebviewWindow, memory: tauri::State<Memory>, factor: Option<f64>) -> Result<f64, String>`, which read `kept.place.zoom` (1.0 when 0), returned it with no factor, and otherwise clamped the factor to `ZOOM_RANGE`, called `window.set_zoom(asked)`, kept it in `kept.place.zoom` and wrote window.json; and in `restore`: `    if place.zoom > 0.0 && (place.zoom - 1.0).abs() > 1e-6 {` / `        let _ = window.set_zoom(place.zoom);` / `    }`. Its build.rs name `"ui_zoom"` and capability `"allow-ui-zoom"` went with it.
+- Seen: `cargo check` of src-tauri on Linux, no warnings. Not run: the desktop window (the desktop e2e tests now read `ui-scale.json`).
+
 ## The AppImage adds itself to the applications menu and says so once · _v2.11.0 (src-tauri/src/integration.rs Outcome, DesktopEntry, Status, declined, sync, status, set_enabled new, first_run removed; src-tauri/src/main.rs desktop_entry_status, desktop_entry_set new, builder manage, invoke_handler, setup; src-tauri/build.rs APP_COMMANDS; src-tauri/capabilities/default.json)
 
 - Kind: feature · logged 2026-12-11 · the family's Linux menu entry.
