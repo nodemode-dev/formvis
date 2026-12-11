@@ -35,7 +35,7 @@ usage: ./formvis [command] [options]
   headless [--url URL]  a window with no screen (Playwright's Chromium) so document commands, the CLI and MCP run without a visible window; stays until Ctrl-C
   cli list|describe|run|process|batch|droplet|info|convert|jobs|extensions|serve|version  the command catalogue of the open window: list [text], describe <id>, run <id> key=value ...; process <files|folder> --action NAME (file in, file out); droplet <action> (a script to drop files onto); info <file> and convert <in> <out> need only the engine; jobs list|cancel; serve (JSON lines on stdin and stdout); each takes --help
   version             the version and build (also --version)
-  agents install|sync  set up Claude Code, Codex and Cursor for editing in plain language (install), or refresh every skill and its generated references (sync [--check])
+  agents install|sync  set up Claude Code, Codex, Cursor, Antigravity and Grok for editing in plain language (install), or refresh every skill and its generated references (sync [--check])
   clean [--all]       remove build output (--all also venv and node_modules)
   help                this text
 EOF

@@ -6,12 +6,14 @@
                             agents/manifest.json for the family spec),
                             mirror every skill under .claude/skills to .agents/skills (Codex, Cursor) and check the
                             skill files against the upload gates; --check: exit 1 if anything drifted or fails
-  install [--user] [--dry-run] [claude|codex|cursor|antigravity ...]
+  install [--user] [--dry-run] [claude|codex|cursor|antigravity|grok ...]
                             set them up for this user account (all by default; --user says so): the MCP server
                             (./formvis mcp at this folder's absolute path; Claude Code's user scope when the claude
                             command is on the path) and every skill; files backed up before changing; running
                             it again changes nothing. Antigravity gets the MCP server only, in
-                            ~/.gemini/config/mcp_config.json; a server named formvis that formvis did not write is left alone
+                            ~/.gemini/config/mcp_config.json; Grok gets [mcp_servers.formvis] in ~/.grok/config.toml
+                            ($GROK_HOME/config.toml when set) and the skills in ~/.agents/skills; a server named
+                            formvis that formvis did not write is left alone
 """
 from __future__ import annotations
 
@@ -455,6 +457,31 @@ def install_antigravity(home: Path, dry: bool, said: list) -> None:
             os.replace(part, cfg)
 
 
+def install_grok(home: Path, dry: bool, said: list) -> None:
+    """Grok (xAI's Grok Build, the `grok` command): its user config is $GROK_HOME/config.toml, else ~/.grok/config.toml,
+    with one [mcp_servers.<name>] table per server (command, args, startup_timeout_sec, tool_timeout_sec), the form
+    docs.grok.com/build/features/mcp-servers gives. It reads user skills from ~/.agents/skills, as Codex does."""
+    said.append("Grok:")
+    cfg = Path(os.environ.get("GROK_HOME") or home / ".grok") / "config.toml"
+    block = f'[mcp_servers.formvis]\ncommand = {json.dumps(LAUNCH, ensure_ascii=False)}\nargs = {json.dumps(ARGS, ensure_ascii=False)}\nstartup_timeout_sec = 90\ntool_timeout_sec = 600\n'
+    text = cfg.read_text(encoding="utf-8") if cfg.exists() else ""
+    found = re.search(r"(?ms)^\[mcp_servers\.formvis\]\n.*?(?=^\[|\Z)", text)
+    if found and found.group(0).strip() == block.strip():
+        said.append(f"  MCP server formvis already in {cfg}")
+    elif found and f"args = {json.dumps(ARGS, ensure_ascii=False)}" not in found.group(0):
+        said.append(f"  {cfg} has a server named formvis that formvis did not write; left alone")
+    else:
+        said.append(f"  MCP server formvis -> {cfg}")
+        if not dry:
+            _backup(cfg, dry)
+            cfg.parent.mkdir(parents=True, exist_ok=True)
+            new = text[:found.start()] + block + "\n" + text[found.end():] if found else (text.rstrip("\n") + "\n\n" if text.strip() else "") + block
+            part = cfg.with_name(cfg.name + f".part-{os.getpid()}")
+            part.write_text(new, encoding="utf-8")
+            os.replace(part, cfg)
+    _copy_skill(home / ".agents" / "skills", dry, said)   # Grok reads ~/.agents/skills
+
+
 def main(argv: list[str]) -> int:
     cmd = argv[0] if argv else "install"
     rest = argv[1:]
@@ -466,14 +493,14 @@ def main(argv: list[str]) -> int:
         if unknown:
             print(f"agents: unknown option {', '.join(unknown)} (--user or --dry-run)", file=sys.stderr)
             return 2
-        which = [a for a in rest if not a.startswith("--")] or ["claude", "codex", "cursor", "antigravity"]
-        bad = [w for w in which if w not in ("claude", "codex", "cursor", "antigravity")]
+        which = [a for a in rest if not a.startswith("--")] or ["claude", "codex", "cursor", "antigravity", "grok"]
+        bad = [w for w in which if w not in ("claude", "codex", "cursor", "antigravity", "grok")]
         if bad:
-            print(f"agents: unknown client {', '.join(bad)} (claude, codex, cursor or antigravity)", file=sys.stderr)
+            print(f"agents: unknown client {', '.join(bad)} (claude, codex, cursor, antigravity or grok)", file=sys.stderr)
             return 2
         home, said = Path(os.environ.get("HOME", str(Path.home()))), []
         for w in which:
-            {"claude": install_claude, "codex": install_codex, "cursor": install_cursor, "antigravity": install_antigravity}[w](home, dry, said)
+            {"claude": install_claude, "codex": install_codex, "cursor": install_cursor, "antigravity": install_antigravity, "grok": install_grok}[w](home, dry, said)
         print(("Would do (dry run):\n" if dry else "") + "\n".join(said))
         if not dry:
             print("\nRestart the clients. The first edit asks you once, in the formvis window, to allow outside agents.")
