@@ -2,6 +2,101 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.11.1 · _v2.11.1 (version sites)
+
+- Kind: release · logged 2026-12-11. The three changes below (issue 51 and the two found on 2026-12-11 01:52 EST). The demos are not rebuilt at this version. Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.11.0",
+frontend/package-lock.json (root):  "version": "2.11.0",
+frontend/package-lock.json (packages[""]):      "version": "2.11.0",
+frontend/src/version.ts: export const VERSION = '2.11.0';
+README.md:   <img alt="version 2.11.0" src="https://img.shields.io/badge/version-2.11.0-eef0f4?style=flat-square">
+README.md:   <img alt="Status: Live - v2.11.0" src="https://img.shields.io/badge/status-Live%20--%20v2.11.0-2ea043?style=flat-square">
+```
+
+## Brush Settings in two columns, with section switches and locks · _v2.11.1 (ui/panels/brush-settings.ts BrushSettingsDialog constructor, choose new, grids new, sync, show; engine/brush-dynamics.ts BrushShape.off new, mergeShape, defaultShape, paintedShape new; engine/stroke.ts setShape; ui/brush-stroke-preview.ts previewOfEngine, drawBrushTip new; ui/panels/new-brush-preset-dialog.ts create; styles/dialogs.css .cv-bs-*)
+
+- Kind: feature · logged 2026-12-11 · issue 51 (the owner's reference: a section list with switches and locks, the presets on the tip page, the preview at the foot).
+- The dialog is a frame (`.cv-bs`): the section list (`.cv-bs-nav`), the pages (`.cv-bs-pages`, one `section.cv-bs-page` per section, hidden but the chosen one) and the preview strip (`.cv-bs-foot`). `heading` now makes a section's row and page instead of an `h3` and a Lock check box; its switch and lock live in the row. All pages are built in the constructor; `choose` only sets `hidden`, `is-active` and `aria-current`. The dialog has a fixed height (`min(680px, 100vh - 64px)`), so a change of section never resizes it. The chosen section is kept under Brush Settings > section.
+- `BrushShape.off` lists sections switched off that had no switch of their own (shapeDynamics, scattering). `paintedShape` lays their defaults over the shape; `Stroke.setShape`, `previewOfEngine` and New Brush Preset paint with it, so the values stay and the stroke ignores them. `mergeShape` takes a section out of `off` when the patch sets any of its keys and the section is not held: a preset that uses scattering, or Reset, switches it on again, and a locked section keeps its state.
+- Noise and Wet Edges are two sections with locks `noise` and `wetEdges` (SECTION_KEYS had both; the old heading locked only `noise`). Build-up's switch is the Airbrush. Smoothing and Pen Pressure Curve have no switch and no lock, as before.
+- The presets (`presets`, twice: Brushes in full, Brush Tip Shape in a 204 px box) are rebuilt only when the list's ids, folders, names or sizes change; a folder opens in place; tips are drawn (`drawBrushTip`) only for a new list or a new text colour. An `options` event while the dialog is open syncs it at most once a frame (`sliderRow.set` leaves a focused number field alone).
+- New strings fall back to English in the other languages until their tables are filled: `Brushes` (already in some), `on`, `Lock`, `keep its settings when a preset is chosen or Reset is pressed`, `{n} preset`, `{n} presets`, `Flip`, and the three notes on Brush Pose, Noise, Wet Edges and Build-up.
+- Verified: `npx tsc --noEmit` clean; `npx vitest run` 301 passed; Playwright in Chromium at 4x CPU and a throttled network: every section chosen, Scattering off and on, a lock, two preset tiles: one dialog box on every frame, 0 nodes added or removed. Removed, quoted exactly:
+
+```text
+engine/brush-dynamics.ts mergeShape:    for (const k of keys) if (k in src) out[k] = src[k];
+engine/brush-dynamics.ts defaultShape:  sizeControl: 'off', minDiameter: 0, tiltScale: 100, flipXJitter: false, flipYJitter: false, projection: false,
+engine/stroke.ts: import { UPRIGHT, computeOption, shapeActive, symmetryPoints, type BrushSymmetry, type BrushDynamics, type BrushShape, type PenPose } from './brush-dynamics';
+styles/dialogs.css: .cv-scrim-brushset .cv-field.cv-field { grid-template-columns: 188px minmax(0, 1fr); }
+ui/brush-stroke-preview.ts: import type { BrushPreset, BrushShape } from '../engine/brush-dynamics';
+ui/brush-stroke-preview.ts: export const previewOfEngine = (e: Engine): PreviewBrush => ({ ...e.brush, shape: e.brushShape, angle: e.brushShape.angle, roundness: e.brushShape.roundness, spacing: e.brushShape.spacing });
+ui/panels/new-brush-preset-dialog.ts: import { noDynamics, type BrushPreset, type BrushShape } from '../../engine/brush-dynamics';
+ui/panels/new-brush-preset-dialog.ts:     const { locks: _locks, protectTexture: _protect, pose: _pose, ...rest } = structuredClone(e.brushShape) as BrushShape;
+ui/panels/brush-settings.ts:
+import { defaultShape, mergeShape, type BrushShape } from '../../engine/brush-dynamics';
+import { drawBrushStroke, previewOfEngine } from '../brush-stroke-preview';
+import { el } from '../dom';
+ *  back to the plain round brush. */
+    super('Brush Settings', 520);
+    const slide = (label: string, min: number, max: number, step: number, read: () => number, write: (v: number) => void): void => {
+      const r = sliderRow(label, min, max, step, write);
+      this.body.append(r.el);   (in slide, pick and check)
+    // A section's heading and its lock: a locked section keeps its values when a preset is chosen or Reset is pressed.
+    const heading = (t: string, sec?: string): void => {
+      this.body.append(el(`<h3 class="cv-prefs-sub">${t}</h3>`));
+      if (sec) check(`Lock ${t}`, () => (s().locks ?? []).includes(sec), (on) => put({ locks: [...(s().locks ?? []).filter((x) => x !== sec), ...(on ? [sec] : [])] }));
+    // A stroke drawn with the brush as it is set, redrawn in place after any change in the dialog.
+    const live = el<HTMLCanvasElement>('<canvas class="cv-brush-live" width="400" height="84" aria-label="Brush preview" style="display:block;width:100%;max-width:400px;height:84px;color:var(--text-primary);border:1px solid var(--border-color);border-radius:var(--radius-sm);background:var(--bg-primary)"></canvas>');
+    this.body.append(live);
+    this.redraw = (): void => { if (queued) return; queued = requestAnimationFrame(() => { queued = 0; drawBrushStroke(live, previewOfEngine(this.engine)); }); };
+    heading('Brush Tip Shape', 'tip');
+    check('Flip X', () => !!s().flipX, (on) => put({ flipX: on }));
+    check('Flip Y', () => !!s().flipY, (on) => put({ flipY: on }));
+    check('Spacing', () => s().spacing !== null, (on) => put({ spacing: on ? 25 : null }));
+    slide('Spacing (% of diameter)', 1, 1000, 1, () => s().spacing ?? 25, (v) => put({ spacing: v }));
+    heading('Shape Dynamics', 'shapeDynamics');
+    heading('Scattering', 'scattering');
+    heading('Texture', 'texture');
+    check('Texture',() => s().texture.on, (v) => put({ texture: { ...s().texture, on: v, pattern: s().texture.pattern || allPatterns()[0]?.id || '' } }));
+    this.body.append(patternRow.el);
+    heading('Dual Brush', 'dual');
+    check('Dual Brush', () => du().on, (v) => putDual({ on: v }));
+    heading('Color Dynamics', 'color');
+    check('Color Dynamics', () => cd().on, (v) => put({ color: { ...cd(), on: v } }));
+    heading('Transfer', 'transfer');
+    check('Transfer', () => tr().on, (v) => put({ transfer: { ...tr(), on: v } }));
+    heading('Brush Pose', 'pose');
+    check('Brush Pose (hold the pen at fixed values)', () => po().on, (v) => putPose({ on: v }));
+    heading('Smoothing');
+    heading('Build-up');
+    check('Airbrush (paint builds up while the pointer rests)', () => airbrushState.on, (v) => { airbrushState.on = v; this.engine.emit('options', null); });
+    slide('Build-up Interval (ms between dabs)', 10, 500, 1, () => airbrushState.interval, (v) => { airbrushState.interval = v; this.engine.emit('options', null); });   (moved above Smoothing)
+    heading('Noise and Wet Edges', 'noise');
+    check('Noise', () => !!s().noise, (v) => put({ noise: v }));
+    check('Wet Edges', () => !!s().wetEdges, (v) => put({ wetEdges: v }));
+    heading('Pen Pressure Curve');
+    this.body.append(curve.el);
+  private sync(): void { for (const r of this.rows) r.sync(); this.redraw(); }
+    this.open();
+```
+
+## The title row narrows step by step · _v2.11.1 (ui/titlebar-fit.ts new, fitTitlebar; ui/titlebar-tools.ts TitleTools constructor; app.ts after CaptionButtons; styles/shell.css .cv-titlebar[data-fit], .cv-tb-app.is-crowded)
+
+- Kind: fix · logged 2026-12-11 · found 2026-12-11 01:52 EST (shell.css:379).
+- Why: the row's parts are auto columns, so at 980 CSS px the title tools ended at 1046 and were cut off; the media queries that hide the centred title read the window's own pixels, so under the browser's CSS zoom at 150% they let "formvis 2026" sit over the menus, and they assumed English menus.
+- Now: `fitTitlebar` watches the row, the menus and the tools with one ResizeObserver; it resets `data-fit`, raises it one step at a time while the tools end past the row's content edge (rects scaled by width over offsetWidth, so the zoom cancels), and marks `.cv-tb-app` `is-crowded` (visibility hidden) when it comes within 12 px of the menus, the document name or the zoom group. The media queries stay; they only hide sooner. Steps: 1 workspace list 112 px, 2 `.cv-tt-theme`, 3 `.cv-tt-search`, 4 `.cv-tt-dock` (both), 5 the workspace list, 6 the menu bar scrolls.
+- Verified: Playwright at 980 and 1100 and 1400 (100%), 1575 (150%), 1960 and 980 (200%), measured and looked at. Not run: Tauri's own zoom. Removed, quoted exactly:
+
+```text
+ui/titlebar-tools.ts:
+    const theme = el<HTMLButtonElement>('<button class="cv-tt-btn" type="button" title="Light or dark" aria-label="Light or dark"></button>');
+    const search = el<HTMLButtonElement>(`<button class="cv-tt-btn" type="button" title="Search commands" aria-label="Search commands">${icon('search', 16)}</button>`);
+    const claude = el<HTMLButtonElement>(`<button class="cv-tt-btn" type="button" title="${t('Claude Code')}" aria-label="${t('Claude Code')}" aria-pressed="false">${icon('agent', 16)}</button>`);
+    const shell = el<HTMLButtonElement>(`<button class="cv-tt-btn" type="button" title="${t('Show Terminal')}" aria-label="${t('Show Terminal')}" aria-pressed="false">${icon('terminal', 16)}</button>`);
+```
+
 ## Release 2.11.0 · _v2.11.0 (version sites; demo/, demos/retouch, demos/design rebuilt)
 
 - The window's changes of this release are the entries below (backend/HASHOUT_LOG.md, Release 2.11.0, has the list). The three demos are rebuilt at this version (`npm run demo`, `npm run demos`). Version lines replaced, quoted exactly:

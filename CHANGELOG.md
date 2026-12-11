@@ -4,6 +4,25 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.11.1 · 2026-12-11
+
+Brush Settings in two columns, a title row that fits every window, and Grok set up by `./formvis agents install`.
+
+### Added
+
+- Brush Settings (Window > Brush Settings, F5) lists its sections on the left, each with an on switch and a lock, and shows the chosen section's settings on the right, with the stroke preview along the bottom. Brushes, at the top of the list, shows every preset by folder; Brush Tip Shape starts with the same presets as tiles, then Size, Hardness, Flip X and Flip Y, Angle, Roundness and Spacing.
+- Shape Dynamics and Scattering can be switched off like the other sections: their settings are kept and the brush paints as if they were not set. Choosing a preset that uses them, or Reset, switches them on again; a locked section stays as it is.
+- `./formvis agents install` sets Grok up for your account too: formvis's MCP server in `~/.grok/config.toml` (or `$GROK_HOME/config.toml`) and the skills in `~/.agents/skills`. `./formvis agents install grok` sets up Grok alone. An entry named formvis that something else wrote is left alone and reported.
+
+### Changed
+
+- Noise and Wet Edges are two sections in Brush Settings, each with its own lock. Before, they shared one, and the lock kept only Noise.
+- The dialog keeps one size while you move between sections, and follows the brush when it is changed elsewhere while it is open.
+
+### Fixed
+
+- The title row fits a narrow window and a large interface size. In a 980 pixel window, or at 150% in a window under about 1575 pixels, the workspace list and the lock were cut off at the right and the centred "formvis 2026" ran over the Plugins and Extensions menus. Now, as the row narrows, the workspace list gets narrower, then the light or dark button, command search, the Claude Code and terminal buttons and the workspace list give way in turn (all of them are also in the menus), and the centred title shows only where it clears the menus and the buttons, in every language.
+
 ## 2.11.0 · 2026-12-11
 
 The FormAI family release: Grok is the fifth agent program, any missing one installs with one click, Claude Code and the shell start on Windows when a path has a space or a prompt has a special character, the AppImage joins the applications menu, the interface size goes from 50 to 200%, and new users start on the family's FORM-DARK theme.

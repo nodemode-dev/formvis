@@ -2,6 +2,40 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.11.1 · _v2.11.1 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
+
+- Kind: release · logged 2026-12-11 · issue 51 (Brush Settings), the title row and Grok's user-level entry (frontend/HASHOUT_LOG.md has the window's two). The CHANGELOG has a 2.11.1 section; the metainfo lists 2.11.1. Version lines replaced, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.11.0"
+src-tauri/Cargo.toml: version = "2.11.0"
+src-tauri/Cargo.lock (formvis): version = "2.11.0"
+src-tauri/tauri.conf.json:  "version": "2.11.0",
+```
+
+## ./formvis agents install sets Grok up · _v2.11.1 (setup/agents.py install_grok new, main, module doc; backend/formvis_engine.py run_agents; formvis help line; AGENTS.md, .docs/wiki/Agents.md, docs/MANUAL.md, formvis-driving SKILL.md and terminal SUB-SKILL.md, formvis-editing SKILL.md and their .agents mirrors)
+
+- Kind: fix · logged 2026-12-11 · found 2026-12-11 01:52 EST (setup/agents.py:469; "needs Grok's user config location and format confirmed").
+- Confirmed from xAI's own pages (docs.grok.com/build/features/mcp-servers and build/settings): Grok Build's user config is `~/.grok/config.toml`, or `$GROK_HOME/config.toml`; a stdio server is a `[mcp_servers.<name>]` table with `command`, `args`, and optional `env`, `startup_timeout_sec` (default 30) and `tool_timeout_sec`; user skills are read from `~/.grok/skills` and `~/.agents/skills`. Grok also reads `~/.claude.json` and project `.mcp.json` below `config.toml`, so a user scope Claude Code entry was already visible to it when Claude Code was set up, but not otherwise.
+- `install_grok` writes the same block Codex gets (startup 90 s, tools 600 s), backs the file up, writes through a `.part-<pid>` file and `os.replace`, and leaves a `[mcp_servers.formvis]` table alone when its `args` line is not formvis's. It copies the skills to `~/.agents/skills` (`_copy_skill`, as Codex and Cursor). `grok` is in the default list and the accepted names.
+- Verified: a temporary HOME: `install grok --dry-run`, `install grok` twice (the second: already in), the file read back by `tomllib`, a foreign entry left alone, `GROK_HOME` honoured, `install bogus` exit 2; `./formvis agents sync --check` in step; `./formvis test backend` 673 passed, 9 skipped. Not run: a real `grok` reading the file. Removed, quoted exactly:
+
+```text
+backend/formvis_engine.py run_agents:
+    """`agents install [claude|codex|cursor]` of the packaged app: setup/agents.py, which registers this app's own binary
+    (`mcp` as its argument) with Claude Code, Codex and Cursor."""
+        print("formvis agents: the packaged app offers install only (agents install [claude|codex|cursor|antigravity] [--dry-run]).", file=sys.stderr)
+formvis:
+  agents install|sync  set up Claude Code, Codex and Cursor for editing in plain language (install), or refresh every skill and its generated references (sync [--check])
+setup/agents.py:
+  install [--user] [--dry-run] [claude|codex|cursor|antigravity ...]
+                            ~/.gemini/config/mcp_config.json; a server named formvis that formvis did not write is left alone
+        which = [a for a in rest if not a.startswith("--")] or ["claude", "codex", "cursor", "antigravity"]
+        bad = [w for w in which if w not in ("claude", "codex", "cursor", "antigravity")]
+            print(f"agents: unknown client {', '.join(bad)} (claude, codex, cursor or antigravity)", file=sys.stderr)
+            {"claude": install_claude, "codex": install_codex, "cursor": install_cursor, "antigravity": install_antigravity}[w](home, dry, said)
+```
+
 ## Release 2.11.0 · _v2.11.0 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
 
 - Kind: release · logged 2026-12-11 · the FormAI full-suite sprint (finder 1.2.0, dock 2.3.1, Grok, Install buttons, Windows starts, the installer's engine stop, the AppImage menu entry, the interface size, themes, Home's header, README).
