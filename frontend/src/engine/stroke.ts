@@ -5,7 +5,7 @@ import type { SelectionMask } from './selection';
 import type { PixelPatch } from './history';
 import type { BlendMode, Pt, Rect, RGB } from './types';
 import { blendPixels } from './blend';
-import { UPRIGHT, computeOption, shapeActive, symmetryPoints, type BrushSymmetry, type BrushDynamics, type BrushShape, type PenPose } from './brush-dynamics';
+import { UPRIGHT, computeOption, paintedShape, shapeActive, symmetryPoints, type BrushSymmetry, type BrushDynamics, type BrushShape, type PenPose } from './brush-dynamics';
 import type { SampledTip } from './abr';
 import { StrokeBuffer, TipAlpha, levelOf } from './dab-buffer';
 import { GpuDabCoverage, gpuDabPrefs } from './gpu-dab';
@@ -352,6 +352,7 @@ export class PixelStroke {
   /** Installs a Brush Settings shape: its spacing (a percentage of the diameter, where set), the dual brush's round tip,
    *  and the texture as a tile whose alpha is what it cuts from the paint (darker pattern, more; scaled by Depth). */
   setShape(shape: BrushShape | null, pattern: Surface | null): void {
+    if (shape) shape = paintedShape(shape);   // a section switched off in Brush Settings paints as its defaults
     if (shape && !this.tiled && (shape.wetEdges || shapeActive(shape))) this.toFull();   // their surfaces are the layer's size (1.60.6); a tiled layer's follow its window
     // Color Dynamics, Transfer, Noise and Wet Edges (1.50.1) apply to every brush, a plain round one too.
     if (shape) {
