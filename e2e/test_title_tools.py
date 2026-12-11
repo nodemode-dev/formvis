@@ -9,7 +9,7 @@ def test_the_theme_toggle_switches_light_and_back(page):
         assert page.evaluate(THEME) == "light"
         assert page.evaluate("document.body.classList.contains('theme-light')")
         tools.locator("button[aria-label='Light or dark']").click()
-        assert page.evaluate(THEME) == "studio"
+        assert page.evaluate(THEME) == "form-dark"
     finally:
         page.evaluate("localStorage.removeItem('nodemode_ui_settings')")
         page.reload(); page.wait_for_function("window.formvis && window.formvis.engine")

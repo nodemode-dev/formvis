@@ -166,7 +166,7 @@ import { HistoryLog } from './ui/history-log';
 import { extraOn, extrasOn, selectionTintOn, setAllExtras, setExtra, setExtras, setSelectionTint } from './ui/view-extras';
 import { installNumberFields } from './ui/number-fields';
 import { CHECKER_CELL, FONT_PREVIEWS, applyPrefs, applyUiFontSize, autoUiScale, checkerPair, DEFAULT_PREFS, loadPrefs, remembered, resendScratch, savePrefs, setShellZoom, updateAtStart, updatePrefs, type Prefs } from './ui/prefs';
-import { THEMES, readChoice, setTheme } from './ui/themes';
+import { DEFAULT_THEME, OFFERED, THEMES, offeredThemes, readChoice, setTheme } from './ui/themes';
 import { installOptionMemory } from './ui/option-memory';
 import { chooseRenderer, detectedName, gpuStartFailedLastTime, markGpuStarted, markGpuStarting, probeGpu, type GpuProbe } from './gpu/probe';
 import { GpuDisplay, type ScreenDisplay } from './gpu/display';
@@ -3216,7 +3216,7 @@ export function startApp(): void {
     if (stored(THEME_SYNC_KEY) !== '1') return;
     const current = readChoice().theme, isLight = !!THEMES[current]?.light;
     if (systemScheme.matches && !isLight) setTheme('light');
-    else if (!systemScheme.matches && isLight) setTheme('studio');
+    else if (!systemScheme.matches && isLight) setTheme(DEFAULT_THEME);
   }
   // View > Snap and Snap To: remembered between sessions.
   const snapSave = (): void => { store('formvis.snap', JSON.stringify(snapOptions)); };
@@ -3231,7 +3231,7 @@ export function startApp(): void {
   // The theme one step darker (-1) or lighter (1) by its background, or null at the end of the range.
   function themeStep(dir: 1 | -1): string | null {
     const lum = (id: string): number => { const h = (THEMES[id]?.vars['--bg-primary'] ?? '#000000').replace('#', ''); const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16) || 0; return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); };
-    const ids = Object.keys(THEMES).sort((a, b) => lum(a) - lum(b) || a.localeCompare(b)), at = ids.indexOf(readChoice().theme);
+    const ids = offeredThemes().sort((a, b) => lum(a) - lum(b) || a.localeCompare(b)), at = ids.indexOf(readChoice().theme);
     return at < 0 ? null : ids[at + dir] ?? null;
   }
   systemScheme.addEventListener('change', applySystemTheme);
@@ -4676,12 +4676,12 @@ export function startApp(): void {
     { id: 'next-document', label: 'Next Document', keys: ['Mod+Tab'], enabled: () => engine.projects.length > 1, run: () => stepDocument(1) },
     { id: 'previous-document', label: 'Previous Document', keys: ['Shift+Mod+Tab'], enabled: () => engine.projects.length > 1, run: () => stepDocument(-1) },
     { id: 'theme-sync-system', label: 'Sync Theme with System', checked: () => stored(THEME_SYNC_KEY) === '1', run: () => { store(THEME_SYNC_KEY, stored(THEME_SYNC_KEY) === '1' ? '0' : '1'); applySystemTheme(); } },
-    ...Object.entries(THEMES).map(([tid, th]) => ({ id: `theme-${tid}`, label: `Theme: ${th.label}`, checked: () => readChoice().theme === tid, run: () => { if (readChoice().theme !== tid) setTheme(tid); } })),
+    ...OFFERED.map((tid) => [tid, THEMES[tid]] as const).map(([tid, th]) => ({ id: `theme-${tid}`, label: `Theme: ${th.label}`, checked: () => readChoice().theme === tid, run: () => { if (readChoice().theme !== tid) setTheme(tid); } })),
     { id: 'interface-darken', label: 'Darken Interface', keys: ['Shift+Mod+F1'], enabled: () => themeStep(-1) !== null, run: () => { const id = themeStep(-1); if (id) setTheme(id); } },
     { id: 'interface-lighten', label: 'Lighten Interface', keys: ['Shift+Mod+F2'], enabled: () => themeStep(1) !== null, run: () => { const id = themeStep(1); if (id) setTheme(id); } },
     { id: 'next-appearance', label: 'Next Appearance Mode', run: () => {
       // Dark, then Light, then Auto (follows the system), then Dark again.
-      if (stored(THEME_SYNC_KEY) === '1') { store(THEME_SYNC_KEY, '0'); setTheme('studio'); toast('Appearance: Dark'); }
+      if (stored(THEME_SYNC_KEY) === '1') { store(THEME_SYNC_KEY, '0'); setTheme(DEFAULT_THEME); toast('Appearance: Dark'); }
       else if (THEMES[readChoice().theme]?.light) { store(THEME_SYNC_KEY, '1'); applySystemTheme(); toast('Appearance: Auto'); }
       else { setTheme('light'); toast('Appearance: Light'); }
     } },
@@ -6230,7 +6230,7 @@ export function startApp(): void {
       { label: 'Screen Mode', items: ['screen-standard', 'screen-menu', 'screen-full'] }, 'os-full-screen', 'toggle-panels', 'rail-columns', 'interface-rtl', 'next-favourite-theme', 'interface-zoom-in', 'interface-zoom-out', 'interface-zoom-reset', 'custom-title-bar', 'menus-in-window', { label: 'Pasteboard', items: ['pasteboard-default', 'pasteboard-black', 'pasteboard-dark', 'pasteboard-mid', 'pasteboard-light'] }] },
     { label: 'Plugins', items: () => { const ids = [...pluginHost.commandIds(), ...folderPlugins.commandIds()]; return ['manage-plugins', 'reload-plugins', 'open-plugins-folder', ...(ids.length && loadPrefs().showExtPanels ? ['-', ...ids] : [])]; } },
     { label: 'Extensions', items: () => formExt.menuItems() },
-    { label: 'Window', items: [{ label: 'Arrange', items: ['new-window', 'float-window', 'float-all-windows', 'arrange-cascade', '-', 'arrange-tabs','arrange-2up-v', 'arrange-2up-h', 'arrange-3up', 'arrange-3up-v', 'arrange-3up-h', 'arrange-4up', 'arrange-6up', 'arrange-tile-v', 'arrange-tile-h', 'arrange-tile', '-', 'match-zoom', 'match-location', 'match-rotation', 'match-all'] }, 'assistant', 'agent.claude.open', 'agent.chat', 'agent.connect.open', 'agent.connect.copy-claude-code', 'agent.connect.copy-claude-desktop', 'terminal.toggle', 'terminal.new', 'script-console', 'brush-settings', { label: 'Brush Size', items: ['brush-size-up', 'brush-size-down', 'brush-harder', 'brush-softer'] }, { label: 'Brush Presets', items: ['save-brush-preset', 'rename-brush-preset', 'delete-brush-preset', 'move-brush-preset', 'rename-brush-group', '-', 'set-brush', 'get-brush'] }, 'paragraph-styles', 'character-styles', 'glyphs', 'tool-presets', '-', ...ALL_PANELS.map((pn) => `panel-${pn.id}`), 'panel-paths', 'panel-channels', 'panel-color', 'panel-tools', 'panel-options', 'panel-properties-col', 'merge-columns', 'toggle-dock-panels', '-', 'panel-float', 'panel-dock', 'panel-activate', 'panel-group', 'panel-close-group', '-', { label: 'Workspace', items: ['workspace-pixelart', '-', 'new-workspace', 'delete-workspace'] }, 'reset-panels', '-', 'next-document', 'previous-document', 'notices', 'jobs-list', '-', { label: 'Theme', items: Object.keys(THEMES).map((tid) => `theme-${tid}`) }, 'theme-sync-system', 'next-appearance', 'interface-darken', 'interface-lighten', '-', 'reload-window', 'developer-tools'] },
+    { label: 'Window', items: [{ label: 'Arrange', items: ['new-window', 'float-window', 'float-all-windows', 'arrange-cascade', '-', 'arrange-tabs','arrange-2up-v', 'arrange-2up-h', 'arrange-3up', 'arrange-3up-v', 'arrange-3up-h', 'arrange-4up', 'arrange-6up', 'arrange-tile-v', 'arrange-tile-h', 'arrange-tile', '-', 'match-zoom', 'match-location', 'match-rotation', 'match-all'] }, 'assistant', 'agent.claude.open', 'agent.chat', 'agent.connect.open', 'agent.connect.copy-claude-code', 'agent.connect.copy-claude-desktop', 'terminal.toggle', 'terminal.new', 'script-console', 'brush-settings', { label: 'Brush Size', items: ['brush-size-up', 'brush-size-down', 'brush-harder', 'brush-softer'] }, { label: 'Brush Presets', items: ['save-brush-preset', 'rename-brush-preset', 'delete-brush-preset', 'move-brush-preset', 'rename-brush-group', '-', 'set-brush', 'get-brush'] }, 'paragraph-styles', 'character-styles', 'glyphs', 'tool-presets', '-', ...ALL_PANELS.map((pn) => `panel-${pn.id}`), 'panel-paths', 'panel-channels', 'panel-color', 'panel-tools', 'panel-options', 'panel-properties-col', 'merge-columns', 'toggle-dock-panels', '-', 'panel-float', 'panel-dock', 'panel-activate', 'panel-group', 'panel-close-group', '-', { label: 'Workspace', items: ['workspace-pixelart', '-', 'new-workspace', 'delete-workspace'] }, 'reset-panels', '-', 'next-document', 'previous-document', 'notices', 'jobs-list', '-', { label: 'Theme', items: OFFERED.map((tid) => `theme-${tid}`) }, 'theme-sync-system', 'next-appearance', 'interface-darken', 'interface-lighten', '-', 'reload-window', 'developer-tools'] },
     { label: 'Help', items: ['help', 'whats-new', { label: 'Demos', items: DEMOS.map((d) => `demo-${d.id}`) }, '-','shortcuts', 'console-log', 'copy-error-log', 'copy-engine-log', 'benchmark', 'record-performance', 'frame-trace', 'copy-frame-trace', 'tile-grid', 'simulate-gpu-loss', '-', 'help-github', 'report-issue', '-', 'check-for-updates', 'system-info', 'about'] },
   ];
   const menubar = new MenuBar(q(root, '.cv-menubar'), commands, menus);
