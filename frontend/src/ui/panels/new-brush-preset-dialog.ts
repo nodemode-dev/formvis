@@ -1,5 +1,5 @@
 import type { Engine } from '../../engine';
-import { noDynamics, type BrushPreset, type BrushShape } from '../../engine/brush-dynamics';
+import { noDynamics, paintedShape, type BrushPreset, type BrushShape } from '../../engine/brush-dynamics';
 import { addMadeBrushPreset, presetFromBrush } from '../../io/brush-library';
 import { Dialog } from '../dialogs';
 import { el, q } from '../dom';
@@ -72,7 +72,7 @@ export class NewBrushPresetDialog extends Dialog {
   private async create(): Promise<void> {
     const e = this.engine, name = this.name.value.trim().slice(0, 60);
     if (!name) { this.name.focus(); return; }
-    const { locks: _locks, protectTexture: _protect, pose: _pose, ...rest } = structuredClone(e.brushShape) as BrushShape;
+    const { locks: _locks, protectTexture: _protect, pose: _pose, off: _off, ...rest } = structuredClone(paintedShape(e.brushShape)) as BrushShape;
     const made = presetFromBrush(e, `user-${Date.now().toString(36)}`, name, this.folder.value.trim().replace(/\/{2,}/g, '/').replace(/^\/|\/$/g, '').slice(0, 60) || 'My Brushes');
     const preset: BrushPreset = { ...made, description: `Made from the current brush${this.take.shape ? ' and its Brush Settings' : ''}.`, dynamics: this.take.dynamics ? made.dynamics : noDynamics() };
     if (!this.take.size) { preset.diameter = 28; preset.hardness = 0.95; }

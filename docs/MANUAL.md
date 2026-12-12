@@ -673,8 +673,8 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   since your last message. It uses the language model set in Preferences > Plugins; a local model needs to support
   tool calling.
 - Outside agents (Claude Code, Codex, Cursor, Antigravity, Grok): ask them in plain language to edit what is open in formvis. In the
-  formvis folder, `./formvis agents install` sets the first four up for your account (the MCP server and the editing skill);
-  inside the formvis repository they are already set up, Grok through the repository's `.mcp.json`. formvis starts itself when an agent asks, opens a window if
+  formvis folder, `./formvis agents install` sets all five up for your account (the MCP server and the editing skill; Grok's
+  entry goes in `~/.grok/config.toml`); inside the formvis repository they are already set up, Grok through the repository's `.mcp.json`. formvis starts itself when an agent asks, opens a window if
   none is open, and asks you in the window before the agent changes anything (see Agents below). They get 143 tools, from opening, saving and exporting files
   to layers, text, selections, filters, the video timeline and generative fill, which uses the models on this computer
   first.

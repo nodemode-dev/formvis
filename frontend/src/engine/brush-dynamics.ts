@@ -114,6 +114,9 @@ export interface BrushShape {
   pose?: { on: boolean; tiltX: number; tiltY: number; rotation: number; pressure: number; usePressure: boolean };
   /** Sections that keep their settings when a preset is chosen or Reset is pressed (SECTION_KEYS names them); Protect Texture keeps the texture's. */
   locks?: string[]; protectTexture?: boolean;
+  /** Sections switched off in Brush Settings that have no switch of their own (shapeDynamics, scattering): their values
+   *  are kept, and a stroke paints as if they were at their defaults (paintedShape). */
+  off?: string[];
 }
 
 /** The BrushShape fields each Brush Settings section owns, for section locks and for presets that carry a shape. */
@@ -129,10 +132,14 @@ export function mergeShape(cur: BrushShape, patch: Partial<BrushShape>): BrushSh
   const held = new Set<string>(cur.locks ?? []);
   if (cur.protectTexture) held.add('texture');
   const out: Record<string, unknown> = { ...cur }, src = patch as Record<string, unknown>;
+  let off = cur.off ?? [];
   for (const [sec, keys] of Object.entries(SECTION_KEYS)) {
     if (held.has(sec)) continue;
-    for (const k of keys) if (k in src) out[k] = src[k];
+    let set = false;
+    for (const k of keys) if (k in src) { out[k] = src[k]; set = true; }
+    if (set && off.includes(sec)) off = off.filter((x) => x !== sec);
   }
+  if (off !== (cur.off ?? [])) out.off = off;
   return out as unknown as BrushShape;
 }
 export const defaultShape = (): BrushShape => ({
@@ -141,8 +148,15 @@ export const defaultShape = (): BrushShape => ({
   texture: { on: false, pattern: '', scale: 100, depth: 100 }, dual: { on: false, diameter: 20, scatter: 0, count: 1 },
   color: { on: false, fgBg: 0, hue: 0, saturation: 0, brightness: 0 }, transfer: { on: false, opacity: 0, flow: 0, control: 'off' }, noise: false, wetEdges: false,
   scatterControl: 'off', pose: { on: false, tiltX: 0, tiltY: 0, rotation: 0, pressure: 100, usePressure: false }, locks: [], protectTexture: false,
-  sizeControl: 'off', minDiameter: 0, tiltScale: 100, flipXJitter: false, flipYJitter: false, projection: false,
+  sizeControl: 'off', minDiameter: 0, tiltScale: 100, flipXJitter: false, flipYJitter: false, projection: false, off: [],
 });
+/** The shape a stroke paints with: the sections switched off (`off`) read as their defaults, their own values kept aside. */
+export function paintedShape(s: BrushShape): BrushShape {
+  if (!s.off?.length) return s;
+  const d = defaultShape() as unknown as Record<string, unknown>, out: Record<string, unknown> = { ...s };
+  for (const sec of s.off) for (const k of SECTION_KEYS[sec] ?? []) out[k] = d[k];
+  return out as unknown as BrushShape;
+}
 /** Whether a shape does anything the plain round brush does not; an inactive one leaves strokes exactly as before. */
 export function shapeActive(s: BrushShape | null | undefined): boolean {
   if (!s) return false;

@@ -108,10 +108,10 @@ export class TitleTools {
   private picked = 0;
 
   constructor(host: HTMLElement, private readonly d: TitleToolsDeps) {
-    const theme = el<HTMLButtonElement>('<button class="cv-tt-btn" type="button" title="Light or dark" aria-label="Light or dark"></button>');
-    const search = el<HTMLButtonElement>(`<button class="cv-tt-btn" type="button" title="Search commands" aria-label="Search commands">${icon('search', 16)}</button>`);
-    const claude = el<HTMLButtonElement>(`<button class="cv-tt-btn" type="button" title="${t('Claude Code')}" aria-label="${t('Claude Code')}" aria-pressed="false">${icon('agent', 16)}</button>`);
-    const shell = el<HTMLButtonElement>(`<button class="cv-tt-btn" type="button" title="${t('Show Terminal')}" aria-label="${t('Show Terminal')}" aria-pressed="false">${icon('terminal', 16)}</button>`);
+    const theme = el<HTMLButtonElement>('<button class="cv-tt-btn cv-tt-theme" type="button" title="Light or dark" aria-label="Light or dark"></button>');
+    const search = el<HTMLButtonElement>(`<button class="cv-tt-btn cv-tt-search" type="button" title="Search commands" aria-label="Search commands">${icon('search', 16)}</button>`);
+    const claude = el<HTMLButtonElement>(`<button class="cv-tt-btn cv-tt-dock" type="button" title="${t('Claude Code')}" aria-label="${t('Claude Code')}" aria-pressed="false">${icon('agent', 16)}</button>`);
+    const shell = el<HTMLButtonElement>(`<button class="cv-tt-btn cv-tt-dock" type="button" title="${t('Show Terminal')}" aria-label="${t('Show Terminal')}" aria-pressed="false">${icon('terminal', 16)}</button>`);
     claude.addEventListener('click', () => d.dock?.('claude'));
     shell.addEventListener('click', () => d.dock?.('shell'));
     this.claudeBtn = claude;

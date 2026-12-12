@@ -187,6 +187,7 @@ import { PRESET_ACCEPT, PresetManagerDialog, presetKindOf } from './ui/panels/pr
 import { PropertiesColumn } from './ui/properties';
 import { RelightSession } from './ui/relight-session';
 import { TitleTools } from './ui/titlebar-tools';
+import { fitTitlebar } from './ui/titlebar-fit';
 import { ComfyDot } from './ui/comfy-dot';
 import { CaptionButtons, wantsCustomTitleBar } from './ui/caption-buttons';
 import { ConsoleLogDialog } from './ui/panels/console-log-dialog';
@@ -714,6 +715,7 @@ export function startApp(): void {
   const dockIdOfGroup = (gid: string): string | null => ALL_PANELS.find((p) => p.id === gid || p.selector.endsWith(`.cv-${gid}`))?.id ?? null;
   const panelGroupId = (v: unknown): string | null => (typeof v !== 'string' ? null : ALL_PANELS.some((p) => p.id === v) ? v : dockIdOfGroup(PanelGroup.ofTab(v)?.id ?? ''));
   const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => stored('formvis.customTitleBar') === '1');
+  fitTitlebar(q(root, '.cv-titlebar'));   // the title row narrows step by step rather than running over (2.11.1)
   const comfyDot = new ComfyDot(q(root, '.cv-brand'),() => loadPrefs().comfyuiUrl, () => (stored('formvis.comfyDot') ?? (loadPrefs().comfyuiUrl !== DEFAULT_PREFS.comfyuiUrl ? '1' : '0')) === '1');
   new Rail(q(root, '.cv-rail'), engine);
   const optionMemory = installOptionMemory(engine);   // every tool option sticks (DEV_PLAN 35.1), before the bar and the catalogue read the options

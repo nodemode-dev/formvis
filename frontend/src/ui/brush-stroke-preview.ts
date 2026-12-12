@@ -1,13 +1,13 @@
 import type { Engine } from '../engine';
 import type { SampledTip } from '../engine/abr';
-import type { BrushPreset, BrushShape } from '../engine/brush-dynamics';
+import { paintedShape, type BrushPreset, type BrushShape } from '../engine/brush-dynamics';
 
 /** A brush as a short S-shaped stroke on a canvas: dabs at the brush's spacing with its angle, roundness, flips, jitters
  *  and scatter, in the page's text colour. A picture of the setting, not the engine's stroke, so it is cheap enough to draw
  *  for every row of a list and again on each slider move. */
 export interface PreviewBrush { diameter: number; hardness: number; opacity: number; tip?: SampledTip | null; shape?: Partial<BrushShape>; angle?: number; roundness?: number; spacing?: number | null }
 
-export const previewOfEngine = (e: Engine): PreviewBrush => ({ ...e.brush, shape: e.brushShape, angle: e.brushShape.angle, roundness: e.brushShape.roundness, spacing: e.brushShape.spacing });
+export const previewOfEngine = (e: Engine): PreviewBrush => ({ ...e.brush, shape: paintedShape(e.brushShape), angle: e.brushShape.angle, roundness: e.brushShape.roundness, spacing: e.brushShape.spacing });
 export const previewOfPreset = (p: BrushPreset): PreviewBrush => ({ diameter: p.diameter, hardness: p.hardness, opacity: p.opacity, tip: p.tip, shape: p.shape, angle: p.angle, roundness: p.roundness, spacing: p.spacing ?? null });
 
 const tinted = new WeakMap<Uint8Array, Map<string, HTMLCanvasElement>>();
@@ -64,4 +64,29 @@ export function drawBrushStroke(canvas: HTMLCanvasElement, b: PreviewBrush): voi
     }
   }
   g.globalAlpha = 1;
+}
+
+/** Draws a preset's tip once, centred in `canvas` (cleared first), in the canvas's text colour: its sampled tip, or a
+ *  round one with its hardness, angle and roundness. The size grows with the diameter on a log scale, so 1 px and 300 px
+ *  presets both read. */
+export function drawBrushTip(canvas: HTMLCanvasElement, p: BrushPreset): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  const W = canvas.width, H = canvas.height, color = getComputedStyle(canvas).color || '#999999';
+  const R = Math.min(H * 0.42, Math.max(H * 0.1, (Math.log(p.diameter + 1) / Math.log(1001)) * H * 0.9));
+  g.clearRect(0, 0, W, H);
+  g.save();
+  g.translate(W / 2, H / 2);
+  if (p.tip) {
+    const img = tipImage(p.tip, color), s = (R * 2) / Math.max(img.width, img.height);
+    g.drawImage(img, (-img.width * s) / 2, (-img.height * s) / 2, img.width * s, img.height * s);
+  } else {
+    g.rotate((-(p.angle ?? 0) * Math.PI) / 180);
+    g.scale(1, Math.max(0.05, (p.roundness ?? 100) / 100));
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, R);
+    grad.addColorStop(0, color); grad.addColorStop(Math.min(0.99, Math.max(0, p.hardness)), color); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
 }

@@ -16,7 +16,7 @@ These are commands for the person to run in the formvis folder, or for you to ru
 | Start formvis (engine and web window) for development | `./formvis boot` |
 | Start the engine serving the built app, one process | `./formvis serve` (after `./formvis build`) |
 | Check the machine is ready | `./formvis doctor` |
-| Connect Claude Code, Codex and Cursor to formvis for this user | `./formvis agents install` (add `--dry-run` to see what it would do first) |
+| Connect Claude Code, Codex, Cursor, Antigravity and Grok to formvis for this user | `./formvis agents install` (add `--dry-run` to see what it would do first) |
 | Run the MCP server as a client would (stdio) | `./formvis mcp` (it starts the engine if none is running) |
 | Windows | the same commands as `formvis.bat boot`, `formvis.bat install` |
 

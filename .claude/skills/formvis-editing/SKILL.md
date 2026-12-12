@@ -33,4 +33,4 @@ To tell a skill problem from a server problem: call `get_document` directly. If 
 
 ## Setup, for the person
 
-In the formvis folder: `./formvis agents install` sets up Claude Code, Codex and Cursor for their user account (the MCP server and this skill), so pictures can be edited from any folder. Inside the formvis repository nothing is needed: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` already point at `./formvis mcp`, which starts formvis's engine when it is not running. The first edit asks the person once, in the formvis window, to allow outside agents.
+In the formvis folder: `./formvis agents install` sets up Claude Code, Codex, Cursor, Antigravity and Grok for their user account (the MCP server and this skill), so pictures can be edited from any folder. Inside the formvis repository nothing is needed: `.mcp.json`, `.cursor/mcp.json` and `.codex/config.toml` already point at `./formvis mcp`, which starts formvis's engine when it is not running. The first edit asks the person once, in the formvis window, to allow outside agents.
