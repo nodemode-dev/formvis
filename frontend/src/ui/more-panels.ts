@@ -4,6 +4,7 @@ import { histogram } from '../engine/scopes';
 import type { DocNote } from '../engine/types';
 import { el, patchList, q, setText } from './dom';
 import { icon } from './icons';
+import { PanelGroup } from './panel-group';
 import { createCloneSourcePanel } from './clone-source-panel';
 import { createReferencePanel } from './reference-panel';
 import { createComfyPanel } from './comfy-panel';
@@ -29,8 +30,9 @@ function section(root: HTMLElement, cls: string, title: string, glyph: string, b
  *  command. Built once; nothing in it changes afterwards. */
 function adjustmentsPanel(root: HTMLElement, run: (id: string) => void): void {
   const tiles = ADJUSTMENT_KINDS.map((k) => `<button class="cv-style-tile" type="button" data-kind="${k}" title="New ${ADJUSTMENT_LABELS[k]} Layer" aria-label="New ${ADJUSTMENT_LABELS[k]} Layer"><span class="cv-style-name">${ADJUSTMENT_LABELS[k]}</span></button>`).join('');
-  const sec = section(root, 'cv-adjustments', 'Adjustments', 'layers', `<div class="cv-styles-grid" role="group" aria-label="Adjustments">${tiles}</div>`);
-  setText(q(sec, '.cv-comps-count'), String(ADJUSTMENT_KINDS.length));
+  // A tab group (issue #55), so it can share a strip with Properties, as Essentials has it, or be dragged to any group.
+  const sec = el(`<div class="cv-styles-grid" role="group" aria-label="Adjustments">${tiles}</div>`);
+  new PanelGroup(root, 'adjustments', [{ id: 'adjustments', label: 'Adjustments', body: sec }], 'Adjustments');
   sec.addEventListener('click', (e) => {
     const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-kind]') : null;
     if (b?.dataset.kind) run(`new-adj-${b.dataset.kind}`);

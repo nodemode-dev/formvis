@@ -220,6 +220,10 @@ export const moveTool: Tool = {
     const corner = distortCorner(ctx, p);
     if (corner !== null && (e.distortEdit || e.beginDistort())) { cornerDrag = corner; distortFrom = { start: { ...p.doc }, corners: (e.distortEdit?.corners ?? []).map((c) => ({ ...c })) }; return; }
     if (e.distortEdit) return;
+    if (p.clicks >= 2 && !p.alt && !p.shift && !e.typeMask) {
+      const text = e.textLayerAt(p.doc);
+      if (text) { e.selectLayer(text); document.dispatchEvent(new CustomEvent('cv:type', { detail: { layerId: text } })); return; }
+    }
     const sel = e.current?.selection;
     if (sel && sel.valueAt(Math.floor(p.doc.x), Math.floor(p.doc.y)) >= 128 && e.beginPixelMove(p.alt)) { pixelStart = { x: p.doc.x, y: p.doc.y }; return; }
     if (!!p.mod !== e.autoSelect) {

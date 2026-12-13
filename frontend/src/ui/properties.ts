@@ -94,6 +94,9 @@ export class PropertiesColumn {
     this.expand();
   }
   private expand: () => void = () => undefined;
+  private fold: () => void = () => undefined;
+  /** Folds the column to its strip of icons, kept for the next session (Essentials, issue #55). */
+  foldToStrip(): void { this.fold(); }
   /** Opens the column out of its strip (1.86.1) and gives Properties the column (1.86.4): a session that lives in
    *  Properties, such as Relight, shows itself even when its group was minimised. `conceal` opens the groups it folded. */
   reveal(): void { this.expand(); PanelGroup.unfocus(this.folded); this.folded = PanelGroup.focusTab('properties'); }
@@ -115,14 +118,16 @@ export class PropertiesColumn {
     };
     // The strip lists what the column holds now: its own groups, and any dock panel moved in (Dock); relayout() rebuilds it.
     const ICONS: Record<string, [string, string]> = { properties: ['panelProps', 'Properties'], brushes: ['tBrush', 'Brushes'], paragraph: ['pilcrow', 'Paragraph'], character: ['charA', 'Character'],
-      navigator: ['panelNav', 'Navigator'], swatches: ['swatchGrid', 'Swatches'], 'layers-panel': ['layers', 'Layers'], timeline: ['film', 'Timeline'], history: ['history', 'History'] };
+      navigator: ['panelNav', 'Navigator'], swatches: ['swatchGrid', 'Swatches'], 'layers-panel': ['layers', 'Layers'], timeline: ['film', 'Timeline'], history: ['history', 'History'],
+      'histogram-panel': ['histogram', 'Histogram'], info: ['info', 'Info'], 'actions-panel': ['play', 'Actions'], 'layer-comps': ['duplicate', 'Layer Comps'], adjustments: ['halfCircle', 'Adjustments'], 'clone-source': ['tStamp', 'Clone Source'] };
     const collapse = el<HTMLButtonElement>(`<button class="cv-group-collapse" type="button" title="Collapse to icons" aria-label="Collapse to icons">${icon('collapseRight', 14)}</button>`);
     this.relayoutStrip = (): void => {
       closeFly();
       for (const b of Array.from(strip.querySelectorAll('.cv-strip-btn:not(.cv-strip-expand)'))) b.remove();
       const sections = Array.from(host.querySelectorAll<HTMLElement>(':scope > section')).filter((g) => !g.hidden);
       for (const g of sections) {
-        const id = Array.from(g.classList).find((c) => c.startsWith('cv-') && c !== 'cv-group')?.slice(3) ?? '';
+        const names = Array.from(g.classList).filter((c) => c.startsWith('cv-') && c !== 'cv-group' && c !== 'cv-preset-panel').map((c) => c.slice(3));
+        const id = names.find((c) => ICONS[c]) ?? names[0] ?? '';
         const [ic, label] = ICONS[id] ?? ['panelProps', id];
         const b = el<HTMLButtonElement>(`<button class="cv-strip-btn" type="button" title="${label}" aria-label="${label}">${icon(ic, 18)}</button>`);
         b.dataset.group = id === 'layers-panel' ? 'layers' : id;
@@ -169,6 +174,7 @@ export class PropertiesColumn {
     };
     (strip.querySelector('.cv-strip-expand') as HTMLElement).addEventListener('click', () => set(false));
     this.expand = () => set(false);
+    this.fold = () => set(true);
     collapse.addEventListener('click', () => set(true));
     this.relayoutStrip();
     // The width: a handle on the open column's left edge.
@@ -577,7 +583,8 @@ export class PropertiesColumn {
     tip.addEventListener('pointercancel', release);
     const picker = el<HTMLInputElement>('<input type="file" accept=".abr,image/*" hidden>');
     body.appendChild(picker);
-    (body.querySelector('[data-act="load"]') as HTMLElement).addEventListener('click', () => picker.click());
+    // The desktop app's own open panel (issue #55): the web view's file input filters by type, which hid .abr files on Linux.
+    (body.querySelector('[data-act="load"]') as HTMLElement).addEventListener('click', () => { if ('__TAURI_INTERNALS__' in window) run('load-brushes'); else picker.click(); });
     (body.querySelector('[data-act="new"]') as HTMLElement).addEventListener('click', () => {
       void (async () => {
         const name = (await promptName('New Brush Preset', `Brush ${importedBrushPresets.length + 1}`, 'Next'))?.trim();

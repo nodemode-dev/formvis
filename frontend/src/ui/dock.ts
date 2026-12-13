@@ -43,7 +43,12 @@ export const ALL_PANELS: DockPanel[] = [...DOCK_PANELS, ...SIDE_PANELS];
 /** Groups made by detaching a tab (1.49.2) join the panels the dock arranges, and leave once empty. */
 export function registerPanel(p: DockPanel): void { if (!ALL_PANELS.some((x) => x.id === p.id)) ALL_PANELS.push(p); }
 export function unregisterPanel(id: string): void { const i = ALL_PANELS.findIndex((x) => x.id === id); if (i >= 0 && !DOCK_PANELS.some((x) => x.id === id) && !SIDE_PANELS.some((x) => x.id === id)) ALL_PANELS.splice(i, 1); }
-const DEFAULT_SIDE = SIDE_PANELS.map((p) => p.id);
+/** The side column before issue #55, which every workspace but Essentials keeps. */
+export const CLASSIC_SIDE: readonly string[] = SIDE_PANELS.map((p) => p.id);
+/** Essentials (issue #55, the owner's reference): the side column, a strip of icons beside the main one, holds the
+ *  panels opened now and then; the main column holds Color, Properties with Adjustments, and Layers. */
+export const ESSENTIALS_SIDE: readonly string[] = ['navigator', 'histogram', 'info', 'history', 'actions', 'layer-comps', 'brushes', 'paragraph', 'character'];
+const DEFAULT_SIDE = [...ESSENTIALS_SIDE];
 /** order: the dock's panels, top to bottom; side: the side column's; hidden: those not shown, wherever they live. */
 interface DockState { order: string[]; hidden: string[]; side: string[] }
 const KEY = 'formvis.dock';
@@ -51,8 +56,18 @@ const HEIGHTS_KEY = 'formvis.dock.heights';
 const FLOATS_KEY = 'formvis.dock.floats';
 /** A header drag's target when the pointer is past both columns: the panel floats there. */
 const FLOAT = -2;
-/** The Essentials default: Navigator, Swatches and Layers shown; Timeline and History in Window. */
-const DEFAULT: DockState = { order: DOCK_PANELS.map((p) => p.id), hidden: ['generate', 'timeline', 'history', 'info', 'layer-comps', 'styles', 'gradients', 'patterns', 'shapes', 'measurement-log', 'modifier-keys', 'adjustments', 'notes', 'histogram', 'clone-source', 'reference', 'comfyui', 'actions', 'develop', 'extensions'], side: [...DEFAULT_SIDE] };
+/** Hidden unless a workspace names them, as before issue #55. */
+const CLASSIC_HIDDEN: readonly string[] = ['generate', 'timeline', 'history', 'info', 'layer-comps', 'styles', 'gradients', 'patterns', 'shapes', 'measurement-log', 'modifier-keys', 'adjustments', 'notes', 'histogram', 'clone-source', 'reference', 'comfyui', 'actions', 'develop', 'extensions'];
+/** The Essentials default (issue #55): Color, Properties (Adjustments its second tab) and Layers in the main column,
+ *  the panels of ESSENTIALS_SIDE as icons beside it; Generate and Timeline in Window. */
+const ESSENTIALS_MAIN: readonly string[] = ['swatches', 'properties', 'adjustments', 'layers'];
+/** Essentials' group heights: Properties scrolls inside its own height, so Layers keeps the rest of the column. */
+export const DEFAULT_HEIGHTS: Readonly<Record<string, number>> = { properties: 280 };
+const DEFAULT: DockState = {
+  order: [...ESSENTIALS_MAIN, ...DOCK_PANELS.map((p) => p.id).filter((id) => !ESSENTIALS_MAIN.includes(id) && !ESSENTIALS_SIDE.includes(id))],
+  hidden: CLASSIC_HIDDEN.filter((id) => !ESSENTIALS_SIDE.includes(id) && !ESSENTIALS_MAIN.includes(id)),
+  side: [...DEFAULT_SIDE],
+};
 
 function cleanFloats(f: unknown): Record<string, { x: number; y: number; w: number; h: number }> {
   const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
@@ -72,7 +87,8 @@ function load(): DockState {
     const kept = (id: unknown): id is string => typeof id === 'string' && (ids.includes(id) || id.startsWith('ext-'));
     // The side column's panels as saved (a saved arrangement from before panels could move has none: the default).
     const side = Array.isArray(r.side) ? r.side.filter(kept) : [...DEFAULT_SIDE];
-    const order = Array.isArray(r.order) ? r.order.filter((id): id is string => kept(id) && !side.includes(id)) : [];
+    // Nothing saved: the Essentials order (issue #55), so Color, Properties and Layers stand as Essentials has them.
+    const order = Array.isArray(r.order) ? r.order.filter((id): id is string => kept(id) && !side.includes(id)) : DEFAULT.order.filter((id) => !side.includes(id));
     // A panel missing from both takes its default column and place, not the end.
     for (const id of ids) if (!order.includes(id) && !side.includes(id)) {
       if (DEFAULT_SIDE.includes(id) && !Array.isArray(r.side)) side.push(id);
@@ -149,7 +165,7 @@ export class Dock {
 
   isShown(id: string): boolean { return !this.state.hidden.includes(id); }
   /** The arrangement as it stands, for Window > Workspace > New Workspace. */
-  get layout(): { order: string[]; hidden: string[]; floats: Record<string, { x: number; y: number; w: number; h: number }> } { return { order: [...this.state.order], hidden: [...this.state.hidden], floats: this.floating }; }
+  get layout(): { order: string[]; hidden: string[]; floats: Record<string, { x: number; y: number; w: number; h: number }>; side: string[] } { return { order: [...this.state.order], hidden: [...this.state.hidden], floats: this.floating, side: this.state.side.filter((id) => !id.startsWith('ext-')) }; }
   /** Shown and holding a tab (a group whose tabs all moved away is absent). */
   private visible(id: string): boolean { return this.isShown(id) && !this.section(id)?.classList.contains('is-empty'); }
   /** Visible and in a column (a floating panel has its own window). */
@@ -163,7 +179,7 @@ export class Dock {
   }
 
   /** Window > Reset Panels: the default order, every panel shown. */
-  reset(): void { this.state = { order: [...DEFAULT.order], hidden: [...DEFAULT.hidden], side: [...DEFAULT_SIDE] }; this.heights = {}; this.saveHeights(); this.floats = {}; this.saveFloats(); this.save(); }
+  reset(): void { this.state = { order: [...DEFAULT.order], hidden: [...DEFAULT.hidden], side: [...DEFAULT_SIDE] }; this.heights = { ...DEFAULT_HEIGHTS }; this.saveHeights(); this.floats = {}; this.saveFloats(); this.save(); }
 
   /** The panels living in the dock, in order (everything not in the side column or floating). */
   private dockIds(): string[] { return this.state.order.filter((id) => !this.state.side.includes(id) && !this.floats[id]); }
@@ -272,17 +288,20 @@ export class Dock {
   get merged(): boolean { return this.state.side.length === 0; }
 
   /** Group heights set by dragging a splitter (Phase 21, the target's resizable groups); Layers takes what is left. */
-  private heights: Record<string, number> = (() => { try { const h = JSON.parse(localStorage.getItem(HEIGHTS_KEY) ?? '{}') as Record<string, unknown>; return Object.fromEntries(Object.entries(h).filter(([, v]) => typeof v === 'number' && Number.isFinite(v))) as Record<string, number>; } catch { return {}; } })();
+  private heights: Record<string, number> = (() => { try { const raw = localStorage.getItem(HEIGHTS_KEY); if (raw === null) return { ...DEFAULT_HEIGHTS }; const h = JSON.parse(raw) as Record<string, unknown>; return Object.fromEntries(Object.entries(h).filter(([, v]) => typeof v === 'number' && Number.isFinite(v))) as Record<string, number>; } catch { return {}; } })();
   private saveHeights(): void { if (Dock.remember) try { localStorage.setItem(HEIGHTS_KEY, JSON.stringify(this.heights)); } catch { /* this session only */ } }
 
 
   /** A workspace's arrangement (Phase 21): the panels in this order, these hidden; ids not in the dock are ignored. */
-  arrange(order: readonly string[], hidden: readonly string[], floats: unknown = {}): void {
+  arrange(order: readonly string[], hidden: readonly string[], floats: unknown = {}, sideOf: readonly string[] = CLASSIC_SIDE, heights: Readonly<Record<string, number>> = {}): void {
     const fl = cleanFloats(floats);
+    for (const [id, h] of Object.entries(heights)) if (typeof h === 'number' && Number.isFinite(h) && h >= 80) this.heights[id] = h;
+    this.saveHeights();
     const kept = Object.entries(this.floats).filter(([id]) => !DOCK_PANELS.some((p) => p.id === id) && !SIDE_PANELS.some((p) => p.id === id));
     this.floats = Object.fromEntries([...kept, ...Object.entries(fl).filter(([id]) => ALL_PANELS.some((p) => p.id === id))]);
     this.saveFloats();
-    const ids = DOCK_PANELS.map((p) => p.id);
+    const side = sideOf.filter((id) => DOCK_PANELS.some((p) => p.id === id) || SIDE_PANELS.some((p) => p.id === id));
+    const ids = [...DOCK_PANELS, ...SIDE_PANELS].map((p) => p.id).filter((id) => !side.includes(id));
     const o = order.filter((id) => ids.includes(id));
     for (const id of ids) if (!o.includes(id)) o.push(id);
     const was = this.state, ext = (id: string): boolean => id.startsWith('ext-');
@@ -292,8 +311,8 @@ export class Dock {
       o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, id);
     });
     // A panel the workspace does not name (the Info panel, newer than the workspaces) keeps its default: hidden if it comes hidden.
-    const named = new Set([...order, ...hidden]), extra = DEFAULT.hidden.filter((id) => !named.has(id));
-    this.state = { order: o, hidden: [...[...hidden, ...extra].filter((id) => ALL_PANELS.some((p) => p.id === id) && !ext(id)), ...was.hidden.filter(ext)], side: [...DEFAULT_SIDE, ...was.side.filter(ext)] };
+    const named = new Set([...order, ...hidden, ...side]), extra = CLASSIC_HIDDEN.filter((id) => !named.has(id));
+    this.state = { order: o, hidden: [...[...hidden, ...extra].filter((id) => ALL_PANELS.some((p) => p.id === id) && !ext(id)), ...was.hidden.filter(ext)], side: [...side, ...was.side.filter(ext)] };
     this.save();
   }
 
@@ -346,7 +365,7 @@ export class Dock {
     const expand = el<HTMLButtonElement>(`<button class="cv-strip-btn cv-strip-expand" type="button" title="Expand panels" aria-label="Expand panels">${icon('collapseLeft', 16)}</button>`);
     expand.addEventListener('click', () => this.setCollapsed(false));
     strip.appendChild(expand);
-    const ICONS: Record<string, string> = { navigator: 'panelNav', swatches: 'swatchGrid', layers: 'layers', timeline: 'film', history: 'history', generate: 'generate' };
+    const ICONS: Record<string, string> = { navigator: 'panelNav', swatches: 'swatchGrid', layers: 'layers', timeline: 'film', history: 'history', generate: 'generate', properties: 'panelProps', adjustments: 'halfCircle', histogram: 'histogram', info: 'info', actions: 'play', 'layer-comps': 'duplicate' };
     for (const id of this.dockIds().filter((x) => this.present(x))) {
       const s = this.section(id), label = (ALL_PANELS.find((p) => p.id === id)?.label ?? id).replace(/[<>&"]/g, '');
       if (!s) continue;

@@ -9,12 +9,17 @@ import { enhanceSelect } from './dropdown';
  *  Light); a search that finds and runs any enabled command by name, with its shortcut shown; the Claude Code and Show
  *  Terminal buttons, which show the terminal dock on that kind of tab; the workspace dropdown, each workspace an
  *  arrangement of the panels for a kind of work; and Lock Workspace. */
-export interface Workspace { id: string; label: string; order: string[]; hidden: string[]; propsColumn: boolean; floats?: Record<string, { x: number; y: number; w: number; h: number }> }
+/** `side`: the side column's panels (the classic four when left out); `tabs`: tabs that live in another panel's group. */
+export interface Workspace { id: string; label: string; order: string[]; hidden: string[]; propsColumn: boolean; floats?: Record<string, { x: number; y: number; w: number; h: number }>; side?: string[]; tabs?: Record<string, string>; heights?: Record<string, number> }
 export const WORKSPACES: readonly Workspace[] = [
   // The Generate panel (generative fill, models, ComfyUI and NodeMode) sits near the top of the dock in the photo and painting workspaces.
   // Essentials keeps Generate under Layers and closed (1.87.3, D05): at 1400 x 900 it pushed the Layers list out of the
   // window. Window > Generate, the Generate menu and the task bar still reach it.
-  { id: 'essentials', label: 'Essentials', order: ['navigator', 'swatches', 'layers', 'generate', 'timeline', 'history'], hidden: ['generate', 'timeline', 'history'], propsColumn: true },
+  // Issue #55 (the owner's reference): Color, Properties with Adjustments as its second tab, and Layers in the main
+  // column; Navigator, Histogram, Info, History, Actions, Layer Comps, Brushes and Brush Settings, Paragraph and
+  // Character as icons beside it.
+  { id: 'essentials', label: 'Essentials', order: ['swatches', 'properties', 'adjustments', 'layers', 'generate', 'timeline'], hidden: ['generate', 'timeline'], propsColumn: true,
+    side: ['navigator', 'histogram', 'info', 'history', 'actions', 'layer-comps', 'brushes', 'paragraph', 'character'], tabs: { adjustments: 'properties' }, heights: { properties: 280 } },
   { id: 'photography', label: 'Photography', order: ['navigator', 'generate', 'layers', 'history', 'swatches', 'timeline'], hidden: ['swatches', 'timeline'], propsColumn: true },
   { id: 'painting', label: 'Painting', order: ['swatches', 'navigator', 'generate', 'layers', 'history', 'timeline'], hidden: ['timeline'], propsColumn: true },
   { id: 'graphic', label: 'Graphic and Web', order: ['layers', 'swatches', 'navigator', 'generate', 'history', 'timeline'], hidden: ['navigator', 'generate', 'timeline'], propsColumn: true },
@@ -64,12 +69,12 @@ export class TitleTools {
   }
 
   /** Window > Workspace > New Workspace: keeps the dock as it stands under a name, and selects it. */
-  addCustom(label: string, order: string[], hidden: string[], propsColumn: boolean, floats?: Workspace['floats']): void {
+  addCustom(label: string, order: string[], hidden: string[], propsColumn: boolean, floats?: Workspace['floats'], side?: string[], tabs?: Record<string, string>): void {
     const name = label.trim();
     if (!name) return;
     const same = this.custom.find((w) => w.label.toLowerCase() === name.toLowerCase());
-    if (same) { same.order = order; same.hidden = hidden; same.propsColumn = propsColumn; same.floats = floats; }
-    else this.custom.push({ id: `custom-${Date.now().toString(36)}`, label: name, order, hidden, propsColumn, floats });
+    if (same) { same.order = order; same.hidden = hidden; same.propsColumn = propsColumn; same.floats = floats; same.side = side; same.tabs = tabs; }
+    else this.custom.push({ id: `custom-${Date.now().toString(36)}`, label: name, order, hidden, propsColumn, floats, side, tabs });
     saveCustom(this.custom);
     this.syncCustom();
     const w = same ?? this.custom[this.custom.length - 1];
