@@ -2,6 +2,42 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.11.2 · _v2.11.2 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
+
+- Kind: release · logged 2026-12-13 · the owner's report of 2026-12-13 (Preferences reset in FormVis when closing the app, with a screen recording on Linux). The CHANGELOG has a 2.11.2 section; the metainfo lists 2.11.2. Version lines replaced, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.11.1"
+src-tauri/Cargo.toml: version = "2.11.1"
+src-tauri/Cargo.lock (formvis): version = "2.11.1"
+src-tauri/tauri.conf.json:  "version": "2.11.1",
+```
+
+## The desktop window keeps its origin, and its storage, across launches · _v2.11.2 (app/core/window_origin.py new: listen, last_port, read_store, keep_storage, seed_script, page_router; formvis_engine.py serve, announce_port; app/main.py the window routers before the frontend mount)
+
+- Kind: fix · logged 2026-12-13 · reported 2026-12-13 4:38 PM EST. The recording: Preferences > Performance set to X11, OpenGL and Native GPU, Done, the app closed and opened again from FormPortal, and all three were Automatic.
+- Cause: the shell starts the engine with `FORMVIS_PORT=0` and loads the window from `http://127.0.0.1:<port>`. Port 0 is a new free port every launch, the web view keeps localStorage and IndexedDB per origin (port included), so every launch opened on an empty origin with the defaults. The page then put the defaults into effect, and `keepDisplayServer` and `keepGraphicsBackend` sent `auto` to the shell, which overwrote the shell's own display-server and graphics-backend files too. Every setting in localStorage was affected, not only those three; IndexedDB (imported brushes, file links, recovery) as well. `e2e/desktop/test_linux_desktop_library.py` passes only because its stub keeps one address across the restart, as its docstring says.
+- Now, first: `window_origin.listen` binds the socket itself, on the port kept in `window.port` in the data folder when that port is free, else on a free one, which is then kept. `--port` and `FORMVIS_PORT` other than 0 are used as given. The socket goes to `uvicorn.Server.run(sockets=[...])`, so there is no gap between choosing the port and listening. uvicorn logs no address line for a socket handed to it (`if sockets is None: self._log_started_message(...)` in uvicorn 0.53.0 server.py), and the shell reads the port from that line, so `announce_port` logs `Uvicorn running on http://127.0.0.1:<port>` itself once `server.started`, where uvicorn logged it before. SO_REUSEADDR is set off Windows, as uvicorn does, so a port in TIME_WAIT from the last run binds; a port another program listens on does not.
+- Now, second, for a launch whose kept port is taken: `POST /api/window/storage` (window key, desktop only, 8 MiB at most, `{stamp, items}` strings only) keeps the page's whole localStorage in `window-storage.json`, written through a `.part-<pid>` file and `os.replace`. On the desktop, `/` and `/index.html` are served by `page_router` with `seed_script` placed right after `<head>`, before the theme boot and every other script: when the origin's `formvis.storageStamp` is not the kept stamp, the kept items replace what the origin holds and the stamp is set; when it is the same, nothing changes. The JSON is escaped (`ensure_ascii`, `<` as `<`). The page answer is `no-store` and still gets COOP and COEP from `IsolateWindow`.
+- Verified here (Linux, Chromium through Playwright, the built window served by this engine with `FORMVIS_DESKTOP=1` and the shell's environment): launch 1 on a fresh data folder took port 41583; X11, OpenGL and Native GPU were set; `window-storage.json` held them; launch 2 took 41583 again; with 41583 held by another listening socket, launch 3 took 37069 and the window opened with X11, OpenGL and Native GPU, and the page sent `x11` and `gl` to the shell, not `auto`. Seed: a fresh origin, a stale stamp and a current stamp each behaved as above; a `</script>` key stayed inside its string; `POST` without the key 403, a bad body 422. At 4x CPU and 150 ms, 200 kB/s: layout shift 0, the interface scale the same at DOMContentLoaded as at the end. Not run: the Tauri shell itself (no WebKitGTK here), Windows and macOS. Replaced, quoted exactly:
+
+```text
+backend/formvis_engine.py serve:
+    port = int(os.environ.get("FORMVIS_PORT", "0") or 0)
+    server = uvicorn.Server(uvicorn.Config(fastapi_app, host="127.0.0.1", port=port, log_level="info"))
+    announce_port(server, data)
+    try:
+        server.run()
+backend/formvis_engine.py announce_port docstring end:
+    asks for a free port), so the packaged app's `mcp` mode finds an engine that chose its own."""
+backend/app/main.py:
+_dist = config.dist_dir()
+if _dist is not None:
+    app.mount("/", StaticFiles(directory=str(_dist), html=True), name="frontend")
+```
+
+- Left: the shell has no command that reads its display-server and graphics-backend files back, so a page that somehow starts with no settings still sends `auto`. A `get_display_server` and `get_graphics_backend` pair in `src-tauri/src/main.rs`, read by `loadPrefs` when the page has no saved choice, would close that too; it needs a Rust build to check, which this turn did not have.
+
 ## Release 2.11.1 · _v2.11.1 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
 
 - Kind: release · logged 2026-12-11 · issue 51 (Brush Settings), the title row and Grok's user-level entry (frontend/HASHOUT_LOG.md has the window's two). The CHANGELOG has a 2.11.1 section; the metainfo lists 2.11.1. Version lines replaced, quoted exactly:
