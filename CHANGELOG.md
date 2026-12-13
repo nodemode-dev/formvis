@@ -4,6 +4,15 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.11.2 · 2026-12-13
+
+Settings are kept when the desktop app is closed and opened again.
+
+### Fixed
+
+- Desktop app: every setting went back to its default each time the app was opened again, on every system. Most visibly, Preferences > Performance showed Automatic again for Linux Display Server, Native Graphics API and Renderer, and the next launch then used Automatic as well. The window is a page served by formvis's own engine on this computer, and the engine took a new port at every launch; the window keeps its settings per address, so each launch started with none. The engine now uses the same port each time, so settings, imported brushes, file links and crash recovery stay where they were.
+- When another program holds that port, the engine takes another one, and the settings still come back: the engine keeps a copy of them in formvis's data folder and puts them back before the window first draws, so nothing shows with the defaults first. A setting changed just before quitting is kept too.
+
 ## 2.11.1 · 2026-12-11
 
 Brush Settings in two columns, a title row that fits every window, and Grok set up by `./formvis agents install`.

@@ -2,6 +2,33 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.11.2 · _v2.11.2 (version sites)
+
+- Kind: release · logged 2026-12-13. The change below (the owner's report of 2026-12-13, Preferences reset when closing the app). The demos are not rebuilt at this version. Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.11.1",
+frontend/package-lock.json (root):  "version": "2.11.1",
+frontend/package-lock.json (packages[""]):      "version": "2.11.1",
+frontend/src/version.ts: export const VERSION = '2.11.1';
+README.md:   <img alt="version 2.11.1" src="https://img.shields.io/badge/version-2.11.1-eef0f4?style=flat-square">
+README.md:   <img alt="Status: Live - v2.11.1" src="https://img.shields.io/badge/status-Live%20--%20v2.11.1-2ea043?style=flat-square">
+```
+
+## The window's localStorage is kept by the engine too · _v2.11.2 (io/window-storage.ts new: keepWindowStorage, flushWindowStorage; main.ts start; app.ts exitApp)
+
+- Kind: fix · logged 2026-12-13. Cause and the engine side: `backend/HASHOUT_LOG.md`, The desktop window keeps its origin. The engine now keeps one port, so one origin, across launches; this is the copy for a launch where that port was taken.
+- `keepWindowStorage` (desktop only, `hasPanels`) runs once the window key is ready and the former-name carry-over is done. It wraps `Storage.prototype.setItem`, `removeItem` and `clear` (assigning on the `localStorage` object would store an item named `setItem`) and, for `localStorage` only, sends the whole storage 300 ms after the last write to `POST /api/window/storage` with a new stamp. `formvis.storageStamp` is written only once the engine answered: a copy that did not arrive leaves the old stamp, which still matches the kept one, so the next launch keeps the newer local settings and sends them again at start. `pagehide` sends what is waiting with `keepalive` (under 60 kB), and `exitApp` awaits `flushWindowStorage` before `confirmExit`, so a setting changed just before quitting is kept.
+- The kept copy goes back into a new origin from the engine's page (`seed_script`), before `index.html`'s theme boot and interface-scale scripts read it, so nothing paints with the defaults first.
+- Verified: `tsc --noEmit` and `vite build` pass. The launch, change, close, relaunch walk and the throttled run are in the backend entry. Replaced, quoted exactly:
+
+```text
+frontend/src/main.ts:
+void windowKeyReady().then(() => carryOver()).finally(() => startLanguage().finally(() => { startApp(); startPageTranslator(); }));
+frontend/src/app.ts exitApp:
+        else if (hasPanels()) await confirmExit();
+```
+
 ## Release 2.11.1 · _v2.11.1 (version sites)
 
 - Kind: release · logged 2026-12-11. The three changes below (issue 51 and the two found on 2026-12-11 01:52 EST). The demos are not rebuilt at this version. Version lines replaced, quoted exactly:
