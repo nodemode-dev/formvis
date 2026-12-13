@@ -349,6 +349,15 @@
 .cv-color-hex { grid-column: 2 / -1; }
 .cv-color-sv { flex: 1; min-width: 0; height: 100%; border-radius: 6px; cursor: crosshair; }
 .cv-color-hue { width: 14px; height: 100%; border-radius: 4px; cursor: ns-resize; }
+/* The Color tab's views and slider sets (issue #55). */
+.cv-color-head { display: flex; gap: 6px; }
+.cv-color-head > select { flex: 1; min-width: 0; height: var(--ctl-md); }
+.cv-color-set { grid-column: 1 / -1; display: grid; grid-template-columns: 14px 1fr 44px; align-items: center; gap: 4px 6px; }
+.cv-color-set[hidden] { display: none; }
+.cv-color-set > span { color: var(--text-muted); font-size: 11px; }
+.cv-color-page.is-wheel .cv-color-pick { height: 196px; }
+.cv-color-page.is-wheel .cv-color-hue { display: none; }
+.cv-color-page.is-wheel .cv-color-sv { border-radius: 0; cursor: default; }
 
 /* ── Phase 21, step 2b: the Layers group as the target's (UI_SPEC.md section 6): Layers | Paths tabs, the Kind row,
    blend and the Opacity field. ── */
@@ -522,7 +531,7 @@
 /* The Properties column collapsed to its strip of icons, and the flyout a strip icon opens (the owner's screenshot). */
 .cv-props-strip { display: none; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; }
 .cv-props-col.is-collapsed { overflow: visible; }
-.cv-props-col.is-collapsed > .cv-group { display: none; }
+.cv-props-col.is-collapsed > section { display: none; }   /* every panel, the plain ones (History, Actions, Histogram) as well as the groups (issue #55) */
 .cv-props-col.is-collapsed > .cv-props-strip { display: flex; }
 .cv-strip-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .cv-strip-btn:hover, .cv-strip-btn.is-on { border-color: var(--line-2); background: var(--surface-raised); color: var(--text-primary); }
