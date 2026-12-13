@@ -1,6 +1,7 @@
 import type { Engine, Pt } from '../../engine';
 import type { OptionSpec, Tool } from '../registry';
 import { brushKeys, brushOptions, drawBrushCursor } from './brush-common';
+import { altSampleDown, altSampleEnd, altSampleMove } from './alt-sample';
 
 let hover: Pt | null = null;
 
@@ -15,14 +16,14 @@ export const mixerTool: Tool = {
   down(ctx, p) {
     if (p.button !== 0) return;
     hover = p.doc;
-    if (p.alt) { const c = ctx.engine.sampleColor(p.doc); if (c) ctx.engine.setColors(c, ctx.engine.bg); return; }
+    if (altSampleDown(ctx, p, true)) return;
     ctx.engine.brushMode = 'paint';
     ctx.engine.beginStroke(p.doc, p.shift, p.pressure, p.pose);
   },
-  move(ctx, p) { hover = p.doc; ctx.engine.strokeTo(p.doc, p.pressure, p.pose); ctx.engine.emit('overlay', null); },
-  up(ctx) { ctx.engine.endStroke(); },
+  move(ctx, p) { hover = p.doc; if (altSampleMove(ctx, p, true)) return; ctx.engine.strokeTo(p.doc, p.pressure, p.pose); ctx.engine.emit('overlay', null); },
+  up(ctx) { if (altSampleEnd(ctx)) return; ctx.engine.endStroke(); },
   hover(ctx, p) { hover = p ? p.doc : null; ctx.engine.emit('overlay', null); },
-  cancel(ctx) { ctx.engine.cancelStroke(); },
+  cancel(ctx) { altSampleEnd(ctx); ctx.engine.cancelStroke(); },
   keydown(ctx, e) { return brushKeys(ctx, e); },
   overlay(ctx, g) { drawBrushCursor(ctx, g, hover); },
   options: (e: Engine): OptionSpec[] => [

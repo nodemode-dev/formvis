@@ -254,6 +254,10 @@ export class Engine {
   /** The Brush and Eraser's Flow (0.01 to 1), in the options bar: how much paint each dab lays down.
    *  Kept apart from `brush`, which the retouch tools spread into their own strokes. */
   brushFlow = 1;
+  /** Incremental (issue #55), off by default: each pass over the same place within one stroke stacks paint (Opacity times
+   *  Flow a pass) instead of the stroke stopping at Opacity. One for the Brush, one for the Pencil. */
+  brushIncremental = false;
+  pencilIncremental = false;
   /** The Crop tool's Delete Cropped Pixels: on by default, as is usual; off,
    *  cropped pixels stay beyond the canvas and Image > Reveal All brings them back. */
   cropDeletePixels = true;
@@ -5245,7 +5249,8 @@ export class Engine {
       try { px = 'ctx' in rr ? rr.ctx.getImageData(Math.floor(q.x), Math.floor(q.y), 1, 1).data : rr.read(Math.floor(q.x), Math.floor(q.y), 1, 1).data; } catch { px = new Uint8ClampedArray(4); }   // a tile on disk: not the foreground
       if (px[3] > 0 && px[0] === this.fg.r && px[1] === this.fg.g && px[2] === this.fg.b) color = this.bg;
     }
-    const s = new PixelStroke(pick.raster, pick.local, { ...this.brush, color, bg: { ...this.bg }, flow: this.brushFlow, aliased: !!opts.aliased || !!opts.square, square: !!opts.square, dabColor: (this.tool === 'mixer' || opts.mixer) && pick.target !== 'mask' && this.brushMode !== 'erase' ? this.mixerSourceFor(p, pick.raster as Raster, pick.local) : null }, op, p.selection);
+    const s = new PixelStroke(pick.raster, pick.local, { ...this.brush, color, bg: { ...this.bg }, flow: this.brushFlow, aliased: !!opts.aliased || !!opts.square, square: !!opts.square,
+      incremental: this.brushMode === 'erase' || pick.target === 'mask' ? false : this.tool === 'pencil' ? this.pencilIncremental : this.tool === 'brush' && !opts.mixer ? this.brushIncremental : false, dabColor: (this.tool === 'mixer' || opts.mixer) && pick.target !== 'mask' && this.brushMode !== 'erase' ? this.mixerSourceFor(p, pick.raster as Raster, pick.local) : null }, op, p.selection);
     s.dynamics = structuredClone(this.brushDynamics);
     if (this.brushMode !== 'erase' && pick.target !== 'mask' && !keepAlpha && this.brushBlend !== 'behind' && this.brushBlend !== 'clear' && PIXEL_BLENDS.has(this.brushBlend)) s.pixelBlend = this.brushBlend;
     if (this.pressureCurve) for (const o of [s.dynamics.size, s.dynamics.flow, s.dynamics.opacity]) for (const sn of o.sensors) if (sn.id === 'pressure' && !sn.curve) sn.curve = this.pressureCurve;

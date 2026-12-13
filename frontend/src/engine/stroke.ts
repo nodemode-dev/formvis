@@ -21,7 +21,9 @@ import { GpuDabCoverage, gpuDabPrefs } from './gpu-dab';
 /** `flow` (0 to 1, default 1) is Flow: how much paint a quarter of the diameter of travel lays down, whatever
  *  the spacing, so paint builds within a stroke as dabs overlap, up to `opacity`, which caps the stroke as a whole. */
 /** aliased (the Pencil): dabs are pixel-exact circles, every pixel painted fully or not at all. */
-export interface StrokeStyle { square?: boolean; bg?: RGB; aliased?: boolean; diameter: number; hardness: number; opacity: number; color: RGB; tip?: SampledTip | null; flow?: number; dabColor?: ((x: number, y: number, share?: { wet: number; mix: number }) => RGB | null) | null }
+/** `incremental` (issue #55): each pass over a place adds Opacity times Flow, so passes stack within the stroke up to
+ *  full paint; the stroke is not capped at `opacity`. */
+export interface StrokeStyle { square?: boolean; bg?: RGB; aliased?: boolean; diameter: number; hardness: number; opacity: number; color: RGB; tip?: SampledTip | null; flow?: number; incremental?: boolean; dabColor?: ((x: number, y: number, share?: { wet: number; mix: number }) => RGB | null) | null }
 
 /** A sampled tip (from an .abr file) as the brush's colour with the tip's greys as alpha, its longer side `sizePx`. */
 function sampledTip(sizePx: number, tip: SampledTip, color: RGB): Surface {
@@ -461,6 +463,14 @@ export class PixelStroke {
     return 1 - Math.pow(1 - f, this.airbrushing ? 1 : this.spacing / Math.max(0.5, this.style.diameter / 4));
   }
 
+  /** Incremental: what one dab adds under the full tip so that one pass across a place (a diameter of travel) lays
+   *  `flow` times the dab's opacity (`reach`, 0 to 255): 1 - (1 - share) ^ (spacing / diameter). */
+  private passAlpha(flow: number, reach: number): number {
+    const f = Math.min(1, Math.max(0, flow)) * (reach / 255);
+    if (f >= 1) return 1;
+    return 1 - Math.pow(1 - f, this.airbrushing ? 0.25 : this.spacing / Math.max(0.5, this.style.diameter));
+  }
+
   /** The opacity this dab reaches, 0 to 255: the stroke's Opacity, times the Opacity control's pressure or fade. */
   private opacityOf(info: { pressure: number; fade: number }): number {
     const d = this.dynamics;
@@ -489,8 +499,8 @@ export class PixelStroke {
     if (!this.ensure(hit)) return;
     if (d?.opacity?.enabled) this.buf.useCeil();
     const rx = r * this.tipAspect.x, ry = r * this.tipAspect.y, tip = this.tipAlphaOf();
-    const dm = mul(this.toWin, [(2 * rx) / tip.w, 0, 0, (2 * ry) / tip.h, p.x - rx, p.y - ry]), da = this.dabAlpha(flow);
-    const reach = this.opacityOf(info);
+    const dm = mul(this.toWin, [(2 * rx) / tip.w, 0, 0, (2 * ry) / tip.h, p.x - rx, p.y - ry]), inc = !!this.style.incremental;
+    const reach = inc ? 255 : this.opacityOf(info), da = inc ? this.passAlpha(flow, this.opacityOf(info)) : this.dabAlpha(flow);
     if (!this.layOnGpu(tip, dm, da, reach)) this.buf.lay(tip, dm, da, reach);
     if (this.varied) {
       const c = this.inkCtx();
@@ -689,8 +699,10 @@ export class PixelStroke {
     // Its bounds first, so a windowed stroke's window can hold it (1.60.6); drawn shifted by the window's whole-pixel origin.
     const pre = intersectRect({ x: Math.floor(cx - rr) - 1, y: Math.floor(cy - rr) - 1, w: Math.ceil(rr * 2) + 3, h: Math.ceil(rr * 2) + 3 }, { x: 0, y: 0, w: this.raster.width, h: this.raster.height });
     if (pre && !this.ensure(pre)) return;
-    if (d?.opacity?.enabled) this.buf.useCeil();
-    const o = this.opacityOf(info), fill = (fx: number, fy: number, fw: number, fh: number): void => this.buf.fillRect(fx - this.ox, fy - this.oy, fw, fh, o);
+    const o = this.opacityOf(info), inc = !!this.style.incremental && !this.style.square;
+    if (d?.opacity?.enabled && !inc) this.buf.useCeil();
+    if (inc) { this.buf.usePass(); this.buf.dab++; }
+    const fill = (fx: number, fy: number, fw: number, fh: number): void => { if (inc) this.buf.buildRect(fx - this.ox, fy - this.oy, fw, fh, o / 255); else this.buf.fillRect(fx - this.ox, fy - this.oy, fw, fh, o); };
     // The Eraser's Block (1.50.3, the tool audit): a pixel-exact square.
     // (In place of the circle, not returning early: the lines after it record the area the dab touched.)
     if (this.style.square) { const side = Math.max(1, Math.round(rr * 2)); fill(Math.round(cx - side / 2), Math.round(cy - side / 2), side, side); }
@@ -715,7 +727,7 @@ export class PixelStroke {
     const sh = this.shape as BrushShape, d = this.dynamics, info = this.infoFor(pressure), rnd = this.rnd, pose = this.pose;
     const base = this.radius * (d ? Math.max(0.01, computeOption(d.size, info)) : 1), flow = (this.style.flow ?? 1) * (d ? computeOption(d.flow, info) : 1) * this.transferAlpha(pressure);
     if (d?.opacity?.enabled) this.buf.useCeil();
-    const tip = this.tipAlphaOf(), alpha = this.dabAlpha(flow), reached = this.opacityOf(info);
+    const inc = !!this.style.incremental, tip = this.tipAlphaOf(), alpha = inc ? this.passAlpha(flow, this.opacityOf(info)) : this.dabAlpha(flow), reached = inc ? 255 : this.opacityOf(info);
     const tilt = Math.min(90, Math.hypot(pose.tiltX, pose.tiltY)), count = Math.max(1, Math.round(sh.count * (1 - (sh.countJitter / 100) * rnd())));
     const across = ((this.dir + 90) * Math.PI) / 180, varied = sh.roundnessJitter > 0 || sh.roundnessControl !== 'off' || !!sh.projection;
     for (let k = 0; k < count; k++) {
@@ -836,7 +848,7 @@ export class PixelStroke {
     const win: Rect = { x: area.x - this.ox, y: area.y - this.oy, w: area.w, h: area.h };   // in the window's pixels (1.60.6)
     const ink = this.ink ? ctxOf(this.ink).getImageData(win.x, win.y, win.w, win.h).data : null;
     this.gpuCover?.readInto(this.buf.cov, this.buf.w, this.buf.ceil);
-    this.writePaint(win, this.buf.paintRegion(win, this.style.color, this.style.opacity, ink));
+    this.writePaint(win, this.buf.paintRegion(win, this.style.color, this.style.incremental ? 1 : this.style.opacity, ink));
     // Coverage: the paint layer, shaped by the dual brush (kept only where its marks fell) and the texture (its tile's
     // alpha cut out, tiled at Scale in document space), then cut to the selection when there is one.
     let coverage: Surface = this.paint;
@@ -919,7 +931,7 @@ export class PixelStroke {
   coverFor(x: number, y: number, w: number, h: number): Float32Array | null {
     if (this.shape || this.texture || this.selection || this.lerp || this.tiled || this.wetInner || this.varied || this.pixelBlend || (this.op !== 'source-over' && this.op !== 'destination-out')) return null;
     this.gpuCover?.readInto(this.buf.cov, this.buf.w, this.buf.ceil);
-    const b = this.buf, out = new Float32Array(w * h), top = levelOf(this.style.opacity) / 255;
+    const b = this.buf, out = new Float32Array(w * h), top = levelOf(this.style.incremental ? 1 : this.style.opacity) / 255;
     for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
         const p = (y + j - this.oy) * b.w + (x + i - this.ox), c = b.cov[p], lim = b.ceil ? b.ceil[p] / 255 : top;

@@ -1,6 +1,7 @@
 import type { Engine, Pt } from '../../engine';
 import type { OptionSpec, Tool } from '../registry';
 import { brushKeys, brushOptions, drawBrushCursor } from './brush-common';
+import { altSampleDown, altSampleEnd, altSampleMove } from './alt-sample';
 
 let hover: Pt | null = null;
 
@@ -14,12 +15,12 @@ export const colorReplaceTool: Tool = {
   cursor: () => 'none',
   down(ctx, p) {
     if (p.button !== 0) return;
-    if (p.alt) { const c = ctx.engine.sampleColor(p.doc); if (c) ctx.engine.setColors(c); return; }
+    if (altSampleDown(ctx, p)) return;
     hover = p.doc; ctx.engine.beginRetouchStroke('colorReplace', p.doc, p.shift, p.pressure); },
-  move(ctx, p) { hover = p.doc; ctx.engine.strokeTo(p.doc, p.pressure, p.pose); ctx.engine.emit('overlay', null); },
-  up(ctx) { ctx.engine.endStroke(); },
+  move(ctx, p) { hover = p.doc; if (altSampleMove(ctx, p)) return; ctx.engine.strokeTo(p.doc, p.pressure, p.pose); ctx.engine.emit('overlay', null); },
+  up(ctx) { if (altSampleEnd(ctx)) return; ctx.engine.endStroke(); },
   hover(ctx, p) { hover = p ? p.doc : null; ctx.engine.emit('overlay', null); },
-  cancel(ctx) { ctx.engine.cancelStroke(); },
+  cancel(ctx) { altSampleEnd(ctx); ctx.engine.cancelStroke(); },
   keydown(ctx, e) { return brushKeys(ctx, e); },
   overlay(ctx, g) { drawBrushCursor(ctx, g, hover); },
   options: (e: Engine): OptionSpec[] => [
