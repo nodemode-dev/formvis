@@ -2,6 +2,25 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.12.1 · _v2.12.1 (version sites)
+
+- Kind: release · logged 2026-12-13. The change below, after issue #55 (the owner asked for every preset file to load on Linux, not only .abr). Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.12.0",
+frontend/package-lock.json (root):  "version": "2.12.0",
+frontend/package-lock.json (packages[""]):      "version": "2.12.0",
+frontend/src/version.ts: export const VERSION = '2.12.0';
+README.md:  <img alt="version 2.12.0" src="https://img.shields.io/badge/version-2.12.0-eef0f4?style=flat-square">
+README.md:  <img alt="Status: Live - v2.12.0" src="https://img.shields.io/badge/status-Live%20--%20v2.12.0-2ea043?style=flat-square">
+```
+
+## Every file input of the desktop app opens the system's open panel · _v2.12.1 (io/native-file-picker.ts new: filtersOf, pick, useNativeFilePicker; main.ts its start)
+
+- Kind: fix · logged 2026-12-13. 2.12.0 gave Load Brushes the system panel; the same filter hid every other kind formvis reads that Linux has no media type for: .aco and .ase (Load Swatches), .grd and .ggr (gradients), .pat (patterns), .csh (shapes), .asl (styles), .shc (contour), .act (color tables), .atn (actions), .kys (shortcuts), .cube, .3dl and .look (LUTs), .psb, .safetensors. About 50 pickers make `<input type="file">` with an `accept`; WebKitGTK builds its panel's filter from that by media type.
+- Now, in the desktop app only, `useNativeFilePicker` (run once in `main.ts`, before the app) sends every file input to `chooseOpenPaths`: `HTMLInputElement.prototype.click` and `showPicker` for a file input (detached ones too), and a trusted click on a file input or its label (captured on the document, default prevented). The filters come from `accept` by extension (each in lower and upper case; `image/*` and `video/*` as their usual extensions), then All files. The paths chosen are read with `api.readPath`, given a media type by extension (`readPath` gives none, and some pickers check `File.type`), set on `input.files` through a `DataTransfer`, and announced with `input` and `change`; a cancel fires `cancel`; `multiple` keeps all, otherwise the first. If the system panel cannot open, the web view's opens as before. Each picker's code is unchanged. The browser build is unchanged.
+- Verified (the built window from this engine in desktop mode, the shell's dialog answered by a stand-in returning a real file): a detached input with `.aco,.ase` asked for `aco, ase, ACO, ASE` and All files and got `test_swatches.aco` (34 bytes) with `change`; a cancel fired `cancel`; Swatches > Load Swatches... through the panel menu replaced the 47 swatches with the file's 3; a direct click and a label click on a visible `.act` input went to the system panel twice, with two `change`s; the web view's own panel never opened.
+
 ## Release 2.12.0 · _v2.12.0 (version sites)
 
 - Kind: release · logged 2026-12-13. Issue #55, Report Catalog #1: the four bugs and six feature requests below (the Preferences bug was 2.11.2). Minor: new features. Version lines replaced, quoted exactly:

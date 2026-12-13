@@ -4,6 +4,12 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.12.1 · 2026-12-13
+
+### Fixed
+
+- Desktop app on Linux: loading swatches (.aco, .ase), gradients (.grd, .ggr), patterns (.pat), custom shapes (.csh), layer styles (.asl), contours (.shc), color tables (.act), actions (.atn), keyboard shortcuts (.kys), LUTs (.cube, .3dl, .look) and other files showed their folder empty, as .abr brushes did before 2.12.0. Every Open or Load button in the desktop app now uses the system's own file dialog, which lists the files by their extension, with All files beside.
+
 ## 2.12.0 · 2026-12-13
 
 The first Report Catalog (issue #55): four fixes, and six features asked for with PhotoCraft and Photoshop as the reference.
