@@ -11,6 +11,9 @@ export class ErrorLog {
   install(): void {
     window.addEventListener('error', (e) => {
       if (!(e.error instanceof Error) && !e.message) return;
+      // A browser notice, not a fault (issue #55): an observer that fits a panel to its new size changed that size, and
+      // the browser delivers the rest on the next frame, as the specification says. Nothing is lost.
+      if (!(e.error instanceof Error) && /^ResizeObserver loop/.test(e.message)) return;
       this.add('Uncaught error', e.error instanceof Error ? `${e.error.name}: ${e.error.message}` : e.message);
     });
     window.addEventListener('unhandledrejection', (e) => {
