@@ -2,6 +2,134 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.12.0 · _v2.12.0 (version sites)
+
+- Kind: release · logged 2026-12-13. Issue #55, Report Catalog #1: the four bugs and six feature requests below (the Preferences bug was 2.11.2). Minor: new features. Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.11.2",
+frontend/package-lock.json (root):  "version": "2.11.2",
+frontend/package-lock.json (packages[""]):      "version": "2.11.2",
+frontend/src/version.ts: export const VERSION = '2.11.2';
+README.md:  <img alt="version 2.11.2" src="https://img.shields.io/badge/version-2.11.2-eef0f4?style=flat-square">
+README.md:  <img alt="Status: Live - v2.11.2" src="https://img.shields.io/badge/status-Live%20--%20v2.11.2-2ea043?style=flat-square">
+```
+
+## Issue #55 bug 1: a double-click on type with the Move tool edits it · _v2.12.0 (extensions/tools/move.ts down; app.ts the cv:type listener)
+
+- Kind: fix · logged 2026-12-13. The owner's recording: in PhotoCraft (the reference) a double-click on a type layer with the Move tool opens it for editing; in formvis nothing happened. The Move tool never looked at `p.clicks`.
+- Now: `move.ts` `down`, after the transform sessions and before a pixel move, on a second click (no Alt, no Shift, not Type Mask) asks `textLayerAt` and, on a hit, selects the layer and sends `cv:type` with its id. The `cv:type` listener switches to the Type tool before `typing.begin` when the tool is another one: `TextEditor` commits its session whenever the tool stops being Type (`engine.on('tool')`), so a session begun under the Move tool, from here or from the Layers panel's double-click, would have closed at the next tool change. Replaced, quoted exactly:
+
+```text
+frontend/src/app.ts cv:type listener:
+    if (d?.layerId) typing.begin({ layerId: d.layerId });
+```
+
+## Issue #55 bug 2: Alt with a painting tool samples as the Eyedropper does, with the sample ring · _v2.12.0 (extensions/tools/alt-sample.ts new: altSampleDown, altSampleMove, altSampleEnd; brush.ts, pencil.ts, mixer.ts, color-replace.ts down, move, up, cancel)
+
+- Kind: fix · logged 2026-12-13. The owner's recording against PhotoCraft: Alt-clicking with the Brush took one sample at the press, showed no sample ring and ignored a drag, so picking a colour off the image was guesswork. The Eyedropper already had the ring (`engine.setSampleRing`, drawn by `stage.ts` for any tool) and drag sampling.
+- Now the Brush, Pencil, Mixer Brush and Color Replacement tools share `alt-sample.ts`: the press samples and remembers the foreground it began from, a drag keeps sampling, the ring shows the new colour over the old one, and the release or a cancel ends it without painting. The Mixer keeps the background as before (`keepBg`). The Eyedropper's Sample Ring option turns the ring off for these too (`setSampleRing` reads `showsSampleRing`). The Paint Bucket keeps its one-click sample (it has no drag). The hue a grey leaves in the Color panel was already kept (`SwatchesPanel.pull`); the near-grey hue moving between samples is the colour's own and matches the reference. Replaced, quoted exactly (the same line in four tools, the Mixer's with `ctx.engine.setColors(c, ctx.engine.bg)`):
+
+```text
+    // Alt held: a temporary eyedropper, the colour under the pointer becomes the foreground
+    if (p.alt) { const c = ctx.engine.sampleColor(p.doc); if (c) ctx.engine.setColors(c); return; }
+  move(ctx, p) {
+    hoverPt = p.doc; last = p;
+  up(ctx) { clearInterval(airTimer); const end = smoothFinish(); ...
+  cancel(ctx) { clearInterval(airTimer); holdEnd(); ctx.engine.cancelStroke(); },
+pencil.ts:  up(ctx) { const end = smoothFinish(); ...   cancel(ctx) { holdEnd(); ctx.engine.cancelStroke(); },
+mixer.ts / color-replace.ts:  move(ctx, p) { hover = p.doc; ctx.engine.strokeTo(p.doc, p.pressure, p.pose); ctx.engine.emit('overlay', null); },
+  up(ctx) { ctx.engine.endStroke(); },   cancel(ctx) { ctx.engine.cancelStroke(); },
+```
+
+## Issue #55 bug 4: "ResizeObserver loop completed with undelivered notifications" is not an error · _v2.12.0 (ui/errors.ts ErrorLog.install)
+
+- Kind: fix · logged 2026-12-13. Switching panels showed "Something went wrong" with that message. The panel group's tab fitter (`PanelGroup.fitTabs`, observed on its strip) changes the strip's classes inside the observer's callback, the strip's size changes with them, and the browser delivers that second notification on the next frame and reports the notice on `window.onerror`. Nothing is lost: the second fit finds the same answer. Deferring the fit to a frame would show the tabs unfitted for one frame (law two), so the fit stays in the callback and the notice (no Error object, message starting `ResizeObserver loop`) is not logged.
+
+## Issue #55 feature 1: Essentials as the owner's reference · _v2.12.0 (ui/dock.ts CLASSIC_SIDE, ESSENTIALS_SIDE, CLASSIC_HIDDEN, ESSENTIALS_MAIN, DEFAULT_HEIGHTS, load, arrange, layout, reset, renderStrip ICONS; ui/titlebar-tools.ts Workspace side, tabs, heights, WORKSPACES essentials, addCustom; ui/more-panels.ts adjustmentsPanel; ui/properties.ts foldToStrip, relayoutStrip; app.ts placeTabs, the workspace callback, first start, tabElsewhere, panel commands, TAB_HOMES, Reset Panels, New Workspace; styles/panels.css the folded side column)
+
+- Kind: feat · logged 2026-12-13. Essentials: the main column holds Color (Swatches and Color), Properties with Adjustments as its second tab (280 px, its body scrolls) and Layers; the side column, folded to icons, holds Navigator, Histogram, Info, History, Actions, Layer Comps, Brushes and Brush Settings, Paragraph and Character. The other workspaces are as they were: `arrange` takes the side column as an argument, defaulting to `CLASSIC_SIDE`, and the hidden defaults it fills in are `CLASSIC_HIDDEN`, the old `DEFAULT.hidden`.
+- A first start (no `formvis.dock`, no `formvis.tabHomes`) and Reset Panels give Essentials. `load` used to build a first start's order from `DOCK_PANELS`, splicing a missing panel at its `DOCK_PANELS` index; Properties, a side panel, has none, so it went to the top: it now starts from `DEFAULT.order`. A saved arrangement is kept as it is; Window > Workspace > Essentials applies the new one.
+- Adjustments is now a `PanelGroup` (it was a plain section with a count), so it can be a tab of another group; its selector `section.cv-adjustments` still finds it. A workspace's `tabs` place tabs (`placeTabs`), Adjustments in its own group when a workspace names none. Window > Adjustments, and any panel whose tab lives in another group, brings that group forward on its tab (`tabElsewhere`) instead of toggling the emptied group.
+- The folded side column hid only `.cv-group` children, so History, Actions and Histogram (plain sections) showed under its icons: it hides every section now, as the folded main column does. Its icons are named from the first class with an icon, skipping `cv-preset-panel` (which had named Actions "preset-panel"). New Workspace keeps the side column and Adjustments' group. Replaced, quoted exactly:
+
+```text
+frontend/src/ui/dock.ts:
+const DEFAULT_SIDE = SIDE_PANELS.map((p) => p.id);
+/** The Essentials default: Navigator, Swatches and Layers shown; Timeline and History in Window. */
+const DEFAULT: DockState = { order: DOCK_PANELS.map((p) => p.id), hidden: ['generate', 'timeline', 'history', 'info', 'layer-comps', 'styles', 'gradients', 'patterns', 'shapes', 'measurement-log', 'modifier-keys', 'adjustments', 'notes', 'histogram', 'clone-source', 'reference', 'comfyui', 'actions', 'develop', 'extensions'], side: [...DEFAULT_SIDE] };
+    const order = Array.isArray(r.order) ? r.order.filter((id): id is string => kept(id) && !side.includes(id)) : [];
+  arrange(order: readonly string[], hidden: readonly string[], floats: unknown = {}): void {
+    const ids = DOCK_PANELS.map((p) => p.id);
+    const named = new Set([...order, ...hidden]), extra = DEFAULT.hidden.filter((id) => !named.has(id));
+    ... side: [...DEFAULT_SIDE, ...was.side.filter(ext)] };
+  reset(): ... this.heights = {}; ...
+frontend/src/ui/titlebar-tools.ts:
+  { id: 'essentials', label: 'Essentials', order: ['navigator', 'swatches', 'layers', 'generate', 'timeline', 'history'], hidden: ['generate', 'timeline', 'history'], propsColumn: true },
+frontend/src/ui/more-panels.ts adjustmentsPanel:
+  const sec = section(root, 'cv-adjustments', 'Adjustments', 'layers', `<div class="cv-styles-grid" role="group" aria-label="Adjustments">${tiles}</div>`);
+  setText(q(sec, '.cv-comps-count'), String(ADJUSTMENT_KINDS.length));
+frontend/src/ui/properties.ts relayoutStrip:
+        const id = Array.from(g.classList).find((c) => c.startsWith('cv-') && c !== 'cv-group')?.slice(3) ?? '';
+frontend/src/styles/panels.css:
+.cv-props-col.is-collapsed > .cv-group { display: none; }
+frontend/src/app.ts panel commands:
+      : { id: `panel-${pn.id}`, label: pn.label, ...(pn.id === 'layers' ? { keys: ['F7'] } : pn.id === 'actions' ? { keys: ['Alt+F9'] } : {}), checked: () => dock.isShown(pn.id), run: () => dock.toggle(pn.id) }),
+```
+
+## Issue #55 feature 2: Smoothing for the Lasso · _v2.12.0 (extensions/tools/lasso.ts lassoSmoothing, evenOut, commit, down, move, options)
+
+- Kind: feat · logged 2026-12-13. Smoothing (0 to 100%, the freehand Lasso's bar): while dragging, the outline follows a steadied point that covers 1 - 0.9 x Smoothing of the gap each move, as the Brush's trailing point; when the outline closes, each point moves to the mean of its neighbours within Smoothing / 100 x 8 along the closed outline. 0 is the Lasso as it was. Alt's straight segments restart the steadied point at their click. Verified: a jittery circle drawn at 0% and 100% crossed the selection's edge 320 and 136 times along its rows.
+
+## Issue #55 feature 3: Incremental for the Brush and the Pencil · _v2.12.0 (engine/index.ts brushIncremental, pencilIncremental, beginStroke; engine/stroke.ts StrokeStyle.incremental, passAlpha, plainDab, shapedDab, aliasedDab, the paint and 16-bit cover; engine/dab-buffer.ts pass, dab, usePass, buildRect, resize; brush.ts and pencil.ts options)
+
+- Kind: feat · logged 2026-12-13. Off by default. Normally a stroke's coverage builds with Flow and is capped at Opacity, so a second pass in the same stroke adds nothing. Incremental: the cap is lifted (the paint and the 16-bit cover use 1) and each dab's rate is `1 - (1 - Flow x Opacity) ^ (spacing / diameter)`, so one pass across a place lays Opacity x Flow and each further pass stacks toward full paint. The Pencil, whose dabs fill whole pixels, gains `Opacity` of what is still bare once per pass: `StrokeBuffer.pass` remembers the dab that last touched each pixel, and a pixel touched by the dab before is the same pass. Not for erasing, masks or the Mixer. Verified: at 40% Opacity, four passes in one stroke gave alpha 102 normally and 250 Incremental, one Incremental pass 99; the Pencil at 50%, two passes, 191. Replaced, quoted exactly:
+
+```text
+frontend/src/engine/stroke.ts plainDab:
+    const dm = mul(this.toWin, [(2 * rx) / tip.w, 0, 0, (2 * ry) / tip.h, p.x - rx, p.y - ry]), da = this.dabAlpha(flow);
+    const reach = this.opacityOf(info);
+shapedDab:
+    const tip = this.tipAlphaOf(), alpha = this.dabAlpha(flow), reached = this.opacityOf(info);
+aliasedDab:
+    if (d?.opacity?.enabled) this.buf.useCeil();
+    const o = this.opacityOf(info), fill = (fx: number, fy: number, fw: number, fh: number): void => this.buf.fillRect(fx - this.ox, fy - this.oy, fw, fh, o);
+compose:
+    this.writePaint(win, this.buf.paintRegion(win, this.style.color, this.style.opacity, ink));
+coverFor:
+    const b = this.buf, out = new Float32Array(w * h), top = levelOf(this.style.opacity) / 255;
+frontend/src/engine/dab-buffer.ts StrokeBuffer: bytes, resize (without the pass array).
+```
+
+## Issue #55 feature 4: Load Brushes finds .abr files on Linux · _v2.12.0 (app.ts importBrushFile, loadBrushes, load-brushes, uiHooks.importBrushes; ui/properties.ts the Brushes panel's Load...)
+
+- Kind: fix · logged 2026-12-13. The owner's screenshots: the folder holding `v5_INTERFACE.abr` looked empty in the file dialog. formvis has read .abr since 1.x (`engine/abr.ts`, versions 1, 2 and 6 to 10); the dialog was the web view's file input with `accept=".abr,image/*"`, which WebKitGTK turns into a filter by media type, and `.abr` has none registered on Linux, so the file was filtered out. In the desktop app Load Brushes (and the Brushes panel's Load...) now opens the system's own panel through `chooseOpenPaths`, filtered by extension (`abr` and `ABR`, picture tips, All files), and reads each file with `api.readPath`; the browser build keeps the input. Replaced, quoted exactly:
+
+```text
+    { id: 'load-brushes', label: 'Load Brushes...', run: () => abrInput.click() },
+  abrInput.addEventListener('change', () => { ... void engine.task(async () => { try { const r = await importAbr(engine, f); toast(...) } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); } }); });
+  engine.uiHooks.importBrushes = () => abrInput.click();
+frontend/src/ui/properties.ts:
+    (body.querySelector('[data-act="load"]') as HTMLElement).addEventListener('click', () => picker.click());
+```
+
+## Issue #55 feature 5: a double-click on a smart object's thumbnail edits its contents · _v2.12.0 (ui/layers.ts the rows' dblclick; app.ts cv:edit-contents)
+
+- Kind: feat · logged 2026-12-13. As Photoshop: the thumbnail of a smart object's row, double-clicked, selects the layer and runs Edit Contents (the embedded source opens as a document that saves back into it; a linked one as its file). The badge's double-click still opens Smart Filters. Verified: one document became two.
+
+## Issue #55 feature 6: the Color panel's views · _v2.12.0 (ui/colour-views.ts new; ui/swatches.ts view, sliders, the page's markup, pull, bindFields, bindColor, paintColor, setView, setSliders, showSets; styles/panels.css .cv-color-head, .cv-color-set, .is-wheel)
+
+- Kind: feat · logged 2026-12-13. Two menus over the Color tab's field: the field (Hue Cube, Brightness Cube, Color Wheel) and the sliders (Grayscale, RGB, HSB, CMYK, Lab, Web Color), both kept on this device. Hue Cube is the field as it was. Brightness Cube: hue across, saturation down, brightness on the strip. Color Wheel, after Krita's Advanced Color Selector: a hue ring and a saturation and brightness triangle that turns with the hue (`P = black + v (white - black) + v s (hue - white)`), the strip hidden; a press on the ring turns the hue for the whole drag. Every slider set is built once and only shown or hidden; each non-HSB slider's track shows the colours along it. The colour models (Lab D65, naive CMYK, web-safe steps of 51) live in `colour-views.ts`; `toHsv` and `fromHsv` moved there from `swatches.ts`. Verified: round trips exact for RGB, within 1 for CMYK, within 4 for Lab (whole-number Lab, as Photoshop shows); the wheel reads back what it draws; a click on the ring at the left gave hue 180. Replaced, quoted exactly:
+
+```text
+frontend/src/ui/swatches.ts:
+function toHsv(c: RGB): [number, number, number] { ... }   (now colour-views.ts, unchanged)
+function fromHsv(h: number, s: number, v: number): RGB { ... }   (now colour-views.ts, unchanged)
+    drag(this.sv, (x, y) => { this.hsv = [this.hsv[0], x, 1 - y]; this.push(fromHsv(...this.hsv)); });
+    drag(this.hue, (_x, y) => { this.hsv = [y * 359.99, this.hsv[1], this.hsv[2]]; this.push(fromHsv(...this.hsv)); });
+paintColor: the hue square and hue strip drawn inline (now paintField and paintStrip, 'hue').
+```
+
 ## Release 2.11.2 · _v2.11.2 (version sites)
 
 - Kind: release · logged 2026-12-13. The change below (the owner's report of 2026-12-13, Preferences reset when closing the app). The demos are not rebuilt at this version. Version lines replaced, quoted exactly:

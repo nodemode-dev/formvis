@@ -4,6 +4,25 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.12.0 · 2026-12-13
+
+The first Report Catalog (issue #55): four fixes, and six features asked for with PhotoCraft and Photoshop as the reference.
+
+### New
+
+- Essentials is laid out as in Photoshop: Color, then Properties with Adjustments as its second tab, then Layers in the main column; Navigator, Histogram, Info, History, Actions, Layer Comps, Brushes and Brush Settings, Paragraph and Character as icons beside it, each opening as a flyout. A new install and Window > Reset Panels start this way; an arrangement you already have is kept until you choose Window > Workspace > Essentials.
+- Color panel: choose the field (Hue Cube, Brightness Cube, or a Color Wheel with a hue ring and a triangle, like Krita's Advanced Color Selector) and the sliders under it (Grayscale, RGB, HSB, CMYK, Lab, Web Color). Each slider shows the colours along it. Both choices are kept.
+- Lasso: Smoothing, from 0 to 100%, evens out a hand-drawn outline while you draw and once more as it closes.
+- Brush and Pencil: Incremental, off by default. With it on, going over the same place again within one stroke builds the paint up, as wet paint does, instead of stopping at the Opacity. One pass still lays the Opacity.
+- Layers: double-click a smart object's thumbnail to edit its contents.
+
+### Fixed
+
+- Double-clicking type with the Move tool now opens it for editing, with the Type tool, as it does in Photoshop. It did nothing before.
+- Alt with the Brush, Pencil, Mixer Brush or Color Replacement tool now works as the Eyedropper: drag to keep sampling, with the sample ring showing the new color over the one you started with. Before, Alt took one sample where you pressed and showed nothing.
+- Load Brushes on Linux: .abr files did not show in the file dialog, so they could not be imported. The desktop app now uses the system's own dialog, which lists them (and picture files, and All files).
+- Switching panels no longer reports "ResizeObserver loop completed with undelivered notifications" as an error. It is a notice from the web view, and nothing was lost.
+
 ## 2.11.2 · 2026-12-13
 
 Settings are kept when the desktop app is closed and opened again.
