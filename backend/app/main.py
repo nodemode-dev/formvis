@@ -142,6 +142,11 @@ from app.localgen import relight_split as _lg_relight  # noqa: E402  (1.75.0)
 for _router in (_lg_jobs.router, _lg_models.router, _lg_krea2.router, _lg_klein.router, _lg_loras.router, _lg_checkpoints.router, _lg_generate.router, _lg_upscale.router, _lg_inpaint.router, _lg_depth.router, _lg_colorize.router, _lg_style.router, _lg_relight.router, _lg_face.router, _lg_sky.router):
     app.include_router(_router)
 
+from app.core import window_origin as _window_origin  # noqa: E402  (the window's storage across launches, 2.11.2)
+app.include_router(_window_origin.router)
+
 _dist = config.dist_dir()
 if _dist is not None:
+    if config.is_desktop():
+        app.include_router(_window_origin.page_router(_dist))
     app.mount("/", StaticFiles(directory=str(_dist), html=True), name="frontend")

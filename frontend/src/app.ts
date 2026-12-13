@@ -134,6 +134,7 @@ import { commitPendingCrop, cropPending, startPerspectiveCrop } from './extensio
 import { HostLink } from './host';
 import { api, onServiceChange, serviceDown, serviceReady, type Capabilities, type CmykPsd, type OpenedProject } from './io/api';
 import { PROJECT_FILTER, baseName, checkForUpdate, chooseOpenPaths, chooseSavePath, confirmExit, desktopEntryStatus, dialogWatch, fileDialogReport, folderOf, hasPanels, installUpdate, isDiskPath, listenShell, setDesktopEntry } from './io/disk';
+import { flushWindowStorage } from './io/window-storage';
 import { findToRemove, installModel, localDepth, localDepth16, localDepthValues, localInpaint, modelReady, onMissingModel, skyMask, skyReady, warmLama } from './io/local-gen';
 import { needModel, offerModel, offerRecommended } from './ui/model-install';
 import { beforeSelection, onSelectionModelOffer } from './io/selection-models';
@@ -3260,7 +3261,7 @@ export function startApp(): void {
       if (await settleUnsaved()) {
         await finalSave();
         if (hostLink.embedded) hostLink.close();
-        else if (hasPanels()) await confirmExit();
+        else if (hasPanels()) { await flushWindowStorage(); await confirmExit(); }
         else { window.close(); toast('Everything is saved. This page can be closed now.', 'info'); }
       } else if (hasPanels()) await confirmExit(true);
     } catch (err) { toast(message(err), 'error'); if (hasPanels()) await confirmExit(true).catch(() => undefined); }

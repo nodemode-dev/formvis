@@ -202,7 +202,8 @@ def run_agents(argv: list[str]) -> int:
 
 def announce_port(server, data) -> None:
     """Keeps the port the server really listens on, with this process id, in engine.port while it runs (the desktop app
-    asks for a free port), so the packaged app's `mcp` mode finds an engine that chose its own."""
+    asks for a free port), so the packaged app's `mcp` mode finds an engine that chose its own. It also logs uvicorn's
+    address line, which uvicorn leaves out for a socket handed to it: the desktop shell reads the port from that line."""
     import threading
     import time
 
@@ -215,6 +216,7 @@ def announce_port(server, data) -> None:
             return
         try:
             port = server.servers[0].sockets[0].getsockname()[1]
+            logging.getLogger("uvicorn.error").info("Uvicorn running on http://127.0.0.1:%d (Press CTRL+C to quit)", port)
             (data / PORT_NAME).write_text(json.dumps({"pid": os.getpid(), "port": port}), encoding="utf-8")
         except (OSError, IndexError):
             return
@@ -277,11 +279,19 @@ def serve() -> int:
 
     if window_key.stdout_mode():
         print(window_key.LINE + window_key.KEY, flush=True)
-    port = int(os.environ.get("FORMVIS_PORT", "0") or 0)
-    server = uvicorn.Server(uvicorn.Config(fastapi_app, host="127.0.0.1", port=port, log_level="info"))
+    from app.core import window_origin
+
+    try:
+        sock = window_origin.listen(data, int(os.environ.get("FORMVIS_PORT", "0") or 0))
+    except OSError as err:
+        log.error("could not listen on 127.0.0.1: %s", err)
+        print(f"formvis-engine could not listen on 127.0.0.1: {err}", file=sys.stderr)
+        runtime.release(data)
+        return 3
+    server = uvicorn.Server(uvicorn.Config(fastapi_app, host="127.0.0.1", port=sock.getsockname()[1], log_level="info"))
     announce_port(server, data)
     try:
-        server.run()
+        server.run(sockets=[sock])
     finally:
         runtime.release(data)
         try:
