@@ -310,6 +310,8 @@ import { chooseKys } from './ui/kys-import';
 /** Edit > Preferences: a command for each page of the Preferences dialog, as [command suffix, menu label, page]. */
 const PREF_PAGES: ReadonlyArray<readonly [string, string, string]> = [['general', 'General...', 'General'], ['interface', 'Interface...', 'Interface'], ['workspace', 'Workspace...', 'Workspace'], ['tools', 'Tools...', 'Tools'], ['history-cache', 'History & Cache...', 'History & Cache'], ['file-handling', 'File Handling...', 'File Handling'], ['performance', 'Performance...', 'Performance'], ['scratch-disks', 'Scratch Disks...', 'Scratch Disks'], ['cursors', 'Cursors...', 'Cursors'], ['transparency', 'Transparency & Gamut...', 'Transparency & Gamut'], ['units', 'Units & Rulers...', 'Units & Rulers'], ['guides', 'Guides, Grid & Slices...', 'Guides & Grid'], ['type', 'Type...', 'Type'], ['plugins', 'Plug-ins...', 'Plugins'], ['enhanced-controls', 'Enhanced Controls...', 'Enhanced Controls'], ['raw-defaults', 'Raw Defaults...', 'Camera Raw Defaults']];
 const TAB_HOMES: Record<string, string> = { info: 'info', layers: 'layers-panel', channels: 'layers-panel', paths: 'layers-panel', navigator: 'navigator', generate: 'generate', swatches: 'swatches', color: 'swatches', properties: 'properties', adjustments: 'properties', brushes: 'brushes', 'brush-settings': 'brushes', paragraph: 'paragraph', character: 'character' };
+/** The placeholder text Paste Lorem Ipsum adds and Text in Shape fills a shape with. */
+const LOREM = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.';
 const LAYERS_W_KEY = 'formvis_layers_w';
 const SKIPPED_UPDATE_KEY = 'formvis_skipped_update';
 const TILE_ENGINE_KEY = 'formvis_tile_engine';
@@ -5458,7 +5460,7 @@ export function startApp(): void {
       },
       run: async (a) => {
         const l = engine.current?.activeLayer, p = engine.current;
-        const lorem = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.';
+        const lorem = LOREM;
         if (a?.new_layer !== true && typing.insertAtCaret(lorem)) return;
         if (a?.new_layer !== true && l?.text && liveText(l)) {
           const c = l.text.content, at = typeof a?.at === 'number' ? Math.max(0, Math.min(c.length, Math.round(a.at))) : -1;
@@ -5594,6 +5596,19 @@ export function startApp(): void {
       run: async () => { const l = engine.current?.activeLayer, tp = l?.text?.onPath; if (l?.text && tp && liveText(l)) await engine.updateTextLayer(l.id, { ...l.text, onPath: { ...tp, flip: !tp.flip } }); } },
     { id: 'type-path-release', label: 'Release Type from Path', enabled: () => !!engine.current?.activeLayer?.text?.onPath && engine.liveText(engine.current?.activeLayer),
       run: async () => { const l = engine.current?.activeLayer; if (l?.text?.onPath && liveText(l)) await engine.updateTextLayer(l.id, { ...l.text, onPath: null }); } },
+    // Text in Shape (2.14.0): a selected type layer flows into the shape; otherwise new text fills it with placeholder
+    // words, already selected, so typing replaces them.
+    { id: 'type-in-shape', label: 'Text in Shape', enabled: () => !!engine.current,
+      run: async () => {
+        const p = engine.current, had = p ? [p.activeLayer, ...[...p.selectedIds].map((id) => p.layer(id))].some((l) => !!l?.text && liveText(l)) : false;
+        const id = await engine.textInShape(LOREM);
+        if (!id || had) return;
+        if (engine.tool !== 'type') engine.setTool('type');
+        typing.begin({ layerId: id });
+        typing.selectAll();
+      } },
+    { id: 'type-shape-release', label: 'Release Text from Shape', enabled: () => !!engine.current?.activeLayer?.text?.inShape && engine.liveText(engine.current?.activeLayer),
+      run: async () => { const l = engine.current?.activeLayer; if (l?.text?.inShape && liveText(l)) await engine.updateTextLayer(l.id, { ...l.text, inShape: null }); } },
     { id: 'type-on-circle', label: 'Type on Circle...', enabled: has, params: TYPE_SHAPE_PARAMS_CIRCLE, run: (a) => typeOnShapeRun('circle', a) },
     ...([
       ['arrange-tabs', 'Consolidate All to Tabs', 'tabs'], ['arrange-2up-v', '2-up Vertical', '2up-v'], ['arrange-2up-h', '2-up Horizontal', '2up-h'],
@@ -6215,7 +6230,7 @@ export function startApp(): void {
       { label: '3D', items: ['extrude-3d', 'place-3d', '-', 'panorama-view', 'panorama-apply-view'] },
       { label: 'Smart Objects', items: ['convert-smart', 'smart-new-via-copy', 'smart-convert-to-layers', 'edit-contents', 'replace-contents', 'smart-export-contents', { label: 'Stack Mode', items: STACK_MODES.map((m) => `stack-mode-${m.id}`) }, '-', 'transform-warp', 'perspective-warp', 'puppet-warp', 'smart-warp-reset', '-', 'smart-convert-to-linked', 'update-linked', 'relink', 'embed-linked', 'smart-reveal-linked', '-', 'smart-filters', 'add-filter-mask', 'toggle-filter-mask', 'delete-filter-mask'] },
       { label: 'Smart Filter', items: ['smart-filters-disable', 'smart-filters-clear'] },
-      { label: 'Rasterize', items: ['rasterize-type', 'rasterize-shape', 'rasterize-fill', 'rasterize-smart', 'rasterize-vmask', 'rasterize-style', '-', 'rasterize', 'rasterize-all'] }, 'layer-bits-8', 'layer-bits-16', { label: 'Type', items: ['check-spelling', 'find-replace-text', 'paste-lorem-ipsum', '-', { label: 'Orientation', items: ['type-horizontal', 'type-vertical'] }, { label: 'Language Options', items: ['language-default', 'language-east-asian', 'language-middle-eastern', 'language-south-asian'] }, { label: 'Text Direction', items: ['type-direction-auto', 'type-direction-ltr', 'type-direction-rtl'] }, { label: 'Anti-Alias', items: ['none', 'sharp', 'crisp', 'strong', 'smooth', 'windows-lcd', 'windows'].map((how) => `type-aa-${how}`) }, { label: 'Style', items: ['type-all-caps', 'type-small-caps', 'type-underline', 'type-strikethrough', '-', 'reset-character', 'reset-paragraph'] }, { label: 'OpenType', items: ['liga', 'calt', 'dlig', 'swsh', 'onum', 'salt', 'titl', 'ornm', 'ordn', 'frac'].map((tag) => `type-ot-${tag}`) }, 'convert-point-text', 'convert-paragraph-text', '-', 'type-work-path', 'type-to-shape', '-', 'type-angle', 'type-range-style', 'type-range-character-style', '-', 'update-all-text', 'resolve-missing-fonts', 'replace-missing-fonts', 'save-default-type-styles', 'load-default-type-styles', 'add-font-files', 'add-web-font', '-', { label: 'Font Preview Size', items: FONT_PREVIEWS.map((v) => `font-preview-${v}`) }, '-', 'type-on-arc', 'type-on-circle', 'type-path-flip', 'type-path-release'] }, 'edit-text', 'warp-text', 'type-on-path', { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] }, '-',
+      { label: 'Rasterize', items: ['rasterize-type', 'rasterize-shape', 'rasterize-fill', 'rasterize-smart', 'rasterize-vmask', 'rasterize-style', '-', 'rasterize', 'rasterize-all'] }, 'layer-bits-8', 'layer-bits-16', { label: 'Type', items: ['check-spelling', 'find-replace-text', 'paste-lorem-ipsum', '-', { label: 'Orientation', items: ['type-horizontal', 'type-vertical'] }, { label: 'Language Options', items: ['language-default', 'language-east-asian', 'language-middle-eastern', 'language-south-asian'] }, { label: 'Text Direction', items: ['type-direction-auto', 'type-direction-ltr', 'type-direction-rtl'] }, { label: 'Anti-Alias', items: ['none', 'sharp', 'crisp', 'strong', 'smooth', 'windows-lcd', 'windows'].map((how) => `type-aa-${how}`) }, { label: 'Style', items: ['type-all-caps', 'type-small-caps', 'type-underline', 'type-strikethrough', '-', 'reset-character', 'reset-paragraph'] }, { label: 'OpenType', items: ['liga', 'calt', 'dlig', 'swsh', 'onum', 'salt', 'titl', 'ornm', 'ordn', 'frac'].map((tag) => `type-ot-${tag}`) }, 'convert-point-text', 'convert-paragraph-text', '-', 'type-work-path', 'type-to-shape', '-', 'type-angle', 'type-range-style', 'type-range-character-style', '-', 'update-all-text', 'resolve-missing-fonts', 'replace-missing-fonts', 'save-default-type-styles', 'load-default-type-styles', 'add-font-files', 'add-web-font', '-', { label: 'Font Preview Size', items: FONT_PREVIEWS.map((v) => `font-preview-${v}`) }, '-', 'type-on-arc', 'type-on-circle', 'type-path-flip', 'type-path-release', '-', 'type-in-shape', 'type-shape-release'] }, 'edit-text', 'warp-text', 'type-on-path', 'type-in-shape', { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] }, '-',
       { label: 'Layer Mask', items: ['mask-reveal-all', 'mask-hide-all', 'mask-reveal-selection', 'mask-hide-selection', 'mask-from-transparency', '-', 'delete-mask', 'apply-mask', '-', 'toggle-mask', 'link-mask', 'mask-invert', 'mask-properties', '-', 'mask-view-alone', 'mask-view-red'] },
       { label: 'Vector Mask', items: ['vmask-reveal-all', 'vmask-hide-all', 'vmask-current-path', 'vmask-delete', '-', 'vmask-enable', 'vmask-link', 'vmask-invert'] }, 'clip', 'mask-all-objects', '-',
       'group', 'ungroup', 'move-out', 'hide-layers', '-',
@@ -6261,7 +6276,7 @@ export function startApp(): void {
     engine.on('projects', () => { void native.build().catch(() => undefined); });   // Open Recent and what is enabled
     onLanguage(() => { void native.build().catch(() => undefined); });
   }
-  contextMenu.setItems(['duplicate-dialog', 'delete-layer', 'rename', 'edit-text', 'warp-text', '-',
+  contextMenu.setItems(['duplicate-dialog', 'delete-layer', 'rename', 'edit-text', 'warp-text', 'type-in-shape', '-',
     { label: 'Smart Objects', items: ['convert-smart', 'smart-new-via-copy', 'smart-convert-to-layers', 'smart-export-contents', { label: 'Stack Mode', items: STACK_MODES.map((m) => `stack-mode-${m.id}`) }, 'rasterize', 'edit-contents', 'replace-contents', '-', 'smart-convert-to-linked', 'update-linked', 'relink', 'embed-linked', 'smart-reveal-linked', '-', 'smart-filters', 'add-filter-mask', 'toggle-filter-mask', 'delete-filter-mask'] },
     { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] },
     { label: 'Layer Style', items: ['layer-style', '-', 'copy-layer-style', 'paste-layer-style', 'clear-layer-style'] },

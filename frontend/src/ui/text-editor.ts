@@ -1,4 +1,5 @@
-import { baseDirection, fontCss, liveText, shapingLang, shiftParas, textMetrics, unitPoint, withParaAttrs, type Engine, type ID, type ParaAttrs, type Pt, type TextSpec } from '../engine';
+import { applyMat, baseDirection, fontCss, invert, liveText, placement, renderText, shapingLang, shiftParas, textMetrics, unitPoint, withCharStyle, withParaAttrs, type Engine, type ID, type ParaAttrs, type Pt, type TextSpec } from '../engine';
+import { loadTextFont, type TextRender } from '../engine/text';
 import type { Project } from '../engine/project';
 import { runAttrsOver, runFeatureOn, shiftRuns, withRunAttrs, withRunFeature, type RunPatch } from '../engine/opentype';
 import type { RGB, Transform } from '../engine/types';
@@ -24,6 +25,9 @@ export const typedCorner = (at: Pt): number => live?.cornerAt(at) ?? -1;
 export const typedGrab = (at: Pt, turn: boolean): boolean => live?.grab(at, turn) ?? false;
 export const typedDrag = (at: Pt): void => live?.drag(at);
 export const typedRelease = (): void => live?.release();
+/** Text in a shape being typed: the caret (its top and bottom), the selection's marks (one four-cornered mark a line),
+ *  the shape's outline, all in document pixels, and whether the text runs past the shape. */
+export const typedShape = (): { caret: [Pt, Pt] | null; marks: Pt[][]; outline: Pt[][]; overflow: boolean } | null => live?.shapeMarks() ?? null;
 
 /** Typing on the canvas: one kept text box over the stage, set in the text's own font, size, colour and line spacing
  *  at the current zoom, with its first baseline on the click (or on an existing layer's first baseline, the layer
@@ -36,6 +40,10 @@ export class TextEditor {
 
   private typed = '';
   private lastPara = -1;
+  /** Text in a shape (2.14.0) being edited: a textarea cannot wrap to a shape, so its own text is invisible and the layer
+   *  shows a live preview instead; `lay` is the preview's layout, which places the caret and selection and maps a
+   *  click to a character. `key` is what the layout was made from, so an unchanged spec and text are not laid out again. */
+  private shapeView: { lay: TextRender | null; tick: number; key: string; queued: boolean } | null = null;
 
   constructor(host: HTMLElement, private readonly engine: Engine) {
     live = this;
@@ -45,6 +53,7 @@ export class TextEditor {
     document.addEventListener('cv:type-cancel', () => this.cancel());
     this.box.addEventListener('keydown', (e) => {
       e.stopPropagation();
+      if (this.shapeView && !e.altKey && !e.metaKey && !e.ctrlKey && /^(ArrowUp|ArrowDown|Home|End)$/.test(e.key)) { e.preventDefault(); this.shapeKey(e.key, e.shiftKey); return; }
       if (e.key === 'Escape') { e.preventDefault(); if (loadPrefs().escCommit) void this.commit(); else this.cancel(); }
       else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void this.commit(); }
       else if ((e.metaKey || e.ctrlKey) && e.altKey && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) {   // moves the text being typed, by a pixel (Shift: ten)
@@ -87,6 +96,130 @@ export class TextEditor {
       box.addEventListener('pointercancel', up);
     });
     for (const ev of ['keyup', 'pointerup', 'select'] as const) this.box.addEventListener(ev, () => this.syncPara());
+    // Text in a shape: a press places the caret by the shape's own layout (a double press takes the word, Shift extends),
+    // a drag selects; any move of the caret redraws it on the canvas.
+    this.box.addEventListener('pointerdown', (e) => {
+      if (!this.shapeView || !this.session || e.button !== 0 || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      const box = this.box, k = this.indexAt(this.toDoc(e.clientX, e.clientY));
+      if (k < 0) return;
+      box.focus({ preventScroll: true });
+      if (e.detail === 2) {
+        const v = box.value, a = v.slice(0, k).search(/\S+$/), z = v.slice(k).search(/\s/);
+        box.setSelectionRange(a < 0 ? k : a, z < 0 ? v.length : k + z);
+        this.engine.emit('overlay', null);
+        return;
+      }
+      const anchor = e.shiftKey ? (box.selectionDirection === 'backward' ? box.selectionEnd : box.selectionStart) : k;
+      const pick = (to: number): void => { box.setSelectionRange(Math.min(anchor, to), Math.max(anchor, to), to < anchor ? 'backward' : 'forward'); this.engine.emit('overlay', null); };
+      pick(k);
+      box.setPointerCapture(e.pointerId);
+      const move = (m: PointerEvent): void => { const to = this.indexAt(this.toDoc(m.clientX, m.clientY)); if (to >= 0) pick(to); };
+      const up = (): void => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up); this.syncPara(); };
+      box.addEventListener('pointermove', move);
+      box.addEventListener('pointerup', up);
+      box.addEventListener('pointercancel', up);
+    });
+    for (const ev of ['keyup', 'select'] as const) this.box.addEventListener(ev, () => { if (this.shapeView) this.engine.emit('overlay', null); });
+  }
+
+  /** The layout of text in a shape as typed: laid out again (once a frame at most) when its text or settings changed,
+   *  shown on the layer as a preview, and the caret redrawn. */
+  private reflow(): void {
+    const sv = this.shapeView, s = this.session;
+    if (!sv || !s?.layerId || sv.queued) return;
+    sv.queued = true;
+    requestAnimationFrame(() => {
+      sv.queued = false;
+      const now = this.session;
+      if (this.shapeView !== sv || !now?.layerId) return;
+      const spec: TextSpec = { ...now.spec, content: this.box.value.replace(/\r\n?/g, '\n') }, key = JSON.stringify(spec);
+      if (key === sv.key) return;
+      sv.key = key;
+      const tick = ++sv.tick, p = now.project, eff = withCharStyle(spec, spec.charStyle ? p.doc.characterStyles?.find((x) => x.id === spec.charStyle) : undefined);
+      void loadTextFont(eff).then(() => {
+        if (this.shapeView !== sv || sv.tick !== tick) return;
+        sv.lay = renderText({ ...eff, content: eff.content || ' ' });
+        if (spec.content.trim() && now.layerId) void this.engine.previewTextLayer(now.layerId, spec);
+        this.engine.emit('overlay', null);
+      });
+    });
+  }
+
+  /** The layout's raster pixels to document pixels, by the layer's box as scaled or turned so far. */
+  private shapeMat(): ReturnType<typeof placement> | null {
+    const lay = this.shapeView?.lay, xf = this.session?.xf;
+    return lay && xf ? placement(xf, lay.raster.width, lay.raster.height) : null;
+  }
+
+  /** The drawn line that character `k` of the text is on (the last line starting at or before it). */
+  private lineOf(k: number): number {
+    const ls = this.shapeView?.lay?.lines ?? [];
+    let n = 0;
+    ls.forEach((l, i) => { if (l.start <= k) n = i; });
+    return n;
+  }
+
+  /** The character nearest a document point, by the shape's layout: the nearest line, then the nearest caret place on it; -1 with no layout. */
+  private indexAt(at: Pt): number {
+    const lay = this.shapeView?.lay, m = this.shapeMat();
+    if (!lay?.lines?.length || !lay.caretX || !m) return -1;
+    const q = applyMat(invert(m), at.x, at.y), ls = lay.lines;
+    let n = 0, best = Infinity;
+    ls.forEach((l, i) => { const d = q.y < l.top ? l.top - q.y : q.y > l.bottom ? q.y - l.bottom : 0; if (d < best) { best = d; n = i; } });
+    let k = 0, near = Infinity;
+    for (let j = 0; j <= ls[n].len; j++) { const d = Math.abs(lay.caretX(n, j) - q.x); if (d < near) { near = d; k = j; } }
+    return ls[n].start + k;
+  }
+
+  /** Up, Down, Home and End by the shape's lines (the textarea's own lines are not the ones shown); Shift extends. */
+  private shapeKey(key: string, extend: boolean): void {
+    const lay = this.shapeView?.lay, b = this.box;
+    if (!lay?.lines?.length || !lay.caretX) return;
+    const back = b.selectionDirection === 'backward', focus = back ? b.selectionStart : b.selectionEnd, anchor = back ? b.selectionEnd : b.selectionStart;
+    const ls = lay.lines, n = this.lineOf(focus), at = Math.min(ls[n].len, Math.max(0, focus - ls[n].start));
+    let k: number;
+    if (key === 'Home') k = ls[n].start;
+    else if (key === 'End') k = ls[n].start + ls[n].len;
+    else {
+      const m = n + (key === 'ArrowUp' ? -1 : 1);
+      if (m < 0) k = 0;
+      else if (m >= ls.length) k = b.value.length;
+      else {
+        const x = lay.caretX(n, at);
+        let j = 0, near = Infinity;
+        for (let i = 0; i <= ls[m].len; i++) { const d = Math.abs(lay.caretX(m, i) - x); if (d < near) { near = d; j = i; } }
+        k = ls[m].start + j;
+      }
+    }
+    if (extend) b.setSelectionRange(Math.min(anchor, k), Math.max(anchor, k), k < anchor ? 'backward' : 'forward');
+    else b.setSelectionRange(k, k);
+    this.syncPara();
+    this.engine.emit('overlay', null);
+  }
+
+  /** The caret, selection marks and outline of text in a shape being typed, in document pixels. */
+  shapeMarks(): { caret: [Pt, Pt] | null; marks: Pt[][]; outline: Pt[][]; overflow: boolean } | null {
+    const s = this.session, lay = this.shapeView?.lay, m = this.shapeMat();
+    if (!s || !lay || !m) return null;
+    const to = (x: number, y: number): Pt => applyMat(m, x, y), outline = (s.spec.inShape?.outline ?? []).map((loop) => loop.map((q) => to(q.x, q.y)));
+    const ls = lay.lines ?? [], cx = lay.caretX;
+    if (!ls.length || !cx) return { caret: null, marks: [], outline, overflow: !!lay.overflow };
+    const b = this.box, a = b.selectionStart, z = b.selectionEnd, xAt = (n: number, k: number): number => cx(n, Math.max(0, Math.min(ls[n].len, k - ls[n].start)));
+    if (a === z) { const n = this.lineOf(a), x = xAt(n, a); return { caret: [to(x, ls[n].top), to(x, ls[n].bottom)], marks: [], outline, overflow: !!lay.overflow }; }
+    const marks: Pt[][] = [], n0 = this.lineOf(a), n1 = this.lineOf(z);
+    for (let n = n0; n <= n1; n++) {
+      const x0 = n === n0 ? xAt(n, a) : cx(n, 0), x1 = n === n1 ? xAt(n, z) : cx(n, ls[n].len), l = ls[n];
+      if (x1 > x0) marks.push([to(x0, l.top), to(x1, l.top), to(x1, l.bottom), to(x0, l.bottom)]);
+    }
+    return { caret: null, marks, outline, overflow: !!lay.overflow };
+  }
+
+  /** Selects all the text being typed (Text in Shape opens its placeholder words so, for typing to replace them). */
+  selectAll(): void {
+    if (!this.session) return;
+    this.box.select();
+    this.engine.emit('overlay', null);
   }
 
   get editing(): boolean { return this.session !== null; }
@@ -203,9 +336,11 @@ export class TextEditor {
       const x = l.text.align === 'center' ? t.x + t.w / 2 : l.text.align === 'right' ? t.x + t.w - m.pad * scale : t.x + m.pad * scale;
       const ky = t.h / l.raster.height, y = t.y + (m.pad + m.ascent) * ky;
       this.session = { project: p, at: { x, y }, layerId: l.id, spec: { ...l.text }, scale, xf: { ...t }, off: { x: (x - t.x) / scale, y: (y - t.y) / ky } };
-      e.textSettings = { ...l.text, content: '', rendered: undefined, runs: undefined, paras: undefined };
+      e.textSettings = { ...l.text, content: '', rendered: undefined, runs: undefined, paras: undefined, onPath: null, inShape: null };
       e.emit('options', null);
-      e.setTextEditing(l.id);
+      // Text in a shape stays shown, as a live preview, while its invisible textarea takes the typing.
+      if (l.text.inShape) this.shapeView = { lay: null, tick: 0, key: '', queued: false };
+      else e.setTextEditing(l.id);
       this.box.value = l.text.content;
     } else {
       // A dragged box makes paragraph text; the tool's kind makes it vertical, or a mask (a selection, not a layer).
@@ -319,6 +454,10 @@ export class TextEditor {
   }
 
   private end(): void {
+    const sv = this.shapeView, id = this.session?.layerId;
+    this.shapeView = null;
+    if (sv && id) void this.engine.previewTextLayer(id, null);   // the layer as it was, before the edit is committed over it
+    this.box.classList.remove('is-shape');
     this.session = null;
     this.grip = null;
     this.engine.setTextEditing(null);
@@ -357,6 +496,7 @@ export class TextEditor {
   /** Placed on the drawing surfaces' space, then turned with the view about the stage's centre (Rotate View). */
   private place(): void {
     this.placeFlat();
+    this.reflow();
     const v = this.engine.current?.viewport, box = this.box, deg = v?.rotation ?? 0, xf = this.session?.xf, turn = xf?.rotation ?? 0;
     if (!deg && !turn) { box.style.transform = ''; return; }
     const host = box.parentElement as HTMLElement, x = parseFloat(box.style.getPropertyValue('--x')) || 0, y = parseFloat(box.style.getPropertyValue('--y')) || 0;
@@ -394,6 +534,12 @@ export class TextEditor {
     const lang = s.spec.language || shapingLang(s.spec);
     if (box.lang !== lang) box.lang = lang;
     box.setAttribute('wrap', area ? 'soft' : 'off');
+    box.classList.toggle('is-shape', !!this.shapeView);
+    if (this.shapeView && s.xf) {   // text in a shape: the invisible textarea covers the layer's box, to take the clicks
+      setStyleVar(box, '--x', `${v.panX + s.xf.x * v.zoom}px`); setStyleVar(box, '--y', `${v.panY + s.xf.y * v.zoom}px`);
+      setStyleVar(box, '--w', `${s.xf.w * v.zoom}px`); setStyleVar(box, '--h', `${s.xf.h * v.zoom}px`);
+      return;
+    }
     if (area) {   // paragraph text: the box itself, wrapping as typed
       setStyleVar(box, '--x', `${v.panX + s.at.x * v.zoom}px`); setStyleVar(box, '--y', `${v.panY + s.at.y * v.zoom}px`);
       setStyleVar(box, '--w', `${area.w * v.zoom * s.scale}px`); setStyleVar(box, '--h', `${area.h * v.zoom * s.scale}px`);

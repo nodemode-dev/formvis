@@ -214,7 +214,7 @@ export class PropertiesColumn {
       <div class="cv-props-transform cv-props-vmask-acts" hidden><button class="cv-btn" type="button" data-pcmd="vmask-invert">Invert</button></div>
       <button class="cv-props-section cv-props-live-head" type="button" aria-expanded="true" hidden>${icon('chevronDown', 12)}<span>Live Content</span></button>
       <dl class="cv-props-doc cv-props-live" hidden><dt>Kind</dt><dd data-live="kind"></dd><dt>Detail</dt><dd data-live="detail"></dd></dl>
-      <div class="cv-props-transform cv-props-live-acts" hidden><button class="cv-btn" type="button" data-pcmd="layer-content-options" data-live-for="fill adjustment" hidden>Edit...</button><button class="cv-btn" type="button" data-pcmd="edit-contents" data-live-for="smart" hidden>Edit Contents</button><button class="cv-btn" type="button" data-pcmd="smart-filters" data-live-for="smart" hidden>Smart Filters...</button><button class="cv-btn" type="button" data-pcmd="update-linked" data-live-for="link" hidden>Update</button><button class="cv-btn" type="button" data-pcmd="relink" data-live-for="link" hidden>Relink...</button><button class="cv-btn" type="button" data-pcmd="shape-style" data-live-for="shape" hidden>Fill and Stroke...</button><button class="cv-btn" type="button" data-pcmd="artboard-options" data-live-for="artboard" hidden>Artboard Options...</button></div>
+      <div class="cv-props-transform cv-props-live-acts" hidden><button class="cv-btn" type="button" data-pcmd="layer-content-options" data-live-for="fill adjustment" hidden>Edit...</button><button class="cv-btn" type="button" data-pcmd="edit-contents" data-live-for="smart" hidden>Edit Contents</button><button class="cv-btn" type="button" data-pcmd="smart-filters" data-live-for="smart" hidden>Smart Filters...</button><button class="cv-btn" type="button" data-pcmd="update-linked" data-live-for="link" hidden>Update</button><button class="cv-btn" type="button" data-pcmd="relink" data-live-for="link" hidden>Relink...</button><button class="cv-btn" type="button" data-pcmd="shape-style" data-live-for="shape" hidden>Fill and Stroke...</button><button class="cv-btn" type="button" data-pcmd="type-in-shape" data-live-for="shape" hidden>Fill with Text</button><button class="cv-btn" type="button" data-pcmd="type-shape-release" data-live-for="intext" hidden>Release from Shape</button><button class="cv-btn" type="button" data-pcmd="artboard-options" data-live-for="artboard" hidden>Artboard Options...</button></div>
       <button class="cv-props-section cv-props-quick-head" type="button" aria-expanded="true" hidden>${icon('chevronDown', 12)}<span>Quick Actions</span></button>
       <div class="cv-props-transform cv-props-quick" hidden><button class="cv-btn" type="button" data-pcmd="remove-bg" data-quick-for="pixel" hidden>Remove Background</button><button class="cv-btn" type="button" data-pcmd="select-subject" data-quick-for="pixel" hidden>Select Subject</button><button class="cv-btn" type="button" data-pcmd="convert-smart" data-quick-for="pixel" hidden>Convert to Smart Object</button><button class="cv-btn" type="button" data-pcmd="rasterize" data-quick-for="raster" hidden>Rasterize Layer</button><button class="cv-btn" type="button" data-pcmd="add-mask" data-quick-for="maskless" hidden>Add Layer Mask</button></div>
       <button class="cv-props-section cv-props-role-head" type="button" aria-expanded="true" hidden>${icon('chevronDown', 12)}<span>Generation Role</span></button>
@@ -343,6 +343,7 @@ export class PropertiesColumn {
       if (fc) kinds.add('fill');
       if (a?.adjustment) kinds.add('adjustment');
       if (a?.vector) kinds.add('shape');
+      if (a?.text?.inShape) kinds.add('intext');
       if (a?.isGroup && !a.parentId && a.artboard) kinds.add('artboard');
       setHidden(liveHead, !kinds.size);
       setHidden(liveList, !kinds.size || !liveOpen());
@@ -378,6 +379,9 @@ export class PropertiesColumn {
       } else if (a?.adjustment) {
         setText(liveCell('kind'), a.adjustment.kind === 'filter' ? 'Filter layer' : 'Adjustment layer');
         setText(liveCell('detail'), a.adjustment.kind === 'filter' ? String(a.adjustment.data.filter ?? 'filter') : a.adjustment.kind);
+      } else if (a?.text?.inShape) {
+        setText(liveCell('kind'), 'Text in Shape');
+        setText(liveCell('detail'), `${a.text.family} ${Math.round(a.text.size)} px, its lines fill a ${a.text.inShape.outline.length > 1 ? `shape of ${a.text.inShape.outline.length} outlines` : 'shape'}`);
       } else if (a?.artboard && a.isGroup) {
         setText(liveCell('kind'), 'Artboard');
         setText(liveCell('detail'), `${a.artboard.w} x ${a.artboard.h} px`);

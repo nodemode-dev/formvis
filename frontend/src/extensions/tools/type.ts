@@ -1,6 +1,7 @@
 import { HANDLES, TEXT_ANTIALIAS, dropParaKeys, unitPoint, type Engine, type Layer, type Rect, type TextSpec } from '../../engine';
 import { OT_FEATURES, featureOn, featuresKnown, featuresOf, withFeature } from '../../engine/opentype';
-import { typedAttrs, typedBox, typedCorner, typedDrag, typedFeatureOn, typedFeatureToggle, typedGrab, typedRange, typedRelease, typedStyle } from '../../ui/text-editor';
+import { insideLoops } from '../../engine/text';
+import { typedAttrs, typedBox, typedCorner, typedDrag, typedFeatureOn, typedFeatureToggle, typedGrab, typedRange, typedRelease, typedShape, typedStyle } from '../../ui/text-editor';
 import { canListSystemFonts, fontGroups, loadSystemFonts, rememberFont, resolveFontName } from '../../ui/fonts';
 import type { Pt } from '../../engine';
 import { dashed, toolHost, type Tool, type ToolContext, type ToolPointer } from '../registry';
@@ -17,7 +18,14 @@ const typingNow = (): boolean => !!document.querySelector('.cv-type-editor:not([
 /** The active layer when it is live paragraph text, upright and unflipped, and no text is being typed. */
 function boxLayer(e: Engine): Layer | null {
   const l = e.current?.activeLayer, t = l?.transform;
-  return l && t && l.text?.box && l.raster && e.liveText(l) && !t.rotation && !t.flipX && !t.flipY && !typingNow() ? l : null;
+  return l && t && l.text?.box && !l.text.inShape && l.raster && e.liveText(l) && !t.rotation && !t.flipX && !t.flipY && !typingNow() ? l : null;
+}
+
+/** Whether a click at `at` lands inside the active shape layer's outline (even-odd over its loops): there the Type tool
+ *  fills the shape with text instead of starting point text. */
+function inActiveShape(e: Engine, at: Pt): boolean {
+  if (!e.current?.activeLayer?.vector) return false;
+  return insideLoops(e.textShapeOutline()?.loops ?? [], at);
 }
 
 function boxHit(ctx: ToolContext, p: ToolPointer): { layer: Layer; handle: number } | null {
@@ -99,7 +107,7 @@ export const typeTool: Tool = {
   variants: (e) => ([['h', 'Horizontal Type', 'tType', false, 'horizontal'], ['v', 'Vertical Type', 'tTypeV', false, 'vertical'], ['hm', 'Horizontal Type Mask', 'tTypeMask', true, 'horizontal'], ['vm', 'Vertical Type Mask', 'tTypeMaskV', true, 'vertical']] as const).map(([id, label, icon, mask, dir]) => ({
     id, label, icon, active: () => e.typeMask === mask && (e.textSettings.direction ?? 'horizontal') === dir, pick: () => { e.typeMask = mask; setType(e, { direction: dir }); },
   })),
-  hint: (e) => (e.typeMask ? 'Click or drag a box, type, then click away: the text becomes a selection' : 'Click to add point text · Drag a box for paragraph text · Click a type layer to edit its text'),
+  hint: (e) => (e.typeMask ? 'Click or drag a box, type, then click away: the text becomes a selection' : 'Click to add point text · Drag a box for paragraph text · Click inside a selected shape to fill it with text (Shift: point text) · Click a type layer to edit its text'),
   cursor: (ctx, p) => {
     const corner = p && typingNow() ? typedCorner(p.doc) : -1;
     if (corner >= 0) return corner % 2 ? 'nesw-resize' : 'nwse-resize';
@@ -161,6 +169,7 @@ export const typeTool: Tool = {
     { kind: 'select', label: 'Language Options', priority: 21, choices: [{ id: 'default', label: 'Default Features' }, { id: 'eastAsian', label: 'East Asian Features' }, { id: 'middleEastern', label: 'Middle Eastern Features' }, { id: 'southAsian', label: 'Middle Eastern and South Asian Features' }], get: () => e.textSettings.shaping ?? 'default', set: (v: string) => setType(e, { shaping: v === 'eastAsian' || v === 'middleEastern' || v === 'southAsian' ? v : undefined }) },
     { kind: 'color', label: 'Color', priority: 88, get: () => typedAttrs()?.color ?? e.fg, set: (c) => { e.fg = c; e.emit('options', null); if (typedStyle({ color: c })) return; const l = e.activeLayer; if (l?.text) void e.updateTextLayer(l.id, { ...l.text, color: e.fg }); } },
     { kind: 'button', label: 'Warp Text...', priority: 30, run: () => toolHost.run('warp-text') },
+    { kind: 'button', label: 'Text in Shape', priority: 31, run: () => toolHost.run('type-in-shape') },
     { kind: 'button', label: 'Character', priority: 20, run: () => toolHost.run('panel-character') },
     { kind: 'button', label: 'Paragraph', priority: 19, run: () => toolHost.run('panel-paragraph') },
     { kind: 'button', label: 'Commit', icon: 'check', priority: 91, when: typingNow, run: () => { document.dispatchEvent(new CustomEvent('cv:type-commit')); } },
@@ -184,7 +193,7 @@ export const typeTool: Tool = {
     draft.to = p.doc;
     ctx.engine.emit('overlay', null);
   },
-  up(ctx) {
+  up(ctx, p) {
     if (gripDrag) { gripDrag = false; typedRelease(); return; }
     if (moveDrag) { moveDrag = null; return; }
     if (boxDrag) {
@@ -199,12 +208,32 @@ export const typeTool: Tool = {
     ctx.engine.emit('overlay', null);
     if (!d) return;
     const v = ctx.view(), a = v.toScreen(d.from), b = v.toScreen(d.to);
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 4 && !p?.shift && !ctx.engine.typeMask && !typingNow() && inActiveShape(ctx.engine, d.from)) { toolHost.run('type-in-shape'); return; }
     if (Math.abs(b.x - a.x) < 8 || Math.abs(b.y - a.y) < 8) { document.dispatchEvent(new CustomEvent('cv:type', { detail: { x: d.from.x, y: d.from.y } })); return; }
     const x = Math.min(d.from.x, d.to.x), y = Math.min(d.from.y, d.to.y);
     document.dispatchEvent(new CustomEvent('cv:type', { detail: { x, y, box: { w: Math.abs(d.to.x - d.from.x), h: Math.abs(d.to.y - d.from.y) } } }));
   },
   cancel(ctx) { draft = null; boxDrag = null; moveDrag = null; if (gripDrag) { gripDrag = false; typedRelease(); } ctx.engine.emit('overlay', null); },
   overlay(ctx, g) {
+    const sh = typingNow() ? typedShape() : null;
+    if (sh) {   // text in a shape: its outline, the selection, the caret, and a marked corner when text runs past the shape
+      const v = ctx.view(), pal = ctx.paint(), s = (q: Pt): Pt => v.toScreen(q);
+      g.save();
+      dashed(ctx, g, () => { for (const loop of sh.outline) loop.forEach((q, i) => { const o = s(q); if (i) g.lineTo(o.x, o.y); else g.moveTo(o.x, o.y); }); g.closePath(); });
+      g.fillStyle = pal.accent;
+      g.globalAlpha = 0.35;
+      for (const m of sh.marks) { g.beginPath(); m.forEach((q, i) => { const o = s(q); if (i) g.lineTo(o.x, o.y); else g.moveTo(o.x, o.y); }); g.closePath(); g.fill(); }
+      g.globalAlpha = 1;
+      if (sh.caret) { const a = s(sh.caret[0]), b = s(sh.caret[1]); g.strokeStyle = pal.accent; g.lineWidth = 2; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+      const tb0 = typedBox();
+      if (sh.overflow && tb0) {
+        const c = v.toScreen(unitPoint(tb0, 1, 1));
+        g.fillStyle = pal.handle; g.strokeStyle = pal.accent; g.lineWidth = 1;
+        g.fillRect(c.x - 6, c.y - 6, 12, 12); g.strokeRect(c.x - 5.5, c.y - 5.5, 11, 11);
+        g.beginPath(); g.moveTo(c.x - 3, c.y); g.lineTo(c.x + 3, c.y); g.moveTo(c.x, c.y - 3); g.lineTo(c.x, c.y + 3); g.stroke();
+      }
+      g.restore();
+    }
     const tb = typingNow() ? typedBox() : null;
     if (tb) {
       const v = ctx.view(), pal = ctx.paint(), pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, w]) => v.toScreen(unitPoint(tb, u, w)));
