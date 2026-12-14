@@ -151,7 +151,7 @@ export class Stage {
     setHidden(this.bars.h, !on);
     setHidden(this.bars.v, !on);
     if (p && v && on) {
-      const room = this.engine.overscroll / 100, h = Stage.barSpan(v.panX, this.cssW, p.doc.width * v.zoom, v.flipped, room), w = Stage.barSpan(v.panY, this.cssH, p.doc.height * v.zoom, false, room);
+      const h = Stage.barSpan(v.panX, this.cssW, p.doc.width * v.zoom, v.flipped, this.engine.scrollRoom(this.cssW) / Math.max(1, this.cssW)), w = Stage.barSpan(v.panY, this.cssH, p.doc.height * v.zoom, false, this.engine.scrollRoom(this.cssH) / Math.max(1, this.cssH));
       const inset = `${Viewport.insetRight}px`, insetH = `${Viewport.insetRight + Stage.BAR}px`, tw = this.barTrack('x'), th = this.barTrack('y');
       if (this.bars.v.style.right !== inset) this.bars.v.style.right = inset;
       if (this.bars.h.style.right !== insetH) this.bars.h.style.right = insetH;
@@ -179,7 +179,7 @@ export class Stage {
     const geometry = (): { size: number; content: number; sign: number } | null => {
       const p = this.engine.current;
       if (!p) return null;
-      const view = axis === 'x' ? this.cssW : this.cssH, content = (axis === 'x' ? p.doc.width : p.doc.height) * p.viewport.zoom + view * 2 * (this.engine.overscroll / 100);
+      const view = axis === 'x' ? this.cssW : this.cssH, content = (axis === 'x' ? p.doc.width : p.doc.height) * p.viewport.zoom + 2 * this.engine.scrollRoom(view);
       return { size: this.barTrack(axis), content, sign: axis === 'x' && p.viewport.flipped ? -1 : 1 };
     };
     const move = (d: number): void => this.engine.pan(axis === 'x' ? d : 0, axis === 'y' ? d : 0);

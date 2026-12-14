@@ -625,6 +625,7 @@ export function startApp(): void {
   const layers = new LayersPanel(q(root, '.cv-layers'), engine, contextMenu);
   layers.docPoint = (x, y) => stage.docPoint(x, y);
   layers.deleteSelected = () => void deleteLayersWithChoice();
+  layers.runCommand = (id) => { commands.run(id); };
   new PathsPanel(q(root, '.cv-layers'), engine);
   layers.adoptPaths(q(root, '.cv-paths'));
   layers.adoptChannels(new ChannelsPanel(engine, q(root, '.cv-stage'), (id) => commands.run('channel-options', { channel: id })));   // the Channels tab (Phase 21)
@@ -6447,8 +6448,8 @@ export function startApp(): void {
       // A letter picks its slot's tool (the one last chosen from its group), keeping one already
       // chosen from the same group; Shift with it cycles the group.
       const group = toolsForKey(k), at = group.findIndex((t) => t.id === engine.tool);
-      if (loadPrefs().shiftToolSwitch ? e.shiftKey : at >= 0 && !e.shiftKey) { if (group.length > 1) engine.setTool(group[(at + 1) % group.length].id); }
-      else if (at < 0) { const prev = engine.tool; const g = toolGroups().find((x) => x.key === k); engine.setTool(g ? slotTool(g, engine.tool).id : group[0].id); if (engine.tool !== prev) spring = { code: e.code, prev, at: performance.now() }; }
+      if (loadPrefs().shiftToolSwitch ? e.shiftKey : at >= 0 && !e.shiftKey) { if (group.length > 1) engine.chooseTool(group[(at + 1) % group.length].id); }
+      else if (at < 0) { const prev = engine.tool; const g = toolGroups().find((x) => x.key === k); engine.chooseTool(g ? slotTool(g, engine.tool).id : group[0].id); if (engine.tool !== prev) spring = { code: e.code, prev, at: performance.now() }; }
     }
     else return;
     e.preventDefault();

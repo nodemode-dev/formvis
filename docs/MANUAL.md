@@ -55,6 +55,13 @@ ask it questions.
   every document; Consolidate All to Tabs closes the frames again. Limits: a second view or a floating frame pans,
   zooms and rotates but takes no tool input (paint in the main view); Float keeps the document's tab; extra views and
   tile sizes are not saved with the project. Cascade and Tile are not built.
+- The view stays on the picture: while it fits the window it stays centred, and zoomed in its edges stop just inside
+  the window, however far you pan. Preferences > Interface > Keep View on Canvas turns this off, and Canvas Overscroll
+  then sets how far past the edge the view may go. Preferences > Tools > When Changing Tools can drop the selection
+  whenever a tool other than a selection tool is chosen; Keep the Selection is the default.
+- The task bar under the canvas (Generate, Select Subject and the rest) starts pinned at the bottom centre. Drag its
+  grip to pin it elsewhere; in its ••• menu, Pin Task Bar off lets it follow the selection, and Reset Task Bar Position
+  pins it at the bottom centre again.
 - Workspaces arrange the panels for a kind of work, and the lock keeps an arrangement from being changed by accident.
 - Preferences (Edit > Preferences, Ctrl+comma) has these sections: General, Interface, Performance, Workspace, Tools, History
   & Cache, File Handling, Cursors, Transparency & Gamut, Units & Rulers, Guides & Grid, and Plugins.
@@ -117,10 +124,15 @@ ask it questions.
   Layers panel; Select Linked Layers selects all of a link. Layer > Lock Layers (Ctrl+/) locks the transparency, the
   pixels, the position or all of every selected layer at once, or of every layer in a folder (Lock All Layers in
   Group); a lock in the Layers panel marks each locked layer.
-- In the Layers panel, drag a layer, a folder or several selected layers onto the buttons at the bottom: New Folder
-  groups them, Duplicate copies them whole, and Delete removes them without the question the button asks (Undo brings
-  them back; a drag from a mask thumbnail onto Delete deletes the mask). The button lights while a drag is over it,
-  and Esc cancels a drag. Shift-click selects the layers listed between the last plain or Ctrl-click (Cmd on a Mac) and
+- In the Layers panel, drag a layer, a folder or several selected layers onto any button at the bottom: the dragged
+  layers are selected and the button runs as if clicked (Link, Layer Style, Add Mask, New Fill or Adjustment Layer,
+  Clipping Mask); New Folder groups them, Duplicate and New Layer copy them whole, and Delete removes them without the
+  question the button asks (Undo brings them back; a drag from a mask thumbnail onto Delete deletes the mask). The
+  button lights while a drag is over it, and Esc cancels a drag.
+- The Move tool's transform box goes round the active layer's visible pixels, not its whole canvas-sized box, and by
+  default shows only while the pointer is over those pixels or near the handles (Preferences > Tools > Show Transform
+  Box: Always brings back the box that is always shown). A plain click on empty canvas with the Move tool deselects
+  the layers, and drops a pixel selection the click is outside of. Shift-click selects the layers listed between the last plain or Ctrl-click (Cmd on a Mac) and
   the one clicked; layers the panel's filters hide are left out.
 - Edit > Transform Layer (Alt+Ctrl+T) shows the Move tool's handles. Edit > Transform's Scale and Rotate make every
   handle scale, or every handle and the space outside the box turn, until Enter or Escape; Skew, Distort and

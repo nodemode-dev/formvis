@@ -45,7 +45,9 @@ const sizeOf = (l: Layer): string => {
   const t = l.transform, w = l.raster?.width ?? 0, s = w ? Math.round((t.w / w) * 100) : 100;
   return `${Math.round(t.w)} x ${Math.round(t.h)}${s !== 100 ? ` ${s}%` : ''}`;
 };
-const FOOT_DROPS = new Set(['new-folder', 'duplicate', 'delete-layer-ask']);
+/** Every footer button takes a dropped layer (Photoshop's way): the layer is selected and the button runs as if clicked,
+ *  except New Layer, which copies the dropped layer. */
+const FOOT_DROPS = new Set(['link-layers', 'layer-style', 'add-mask', 'new-fill-adjustment', 'clip', 'new-folder', 'duplicate', 'new-layer', 'delete-layer-ask']);
 /** The effects listed under a layer (Photoshop's order, top down), and the name each row shows. */
 type FxKey = Exclude<keyof LayerEffects, 'extra' | 'hidden' | 'blendInterior' | 'layerMaskHides'>;
 const FX_ROWS: ReadonlyArray<readonly [FxKey, string]> = [['bevel', 'Bevel & Emboss'], ['stroke', 'Stroke'], ['innerShadow', 'Inner Shadow'], ['innerGlow', 'Inner Glow'], ['satin', 'Satin'], ['colorOverlay', 'Color Overlay'], ['gradientOverlay', 'Gradient Overlay'], ['patternOverlay', 'Pattern Overlay'], ['outerGlow', 'Outer Glow'], ['dropShadow', 'Drop Shadow']];
@@ -114,6 +116,8 @@ export class LayersPanel {
   /** Set by the app: the document point under a screen point on the stage, or null off it. A layer drag released on another document's canvas lands where it is let go. */
   docPoint: ((x: number, y: number) => { x: number; y: number } | null) | null = null;
   deleteSelected: (() => void) | null = null;
+  /** Runs a footer button's command as a click on it does, for a layer dropped on the button. */
+  runCommand: ((id: string) => void) | null = null;
   private stageHost: HTMLElement | null = null;
   private showStageDrop(on: boolean): void { this.stageHost ??= document.querySelector<HTMLElement>('.cv-stage'); setClass(this.stageHost, 'is-layer-drop', on); }
   private swipe: { visible: boolean; pointerId: number } | null = null;
@@ -498,11 +502,11 @@ export class LayersPanel {
     if (!p || !ids.length) return;
     if (ids.length === 1 && !(p.selectedIds.size === 1 && p.selectedIds.has(ids[0]))) this.engine.selectLayer(ids[0]);
     if (cmd === 'new-folder') this.engine.groupLayers();
-    else if (cmd === 'duplicate') this.engine.duplicateLayers();
+    else if (cmd === 'duplicate' || cmd === 'new-layer') this.engine.duplicateLayers();
     else if (cmd === 'delete-layer-ask') {
       if (!onMask && p.maskTarget) this.engine.setMaskTarget(false);
       if (this.deleteSelected) this.deleteSelected(); else this.engine.deleteLayers();
-    }
+    } else this.runCommand?.(cmd);
   }
 
   private readonly vectorIds = new WeakMap<object, number>();

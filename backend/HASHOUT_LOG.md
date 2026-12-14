@@ -2,6 +2,17 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.13.0 · _v2.13.0 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
+
+- Kind: release · logged 2026-12-14. Every change is in the page (`frontend/HASHOUT_LOG.md`: the view kept on the picture, the Move tool's box round the pixels and on hover, a click away deselecting, When Changing Tools, the task bar pinned by default, drops on every Layers footer button); the engine and the shell change only their version. Version lines replaced, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.12.1"
+src-tauri/Cargo.toml: version = "2.12.1"
+src-tauri/Cargo.lock (formvis): version = "2.12.1"
+src-tauri/tauri.conf.json:  "version": "2.12.1",
+```
+
 ## Release 2.12.1 · _v2.12.1 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
 
 - Kind: release · logged 2026-12-13. The change is in the page (`frontend/HASHOUT_LOG.md`, every file input of the desktop app); it reads files through the engine's existing `/api/io/read-path`. Version lines replaced, quoted exactly:
