@@ -478,7 +478,7 @@ export interface FeatureRun extends RunAttrs { start: number; end: number; on: s
  *  layer's; `tracking` is in thousandths of an em, `baselineShift` in pixels (up positive), `size` in pixels, `language`
  *  a BCP 47 tag. Runs are kept sorted and apart; opentype.ts cleanRuns, withRunAttrs and styleSegments are the only readers. */
 export interface RunAttrs { family?: string; size?: number; color?: RGB; weight?: number; bold?: boolean; italic?: boolean; baselineShift?: number; tracking?: number; language?: string; underline?: boolean; strike?: boolean; caps?: 'all' | 'small'; scaleX?: number; scaleY?: number }
-export interface TextSpec extends TextExtras { runs?: FeatureRun[]; paras?: ParaAttrs[]; shaping?: TextShaping; hyphenate?: boolean; language?: string; features?: string[] | null; antialias?: 'none' | 'sharp' | 'crisp' | 'strong' | 'smooth' | 'windows-lcd' | 'windows'; box?: { w: number; h: number } | null; direction?: 'horizontal' | 'vertical'; content: string; family: string; size: number; color: RGB; align: 'left' | 'center' | 'right' | 'justify'; bold: boolean; italic: boolean; lineHeight: number; tracking: number; kerning: TextKerning; warp?: TextWarp | null; onPath?: TextPath | null; style?: ID | null; charStyle?: ID | null; rendered?: string }
+export interface TextSpec extends TextExtras { runs?: FeatureRun[]; paras?: ParaAttrs[]; shaping?: TextShaping; hyphenate?: boolean; language?: string; features?: string[] | null; antialias?: 'none' | 'sharp' | 'crisp' | 'strong' | 'smooth' | 'windows-lcd' | 'windows'; box?: { w: number; h: number } | null; direction?: 'horizontal' | 'vertical'; content: string; family: string; size: number; color: RGB; align: 'left' | 'center' | 'right' | 'justify'; bold: boolean; italic: boolean; lineHeight: number; tracking: number; kerning: TextKerning; warp?: TextWarp | null; onPath?: TextPath | null; inShape?: TextShape | null; style?: ID | null; charStyle?: ID | null; rendered?: string }
 /** A character style (DEV_PLAN 32.6c): only the fields it sets override the type layer's own; the layer links it by `TextSpec.charStyle`. */
 export interface CharacterStyle extends Pick<TextExtras, 'caps' | 'scaleX' | 'scaleY' | 'baselineShift' | 'underline' | 'strike' | 'variations'> { id: ID; name: string; family?: string; size?: number; color?: RGB; bold?: boolean; italic?: boolean; tracking?: number; features?: string[] }
 /** A paragraph style (Window > Paragraph Styles): a named set of type settings kept in the document; type layers linked
@@ -487,6 +487,10 @@ export interface ParagraphStyle extends Pick<TextExtras, 'indentFirst' | 'indent
 /** Type on a path: the path's points in the layer's own pixels (a frame around the path, so editing the text never moves
  *  the layer), where the text starts along it (Start Offset, a percentage of its length), and the frame's size. */
 export interface TextPath { points: Pt[]; offset: number; frame: { w: number; h: number }; /** The type hangs on the other side of the path. */ flip?: boolean }
+/** Text in a shape (2.14.0, area type): paragraph text whose lines fill a closed outline instead of its box. `outline`
+ *  is the shape's loops in the box's own pixels (the box is the outline's bounds; a loop inside another is a hole, by
+ *  even-odd), and `inset` the space kept between the text and the outline, in those pixels. */
+export interface TextShape { outline: Pt[][]; inset: number }
 export type TextKerning = 'metrics' | 'none' | 'optical';
 /** Warp Text: a style, its orientation, and Bend, Horizontal and Vertical Distortion (-100 to 100). */
 export type WarpStyle = 'arc' | 'arcLower' | 'arcUpper' | 'arch' | 'bulge' | 'shellLower' | 'shellUpper' | 'flag' | 'wave' | 'fish' | 'rise' | 'fisheye' | 'inflate' | 'squeeze' | 'twist';

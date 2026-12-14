@@ -2321,6 +2321,52 @@ export class Engine {
 
   async createTextLayer(at: Pt, spec: TextSpec): Promise<void> { return TX.createTextLayer(this.textHost, at, spec); }
 
+  /** The outline Text in Shape fills, in document pixels, from the first of: a selected shape layer, the selected path
+   *  (a shape's Shape Path among them), the selection, a selected pixel layer's visible pixels. Only closed loops count.
+   *  `fill` is the shape's colour, when it has one, so the text can be set to stand out from it. */
+  textShapeOutline(): { loops: Pt[][]; fill: RGB | null; from: string } | null {
+    const p = this.current;
+    if (!p) return null;
+    const picked = [p.activeLayer, ...[...p.selectedIds].map((id) => p.layer(id))].filter((l): l is Layer => !!l);
+    const loopsOf = (vp: VectorPath | null): Pt[][] => (vp?.subpaths ?? []).filter((sp) => sp.closed && sp.anchors.length >= 2).map((sp) => samplePath(sp, 2)).filter((pts) => pts.length >= 3);
+    const shape = picked.find((l) => l.vector);
+    if (shape?.vector) {
+      const loops = loopsOf(shiftPath(shape.vector.path, shape.transform.x - shape.vector.origin.x, shape.transform.y - shape.vector.origin.y));
+      if (loops.length) return { loops, fill: shape.vector.fill, from: shape.name };
+    }
+    const path = loopsOf(this.workPath);
+    if (path.length) return { loops: path, fill: null, from: 'the path' };
+    const sel = p.selection;
+    if (sel) {
+      const loops = this.tracedOutline(sel.data, sel.w, sel.h, sel.x, sel.y).map((sp) => samplePath(sp, 2)).filter((pts) => pts.length >= 3);
+      if (loops.length) return { loops, fill: null, from: 'the selection' };
+    }
+    const px = picked.find((l) => l.raster && !l.text && !l.isGroup && !l.adjustment && !l.tiled && !l.transform.rotation);
+    if (px?.raster) {
+      const r = px.raster, t = px.transform, d = r.ctx.getImageData(0, 0, r.width, r.height).data, a = new Uint8Array(r.width * r.height);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+      if (a.some((v) => v < 128)) {
+        const sx = t.w / r.width, sy = t.h / r.height, fx = (x: number): number => (t.flipX ? r.width - x : x), fy = (y: number): number => (t.flipY ? r.height - y : y);
+        const loops = this.tracedOutline(a, r.width, r.height, 0, 0).map((sp) => samplePath(sp, 2).map((q) => ({ x: t.x + fx(q.x) * sx, y: t.y + fy(q.y) * sy }))).filter((pts) => pts.length >= 3);
+        if (loops.length) return { loops, fill: null, from: px.name };
+      }
+    }
+    return null;
+  }
+
+  /** Layer > Type > Text in Shape (2.14.0): a selected type layer flowed into the outline `textShapeOutline` finds, or new
+   *  text filling it with placeholder words, set to stand out from the shape's fill. Returns the type layer's id. */
+  async textInShape(placeholder: string): Promise<ID | null> {
+    const p = this.current, found = this.textShapeOutline();
+    if (!p) return null;
+    if (!found) { this.notice('Select a shape layer, a closed path, a selection or a layer with transparent areas first.'); return null; }
+    const type = [p.activeLayer, ...[...p.selectedIds].map((id) => p.layer(id))].find((l) => !!l?.text && this.liveText(l)) ?? null;
+    let color = this.fg;
+    const f = found.fill, lum = (c: RGB): number => (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+    if (f && Math.abs(lum(f) - lum(color)) < 0.35) color = lum(f) < 0.5 ? { r: 255, g: 255, b: 255 } : { r: 0, g: 0, b: 0 };
+    return TX.textInShape(this.textHost, found.loops, type?.id ?? null, placeholder, color);
+  }
+
   /** Layer > Type on Path: `content` set along the active path's first subpath of two or more anchors, in the current
    *  type settings, from `offset` percent of its length; the path kept with the type, relative to a frame around it
    *  (its bounds and a margin of one and a half times the type size), where the layer is placed. */

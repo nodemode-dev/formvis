@@ -277,6 +277,16 @@ ask it questions.
   type layer, Ctrl or Cmd with a drag on a corner of its box scales it about the opposite corner, and Ctrl or Cmd with
   Shift turns it about its center; the text box follows, and the typing, the scale and the turn are one undo step. In
   16 and 32 bit, CMYK and Lab documents the type keeps its exact color to the edge of each letter.
+- Text in Shape fills any closed outline with text that wraps to it, line by line, and stays editable: draw a shape
+  (a triangle, a circle, a star, any custom shape), then with the Type tool click inside it while it is the selected
+  layer (Shift-click for point text on top of it instead). The shape fills with placeholder words, already selected,
+  so typing replaces them. The same is in Layer > Text in Shape, the Type tool's Text in Shape button, a shape
+  layer's Fill with Text button in Properties, and the layer's right-click menu; it also takes the selected path, the
+  selection, or a selected layer's visible pixels as the shape. With a type layer and a shape both selected, the type
+  layer flows into the shape. Alignment, Justify, size, leading, indents and hyphenation all apply; the shape layer
+  stays as it was, so it can sit behind the text or be hidden. While you type, the dashed outline shows the shape and a
+  box with a plus at its corner means the text runs past it. Layer > Type > Release Text from Shape turns it back into
+  paragraph text in a box.
 - Shape tools draw rectangles, ellipses, triangles, polygons, stars, lines, arrows and custom shapes, as shape
   layers, paths or pixels, with a fill and a stroke; the stroke is solid, dashed or dotted, and inside, centered on or
   outside the shape's edge.

@@ -3,12 +3,12 @@
 // they use, so this file never imports the Engine class. The Type tool's settings stay a field of the Engine; the host
 // reads and writes them through `textSettings`.
 import type { Project } from './project';
-import { applyMat, contains, placement } from './geometry';
+import { applyMat, contains, invert, placement } from './geometry';
 import { glyphOutlines } from './glyph-outlines';
 import { SelectionMask, type SelectionMode } from './selection';
 import { samplePath, type SubPath, type VectorPath } from './paths';
 import { traceAlpha } from './trace-outline';
-import { colourIndex, liveText, loadTextFont, renderText, textKey, withCharStyle } from './text';
+import { colourIndex, insideLoops, liveText, loadTextFont, renderText, textKey, withCharStyle } from './text';
 import type { Raster } from './surface';
 import type { ChannelPixels, CharacterStyle, ID, Layer, Pt, RGB, ShapeStyle, TextSpec } from './types';
 
@@ -45,7 +45,13 @@ function atDepth(host: TextHost, p: Project | null, spec: TextSpec, raster: Rast
 export function textLayerAt(host: TextHost, pt: Pt): ID | null {
   const p = host.current;
   if (!p) return null;
-  for (const l of [...p.doc.layers].reverse()) if (l.visible && liveText(l) && contains(l.transform, pt)) return l.id;
+  for (const l of [...p.doc.layers].reverse()) {
+    if (!l.visible || !liveText(l) || !contains(l.transform, pt)) continue;
+    // Text in a shape answers inside its outline only, so a click beside the shape (still in its box) starts new text.
+    const sh = l.text?.inShape, r = l.raster;
+    if (sh && r) { const q = applyMat(invert(placement(l.transform, r.width, r.height)), pt.x, pt.y); if (!insideLoops(sh.outline, q)) continue; }
+    return l.id;
+  }
   return null;
 }
 
@@ -74,7 +80,7 @@ export async function createTextLayer(host: TextHost, at: Pt, spec: TextSpec): P
   // click, its first character just below it; point text keeps its first baseline at the click, by its alignment.
   const colW = spec.size * spec.lineHeight;
   const x = spec.box ? at.x : spec.direction === 'vertical' ? at.x - (w - r.pad - colW / 2) : at.x - (spec.align === 'center' ? w / 2 : spec.align === 'right' ? w - r.pad : r.pad);
-  host.textSettings = { ...spec, content: '', rendered: undefined, runs: undefined, paras: undefined };
+  host.textSettings = { ...spec, content: '', rendered: undefined, runs: undefined, paras: undefined, onPath: null, inShape: null };
   const name =spec.content.split('\n')[0].trim().slice(0, 40) || 'Type';
   const y = spec.box ? at.y : spec.direction === 'vertical' ? at.y - r.pad : at.y - r.baseline;
   const d = atDepth(host, host.current, spec, r.raster, true);
@@ -125,6 +131,38 @@ export async function textOnSubpath(host: TextHost, content: string, offset: num
   return true;
 }
 
+/** Text in Shape (2.14.0): the outline `loops` (closed, in document pixels) becomes a box at its bounds whose lines fill
+ *  the inside. Type layer `into`, when given, is flowed into it as it is (one undo step); otherwise new text in the type
+ *  settings and `color` is made, filled to the shape's foot with `placeholder` repeated. Returns the type layer's id. */
+export async function textInShape(host: TextHost, loops: Pt[][], into: ID | null, placeholder: string, color: RGB): Promise<ID | null> {
+  const p = host.current, all = loops.flat();
+  if (!p || all.length < 3) return null;
+  const xs = all.map((q) => q.x), ys = all.map((q) => q.y), ox = Math.floor(Math.min(...xs)), oy = Math.floor(Math.min(...ys));
+  const box = { w: Math.max(1, Math.ceil(Math.max(...xs)) - ox), h: Math.max(1, Math.ceil(Math.max(...ys)) - oy) };
+  const outline = loops.map((loop) => loop.map((q) => ({ x: q.x - ox, y: q.y - oy })));
+  const keep = { warp: null, onPath: null, direction: 'horizontal' as const, angle: undefined };
+  const l = into ? p.layer(into) : null;
+  if (l?.text && l.raster && liveText(l)) {
+    const spec: TextSpec = { ...l.text, ...keep, box, inShape: { outline, inset: Math.ceil(l.text.size * 0.1) + 2 } };
+    const patch = await textPatch(host, p, l.id, spec, p.doc.characterStyles, { ...l.transform, x: ox, y: oy, w: l.raster.width, h: l.raster.height, rotation: 0, flipX: false, flipY: false }, true);
+    if (!patch || host.current !== p) return null;
+    host.edit('Text in Shape', (pp) => { pp.updateLayer(l.id, patch); });
+    return l.id;
+  }
+  const base: TextSpec = { ...host.textSettings, ...keep, color, box, inShape: { outline, inset: Math.ceil(host.textSettings.size * 0.1) + 2 }, content: placeholder, rendered: undefined, runs: undefined, paras: undefined };
+  await loadTextFont(base);
+  if (host.current !== p) return null;
+  // Enough placeholder to reach the shape's foot (from its area against a line of average letters), then cut at the last line shown.
+  const per = Math.max(1, (base.size * base.lineHeight) * (base.size * 0.5)), want = Math.ceil((box.w * box.h) / per / Math.max(1, placeholder.length + 1)) + 1;
+  let content = Array(Math.min(400, want)).fill(placeholder).join(' '), r = renderText({ ...base, content });
+  for (let n = 0; n < 3 && !r.overflow; n++) { content = `${content} ${content}`; r = renderText({ ...base, content }); }
+  if (r.overflow) content = content.slice(0, r.shown ?? content.length).trim();
+  if (!content) { host.notice('The shape is too small for text at this size. Make the type smaller, or the shape larger.'); return null; }
+  await createTextLayer(host, { x: ox, y: oy }, { ...base, content });
+  host.textSettings = { ...host.textSettings, box: null, inShape: null };
+  return host.current === p ? p.activeLayer?.id ?? null : null;
+}
+
 /** Layer > Type > Create Work Path (DEV_PLAN 32.7 part b): the active type layer's outlines become the Work Path, read from
  *  the font file's glyph outlines (curves exact, the layer's position, scale, flips and rotation applied) where the layout
  *  is one they follow, else traced from the rendered pixels (position, scale and rotation applied). Paths sit outside
@@ -169,7 +207,7 @@ export async function typeToShape(host: TextHost): Promise<boolean> {
 export async function updateTextLayer(host: TextHost, id: ID, spec: TextSpec, move?: Pt, base?: Layer['transform']): Promise<void> {
   const p = host.current, patch = p ? await textPatch(host, p, id, spec, p.doc.characterStyles, base, true) : null;
   if (!p || !patch || host.current !== p) return;
-  host.textSettings = { ...spec, content: '', rendered: undefined, runs: undefined, paras: undefined };
+  host.textSettings = { ...spec, content: '', rendered: undefined, runs: undefined, paras: undefined, onPath: null, inShape: null };
   const t = patch.transform, out = move && t ? { ...patch, transform: { ...t, x: t.x + move.x, y: t.y + move.y } } : patch;
   host.edit('Edit Type', (pp) => { pp.updateLayer(id, out); });
 }

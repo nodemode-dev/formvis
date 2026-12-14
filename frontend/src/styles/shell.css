@@ -671,6 +671,9 @@ body.narrow-options { --cv-options-h: 32px; }
 .cv-type-editor.is-vertical { writing-mode: vertical-rl; text-orientation: upright; }
 .cv-type-editor.is-mask { background: rgba(255, 0, 0, 0.28) !important; }
 .cv-type-editor.is-bidi { unicode-bidi: plaintext; }
+/* Text in a shape: the layer shows the text as it flows; the Type tool draws the caret and selection from that layout. */
+.cv-type-editor.is-shape { color: transparent; caret-color: transparent; outline: none; cursor: text; }
+.cv-type-editor.is-shape::selection { background: transparent; color: transparent; }
 /* The options bar's colour swatch (1.50.4). */
 .cv-opt-color input[type="color"] { width: 26px; height: 20px; padding: 0; border: 1px solid var(--border-light); border-radius: 4px; background: none; cursor: pointer; }
 .cv-opt-color input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px; }
