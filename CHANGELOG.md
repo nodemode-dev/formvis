@@ -4,6 +4,21 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.13.0 · 2026-12-14
+
+### Added
+
+- Keep View on Canvas (Preferences > Interface, on by default): the picture can no longer be panned or zoomed off the view. While it fits the window it stays centred; zoomed in, its edges stop just inside the window. Turn it off to use Canvas Overscroll as before.
+- Show Transform Box (Preferences > Tools): the Move tool's box shows When the Pointer Is Over the Layer (the default) or Always.
+- When Changing Tools (Preferences > Tools): Keep the Selection (the default) or Deselect, which drops the selection when you choose a tool that is not a selection tool.
+- Every button at the bottom of the Layers panel takes a dragged layer: Link, Layer Style, Add Mask, New Fill or Adjustment Layer and Clipping Mask run on the dragged layers as if clicked, and New Layer copies them, beside New Folder, Duplicate and Delete.
+
+### Changed
+
+- The Move tool's transform box goes round the layer's visible pixels instead of its whole box, so a canvas-sized layer holding a small shape gets a box round the shape. Its handles scale, turn and move that shape. Rollover Highlight outlines the same part.
+- A plain click on empty canvas with the Move tool deselects the layers, and drops a pixel selection the click is outside of.
+- The task bar under the canvas (Generate, Select Subject and the rest) starts pinned at the bottom centre instead of following the selection; Reset Task Bar Position pins it there again. A place you pinned it before is kept.
+
 ## 2.12.1 · 2026-12-13
 
 ### Fixed

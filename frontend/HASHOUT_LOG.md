@@ -2,6 +2,115 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.13.0 · _v2.13.0 (version sites)
+
+- Kind: release · logged 2026-12-14. A Reddit request (a FormVis user coming from PhotoCraft: the view pans far off the picture after Fit, the box comes back on the Move tool after the Zoom tool, a click away should deselect) and the owner's four asks the same day (the task bar pinned by default, the transform box round the pixels and only on hover, a setting for it, layers dropped on every Layers footer button). Minor: new features. Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.12.1",
+frontend/package-lock.json (root):  "version": "2.12.1",
+frontend/package-lock.json (packages[""]):      "version": "2.12.1",
+frontend/src/version.ts: export const VERSION = '2.12.1';
+README.md:  <img alt="version 2.12.1" src="https://img.shields.io/badge/version-2.12.1-eef0f4?style=flat-square">
+README.md:  <img alt="Status: Live - v2.12.1" src="https://img.shields.io/badge/status-Live%20--%20v2.12.1-2ea043?style=flat-square">
+```
+
+## The view stays on the picture · _v2.13.0 (engine/index.ts keepOnCanvas, KEEP_MARGIN, settleView, pan, scrollRoom, zoomTo, zoomSmooth, setViewSize; ui/stage.ts syncChrome, bindBar; ui/prefs.ts keepViewOnCanvas; ui/panels/page-prefs.ts keepOnCanvas)
+
+- Kind: feature · logged 2026-12-14. After Fit on Screen the picture could be dragged until its edge reached the far side of the view (Canvas Overscroll 100 by default), and a Hand drag coasted on with Flick Panning, so the picture drifted. The Reddit user asked for the view to stay where the work is.
+- Now `Engine.keepOnCanvas` (Preferences > Interface > Keep View on Canvas, on by default) runs `settleView` after every pan, zoom (`zoomTo`, each step of `zoomSmooth`) and view resize that is not a fit: on each axis a picture no larger than the visible part (the stage less `Viewport.insetRight`) is centred, a larger one is held with its edges `KEEP_MARGIN` (24) screen pixels inside. Turned views and documents with artboards are left free, as artboards may lie past the canvas. Flick coasting goes through `pan`, so it stops at the edge. `scrollRoom` gives the canvas scrollbars the same room. Off, `pan` keeps the old overscroll clamp unchanged.
+- The overscroll clamp used the full view width, not the visible part; `settleView` uses the visible part. Fit Layers on Screen is not settled (a layer may lie past the canvas); the next pan settles it.
+- Verified: in Chrome on the dev build, CPU throttled 4x: Fit then `pan(3000, 2000)` left the pan at (32, 64); at 200% `pan(-100000, -100000)` stopped the right edge at the visible width less 24. `tsc --noEmit` clean, `vitest run` 301 passed.
+
+```text
+engine/index.ts pan:
+    if (!v.rotation) { dx = this.overscrolled(v.panX, dx, v.width, p.doc.width * v.zoom); dy = this.overscrolled(v.panY, dy, v.height, p.doc.height * v.zoom); }
+    v.panBy(dx, dy);
+ui/stage.ts syncChrome:
+      const room = this.engine.overscroll / 100, h = Stage.barSpan(v.panX, this.cssW, p.doc.width * v.zoom, v.flipped, room), w = Stage.barSpan(v.panY, this.cssH, p.doc.height * v.zoom, false, room);
+ui/stage.ts bindBar geometry:
+      const view = axis === 'x' ? this.cssW : this.cssH, content = (axis === 'x' ? p.doc.width : p.doc.height) * p.viewport.zoom + view * 2 * (this.engine.overscroll / 100);
+ui/panels/page-prefs.ts interfaceRows:
+    return [this.channelsColour.el, this.dynamicSliders.el, this.border.el, this.scrollbars.el, this.overscroll.el, note('Dynamic Color Sliders draw the hue, saturation and brightness sliders of the Color panel as the colors they would give. Show Channels in Color shows a single channel in the Channels panel and on the canvas in its own color instead of gray. Canvas Border draws a line or a drop shadow round the picture.')];
+ui/panels/page-prefs.ts import:
+import { CANVAS_BORDERS, DISPLAY_SERVERS, GRAPHICS_BACKENDS, type Prefs } from '../prefs';
+ui/prefs.ts PAGE_DEFAULTS:
+  tipHardness: true, snapVectorPx: false, transformReadout: true, rolloverHighlight: true, flickPan: true, channelsColour: false, canvasBorder: 'line', dynamicSliders: true, canvasScrollbarsShown: false, canvasOverscroll: 100, askLayeredTiff: true, typeUnits: 'px', favouriteThemes: [], exportClipboard: true, exifColourTag: false, openAsTabs: true, legacyTransform: false, lowResPreviews: false, displayServer: 'auto', graphicsBackend: 'auto', gpuBrushCoverage: true, glyphProtection: true, fontNamesEnglish: false };
+```
+
+## The Move tool's box goes round the pixels, shows on hover, and a click away deselects · _v2.13.0 (engine/geometry.ts Inset, innerBox, outerBox; engine/transform-entry.ts TransformEditState.inset, updateTransform; engine/index.ts contentInset, beginTransform, transformBoxShow; extensions/tools/move.ts editable, layerBox, nearBox, boxShown, clickAway, outsidePress, pickBox, hit, hover, down, up, cancel, overlay)
+
+- Kind: feature · logged 2026-12-14. A canvas-sized layer holding a small shape (a Dodge and Burn layer, a pasted cut-out) showed a box round the whole canvas, always, whenever the Move tool was chosen; after the Zoom tool the box came back on the Move tool, which the Reddit user read as the selection coming back. The owner asked for the box round the thing itself, only on hover, with a setting for those who want it always.
+- Now `contentInset` gives the part of the layer's box its visible pixels fill (whole-pixel bounds from `visibleBounds`, cached per raster version in the `contentBoxes` map `snapBox` already keeps; flips mirror it; null for folders, adjustments, tiled giant layers, rasters over 40 MP, and layers whose pixels fill the box). `beginTransform` stores it on the edit as `inset`; `updateTransform` drags `innerBox(base, inset)` and stores `outerBox(next, inset)` as the draft, so the handles scale, turn and move the pixels' box and the layer's box follows exactly (the two are inverse: same turn, flips and scale). Move snapping still sees the layer's box, as `snapBox` reads the raster with it. In `move.ts` the old `editable` is `layerBox`; `editable` now returns the inner box for the hit test, the cursor, the overlay, the readout and Cmd-corner distort. Rollover Highlight (`pickBox`) outlines the same inner box.
+- Show Transform Box (`Engine.transformBoxShow`, Preferences > Tools, default `hover`): `hover` sets `boxHover` when the pointer is within the box grown by `ROTATE_PX` screen pixels, and `boxShown` draws the box and lets its handles answer only then, or during a drag, a pending transform or a floating selection. `always` is the old behaviour.
+- A press with no box under it, or outside the shown box, that is released within 3 px is a click away: `cancelTransformDrag`, then `selectAllLayers(false)` and, when the click is outside a pixel selection, `deselect`. With Auto-Select, a marquee press released without dragging does the same. A drag from outside still moves the layer.
+- When Changing Tools (`Engine.toolSwitchSelection`, Preferences > Tools, default `keep`): `chooseTool`, used by the rail, its flyouts and the tool keys (not by commands or the spring-loaded return), drops the selection with `deselect` when it is `drop` and the new tool is not in `SELECTION_TOOLS`.
+- Known gaps: the Properties panel and the Move bar's W, H, X and Y still give the layer's box; Cmd-corner distort starts from the layer's box, so with a smaller inner box the corner dragged is the layer's.
+- Verified: in Chrome on the dev build, CPU throttled 4x, a 300 by 200 red block on a 1600 by 1067 layer: no box with the pointer away, a box round the block on hover; a corner drag scaled the block to 402 by 269 with its top left held; a click on empty canvas left no active layer; with `drop`, Marquee to Lasso kept the selection and Lasso to Zoom dropped it; `always` drew the box with the pointer away.
+
+```text
+engine/geometry.ts: (nothing removed; Inset, innerBox, outerBox are new)
+engine/index.ts import:
+import { applyMat, boundsOf, contains, integral, intersectRect, invert, isAxisAligned, mul, placement, rotation, sameTransform, scaling, setMat, transformBounds, translation, unionRect, unitPoint, type Mat } from './geometry';
+engine/transform-entry.ts:
+import { placement, invert, mul, transformBounds, integral, unitPoint } from './geometry';
+import type { Mat } from './geometry';
+export interface TransformEditState { project: Project; layerId: ID; original: Transform; draft: Transform; mode: DragMode; start: Pt; mask: boolean; group: { box: Transform; originals: Map<ID, Transform> } | null; base?: Transform }
+  const from = te.base ?? te.original;
+    next = host.snapMove(te.project, te.layerId, next, moving);
+  te.draft = next;
+extensions/tools/move.ts:
+import { HANDLES, contains, corners, tracePath, unitPoint, type DragMode, type Transform } from '../../engine';
+    if (!t || !e.showTransformControls || !p.mod) return null;
+  if (ctx.engine.showTransformControls) {
+  if (!top.isGroup) return top.raster ? corners(top.transform) : null;
+    const m = hit(ctx, p);
+      }
+      const te = e.transformEdit, v = ctx.view(), pal = ctx.paint(), d = te.draft, k = te.mode.kind;
+    if (!bx || !e.showTransformControls) return;
+ui/panels/page-prefs.ts toolRows:
+    return [this.tipHardness.el, this.snapPx.el, this.readout.el, this.rollover.el, this.flick.el, note('Right-drag with a brush: across sets the size, up and down the hardness. Pixel grid snapping rounds the anchors of the Shape, Pen and Curvature Pen tools to whole pixels. Transformation values show the position, size or angle beside a transform as you drag. Rollover Highlight outlines the layer under the Move tool\'s pointer. Flick panning lets a quick Hand drag coast on.')];
+app.ts tool keys:
+      if (loadPrefs().shiftToolSwitch ? e.shiftKey : at >= 0 && !e.shiftKey) { if (group.length > 1) engine.setTool(group[(at + 1) % group.length].id); }
+      else if (at < 0) { const prev = engine.tool; const g = toolGroups().find((x) => x.key === k); engine.setTool(g ? slotTool(g, engine.tool).id : group[0].id); if (engine.tool !== prev) spring = { code: e.code, prev, at: performance.now() }; }
+ui/rail.ts:
+      if (!this.suppressClick && slot.group.tools.length) { const t = slotTool(slot.group, engine.tool); engine.setTool(t.id); if (t.id === 'brush') engine.setBrushMode('paint'); }
+      if (!this.suppressClick) { engine.setTool(tool.id); if (tool.id === 'brush' && !tool.variants) engine.setBrushMode('paint'); }
+      if (vs?.length) for (const v of vs) row(v.icon, v.label, t.key, () => { this.engine.setTool(t.id); v.pick(); this.engine.emit('tool', null); });
+      else row(t.icon(this.engine), t.label, t.key, () => this.engine.setTool(t.id));
+      const choose = (): void => { this.engine.setTool(t.id); if (t.id === 'brush' && !t.variants) this.engine.setBrushMode('paint'); };
+      if (vs?.length) for (const v of vs) add(v.icon, v.label, this.engine.tool === t.id && v.active(), () => { this.engine.setTool(t.id); v.pick(); this.engine.emit('tool', null); });
+```
+
+## A layer dropped on any Layers footer button runs it · _v2.13.0 (ui/layers.ts FOOT_DROPS, dropOnFoot, runCommand; app.ts layers.runCommand)
+
+- Kind: feature · logged 2026-12-14. Only New Folder, Duplicate and Delete took a dropped layer; the owner asked for every button, as Photoshop does.
+- Now `FOOT_DROPS` holds all nine. `dropOnFoot` selects the dropped layer (a multi-row drag is already the selection), New Layer copies the layers as Duplicate does (Photoshop's drop on New Layer), and Link, Layer Style, Add Mask, New Fill or Adjustment Layer and Clipping Mask go through `runCommand`, which `app.ts` sets to `commands.run`, the click handler's own path. A command that cannot run for that layer (Link with one layer, Add Mask on a masked layer) does nothing, as its click would.
+- Verified: in Chrome on the dev build, a row dragged onto the mask button lit it and gave the layer a mask; onto New Layer it added one layer.
+
+```text
+ui/layers.ts:
+const FOOT_DROPS = new Set(['new-folder', 'duplicate', 'delete-layer-ask']);
+    else if (cmd === 'duplicate') this.engine.duplicateLayers();
+    }
+```
+
+## The task bar starts pinned at the bottom centre · _v2.13.0 (ui/task-bar.ts Saved.v, PINNED_HOME, load, reset)
+
+- Kind: change · logged 2026-12-14. The task bar under the canvas (the Generate prompt and the generative buttons) followed every selection by default; the owner asked for it pinned in place by default.
+- Now `load` returns `PINNED_HOME` (pinned, `fx` 0.5, `fy` 1: the bottom centre) for a first run and for any save without `v: 2`; an older save that had pinned the bar keeps its place. `reset` pins at the bottom centre. Pin Task Bar off still follows the selection, and is kept.
+- Verified: in Chrome with empty storage the bar sat centred at the bottom of the stage and stayed there as a selection was made and cleared.
+
+```text
+ui/task-bar.ts:
+interface Saved { hidden: boolean; pinned: boolean; fx: number; fy: number }
+    const f = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+    return { hidden: v.hidden === true, pinned: v.pinned === true, fx: f(v.fx), fy: f(v.fy) };
+  } catch { return { hidden: false, pinned: false, fx: 0, fy: 0 }; }
+  /** Back to the bottom centre of the stage and to following the selection. */
+    this.saved = { ...this.saved, pinned: false, fx: 0, fy: 0 };
+```
+
 ## Release 2.12.1 · _v2.12.1 (version sites)
 
 - Kind: release · logged 2026-12-13. The change below, after issue #55 (the owner asked for every preset file to load on Linux, not only .abr). Version lines replaced, quoted exactly:
