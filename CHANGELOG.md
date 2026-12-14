@@ -4,6 +4,17 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.14.0 · 2026-12-14
+
+### Added
+
+- Text in Shape: text that fills any closed shape line by line, wrapping to its outline, and stays editable. Select a shape layer and click inside it with the Type tool (Shift-click for point text instead), or use Layer > Text in Shape, the Type tool's Text in Shape button, Fill with Text in a shape's Properties, or the layer's right-click menu. The shape can also be the selected path, the selection, or a layer's visible pixels. New text fills the shape with placeholder words, already selected so typing replaces them, in a color that stands out from the shape. With a type layer and a shape both selected, the type layer flows into the shape. Alignment, Justify, size, leading, indents and hyphenation all apply; the caret, selection and the shape's outline show as you type, and a plus mark at the corner means the text runs past the shape.
+- Layer > Type > Release Text from Shape turns it back into paragraph text in a box.
+
+### Fixed
+
+- After editing type on a path, the next new text came out on that same path instead of as plain text.
+
 ## 2.13.0 · 2026-12-14
 
 ### Added

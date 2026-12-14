@@ -2,6 +2,90 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.14.0 · _v2.14.0 (version sites)
+
+- Kind: release · logged 2026-12-14. A Discord user moving from Photon Studio asked for text that sits inside a shape, filling it line by line (their example: white condensed type filling a black triangle). FormVis had paragraph text in rectangles and Type on Path only, so text could not wrap to a shape. Minor: a new feature, and one bug found on the way. Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.13.0",
+frontend/package-lock.json (root):  "version": "2.13.0",
+frontend/package-lock.json (packages[""]):      "version": "2.13.0",
+frontend/src/version.ts: export const VERSION = '2.13.0';
+README.md:  <img alt="version 2.13.0" src="https://img.shields.io/badge/version-2.13.0-eef0f4?style=flat-square">
+README.md:  <img alt="Status: Live - v2.13.0" src="https://img.shields.io/badge/status-Live%20--%20v2.13.0-2ea043?style=flat-square">
+```
+
+## Text in Shape: the layout · _v2.14.0 (engine/types.ts TextShape, TextSpec.inShape; engine/text.ts shapeFrom, insideLoops, shapeSpan, WrappedLine, wrapLines, lineStarts, TextLine, TextRender, renderPlain, renderText, textFromData; engine/glyph-outlines.ts)
+
+- Kind: feature · logged 2026-12-14. Area type: paragraph text whose lines fill a closed outline.
+- `TextSpec.inShape` holds the outline (loops in the box's own pixels, even-odd, so a loop inside another is a hole) and an `inset`; the box is the outline's bounds. `renderPlain` reads each line's band (the font's ascent and descent at the line's place, with paragraph spacing) and gives `wrapLines` that line's width through `lineMax`; `shapeSpan` takes the widest inside run at the band's middle, cut to what overlaps it at its top and bottom, less the inset. A line narrower than 0.8 em is skipped (`WrappedLine.skip`); a word too long for its line goes to the first line below that holds it; with none and no hyphenation, it and the rest overflow past the shape's foot instead of being cut into letters (first build cut "exercitation" into pieces across a star's two legs). Lines are drawn across their own run, by alignment or Justify.
+- The render returns `lines` (start, shown length, baseline, band), `caretX` (measured on demand), `overflow` and `shown`, for the editor and for filling a shape with placeholder words.
+- Known gaps: one run a line (a concave shape's line uses its widest run, so text continues down one leg of a star); lines of runs with sizes of their own are placed as if plain when the runs are chosen; right-to-left paragraphs are drawn right but the caret math assumes left to right; a type angle is ignored for the shape.
+- `insideLoops` is the even-odd test; `textFromData` reads `inShape` back (64 loops of 20000 points at most) only with a box. Warp Text and the glyph outline path step aside for text in a shape.
+
+```text
+engine/types.ts TextSpec (the end of it):
+ warp?: TextWarp | null; onPath?: TextPath | null;
+engine/text.ts:
+import { clamp, type CharacterStyle, type ID, type Layer, type ParaAttrs, type ParagraphStyle, type Pt, type RunAttrs, type TextExtras, type TextPath, type TextSpec, type TextWarp, type WarpStyle } from './types';
+export interface TextRender { raster: Raster; baseline: number; pad: number }
+  const lines: Array<{ text: string; last: boolean }> = box ? wrapLines(probe, t, text, room(0), Math.max(1, room(0) - head.iF), own ? (p) => ({ wide: room(p), first: Math.max(1, room(p) - look(p).iF) }) : undefined) : text.split('\n').map((s) => ({ text: s, last: true }));
+  // Each line's paragraph, and whether it opens it (it takes the first-line indent).
+  lines.forEach((_, i) => { para.push(i && lines[i - 1].last ? para[i - 1] + 1 : i ? para[i - 1] : 0); opens.push(i === 0 || lines[i - 1].last); });
+  const lineK = lines.map((_, i) => (styled ? Math.max(...segsOf(i).map((s) => (s.attrs.size ?? t.size) * (s.attrs.scaleY ? s.attrs.scaleY / (t.scaleY ?? 100) : 1))) / t.size : 1));
+    const q = look(para[i]), ts = specFor(para[i]), y = base + offs[i] + gapAt(para[i]);
+    if (box && y + descent > height) return;                       // past the box: clipped
+    const left = pad + lead(i), right = width - pad - q.iR, words = line.text.split(' '), ty = y - shift;
+      let x = rtl ? right : left;
+      words.forEach((w, k) => { if (rtl) x -= ws[k]; run(w, x, ty, starts.length ? ats[k] : undefined, ts); x += rtl ? -gap : ws[k] + gap; });
+  return turned ? { raster, baseline: ray, pad: side === 'right' && !box ? rw - rax : rax } : { raster, baseline: base, pad };
+function lineStarts(text: string, lines: ReadonlyArray<{ text: string; last: boolean }>): number[] {
+ *  paragraph's own widths (its lines, and its first line when indented) where the paragraphs differ. */
+export function wrapLines(c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, t: TextSpec, content: string, wide: number, wideFirst = wide, limits?: (para: number) => { wide: number; first: number }): Array<{ text: string; last: boolean }> {
+  const out: Array<{ text: string; last: boolean }> = [], lang = t.language || shapingLang(t);
+    let cur = '', curAt = origin, pos = origin;
+      let wAt = pos, max = out.length === from ? lim.first : lim.wide;   // a paragraph's first line may be indented
+      max = out.length === from ? lim.first : lim.wide;
+        max = lim.wide;
+  return blendGamma(antialiased(warpActive(t.warp) ? warpRender(plain, t.warp) : plain, t.antialias));
+    warp: warpFrom(o.warp), onPath: pathFrom(o.onPath), style: typeof o.style === 'string' && o.style ? o.style : null,
+engine/glyph-outlines.ts:
+  return !t.warp && !t.onPath && !t.features?.length && !t.runs?.length && t.direction !== 'vertical' && !(t.align === 'justify') && (!t.shaping || t.shaping === 'default')
+```
+
+## Text in Shape: making it, finding it, editing it · _v2.14.0 (engine/index.ts textShapeOutline, textInShape; engine/text-ops.ts textInShape, textLayerAt, createTextLayer, updateTextLayer; app.ts LOREM, type-in-shape, type-shape-release, Layer menu, layer right-click menu; automation/command-meta.ts; extensions/tools/type.ts inActiveShape, hint, Text in Shape button, up, overlay, boxLayer; ui/text-editor.ts shapeView, reflow, shapeMat, lineOf, indexAt, shapeKey, shapeMarks, selectAll, typedShape, begin, end, place, placeFlat; ui/properties.ts; styles/shell.css is-shape)
+
+- Kind: feature · logged 2026-12-14. `textShapeOutline` takes the first of: a selected shape layer (its path moved with the layer), the selected path, the selection (traced), a selected unturned pixel layer's visible pixels (traced, through its scale and flips); closed loops only, sampled every 2 px. `textInShape` flows a selected live type layer into it (one step, Text in Shape, its box set at scale 1 at the outline's corner) or makes new text from the type settings, filled to the shape's foot with LOREM (enough copies for the shape's area, cut at the last line shown), in white or black where the foreground colour is close to the shape's fill.
+- Ways in: Layer > Text in Shape (beside Type on Path), Layer > Type > Text in Shape and Release Text from Shape, the layer right-click menu, the Type tool's Text in Shape button, a shape layer's Fill with Text in Properties, and a Type tool click inside the selected shape layer (Shift-click: point text). The Type tool's hint says so. New text opens for typing with its placeholder selected.
+- Editing: a textarea cannot wrap to a shape, so for text in a shape it is kept invisible (`is-shape`, caret and selection colours transparent) over the layer's box, to take the typing and the clicks. Each change lays the text out again (once a frame at most, skipped when nothing changed), shows it on the layer with `previewTextLayer`, and the Type tool draws the caret, the selection marks, the outline (dashed) and an overflow mark (a box with a plus at the box's corner) from that layout. Clicks, drags, double-clicks (a word), Up, Down, Home and End are mapped through the layout; Left, Right and typing are the textarea's own. `end` takes the preview back before a commit or cancel.
+- `textLayerAt` answers for text in a shape only inside its outline, so a click beside the shape, still in its box, starts new text. The box handles of paragraph text leave text in a shape alone.
+- Bug fixed on the way: `createTextLayer`, `updateTextLayer` and `TextEditor.begin` copied the layer's spec into `textSettings` with its `onPath`, so after editing type on a path the next new text came out on that path. Reproduced on main 2.13.0 in Chrome (new text "Plain new text" had `onPath`); on this branch it is plain.
+- Verified: in Chrome on the dev build, CPU throttled 4x: a black 700 by 840 triangle filled with white Inter 28 px, centred, as in the user's screenshot; typing about 75 words over the selected placeholder reflowed live; a click and two Downs moved the caret by the shape's lines; Ctrl+Enter committed. A point type layer and a circle selected together: the text moved into the circle. A star: a click with the Type tool filled it and no word was broken. The spec survives a save round trip; Release Text from Shape left paragraph text in a 362 by 362 box.
+
+```text
+engine/text-ops.ts:
+import { applyMat, contains, placement } from './geometry';
+import { colourIndex, liveText, loadTextFont, renderText, textKey, withCharStyle } from './text';
+  for (const l of [...p.doc.layers].reverse()) if (l.visible && liveText(l) && contains(l.transform, pt)) return l.id;
+createTextLayer and updateTextLayer, each:
+  host.textSettings = { ...spec, content: '', rendered: undefined, runs: undefined, paras: undefined };
+app.ts paste-lorem-ipsum:
+        const lorem = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.';
+app.ts Layer menu: ... 'type-on-arc', 'type-on-circle', 'type-path-flip', 'type-path-release'] }, 'edit-text', 'warp-text', 'type-on-path', { label: 'Shape', ...
+app.ts:
+  contextMenu.setItems(['duplicate-dialog', 'delete-layer', 'rename', 'edit-text', 'warp-text', '-',
+extensions/tools/type.ts:
+import { typedAttrs, typedBox, typedCorner, typedDrag, typedFeatureOn, typedFeatureToggle, typedGrab, typedRange, typedRelease, typedStyle } from '../../ui/text-editor';
+  return l && t && l.text?.box && l.raster && e.liveText(l) && !t.rotation && !t.flipX && !t.flipY && !typingNow() ? l : null;
+  hint: (e) => (e.typeMask ? 'Click or drag a box, type, then click away: the text becomes a selection' : 'Click to add point text · Drag a box for paragraph text · Click a type layer to edit its text'),
+  up(ctx) {
+ui/text-editor.ts:
+import { baseDirection, fontCss, liveText, shapingLang, shiftParas, textMetrics, unitPoint, withParaAttrs, type Engine, type ID, type ParaAttrs, type Pt, type TextSpec } from '../engine';
+      e.textSettings = { ...l.text, content: '', rendered: undefined, runs: undefined, paras: undefined };
+      e.setTextEditing(l.id);
+ui/properties.ts live actions: ...<button class="cv-btn" type="button" data-pcmd="shape-style" data-live-for="shape" hidden>Fill and Stroke...</button><button class="cv-btn" type="button" data-pcmd="artboard-options" ...
+```
+
 ## Release 2.13.0 · _v2.13.0 (version sites)
 
 - Kind: release · logged 2026-12-14. A Reddit request (a FormVis user coming from PhotoCraft: the view pans far off the picture after Fit, the box comes back on the Move tool after the Zoom tool, a click away should deselect) and the owner's four asks the same day (the task bar pinned by default, the transform box round the pixels and only on hover, a setting for it, layers dropped on every Layers footer button). Minor: new features. Version lines replaced, quoted exactly:
