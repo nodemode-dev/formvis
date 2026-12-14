@@ -56,14 +56,18 @@ const PAD = { l: 24, t: 24, r: 10, b: 10 };
 /** The gap between a selection's box and the bar below (or above) it. */
 const GAP = 12;
 
-interface Saved { hidden: boolean; pinned: boolean; fx: number; fy: number }
+interface Saved { hidden: boolean; pinned: boolean; fx: number; fy: number; v?: number }
+/** The bar starts pinned at the bottom centre (2.13.0); `v` 2 marks a saved place chosen since, so an older save that
+ *  never chose to follow the selection starts pinned too. */
+const PINNED_HOME: Saved = { hidden: false, pinned: true, fx: 0.5, fy: 1, v: 2 };
 
 function load(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>;
-    const f = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
-    return { hidden: v.hidden === true, pinned: v.pinned === true, fx: f(v.fx), fy: f(v.fy) };
-  } catch { return { hidden: false, pinned: false, fx: 0, fy: 0 }; }
+    const f = (n: unknown, d: number): number => (typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : d);
+    if (v.v !== 2) return { ...PINNED_HOME, hidden: v.hidden === true, ...(v.pinned === true ? { fx: f(v.fx, 0.5), fy: f(v.fy, 1) } : {}) };
+    return { hidden: v.hidden === true, pinned: v.pinned !== false, fx: f(v.fx, 0.5), fy: f(v.fy, 1), v: 2 };
+  } catch { return { ...PINNED_HOME }; }
 }
 
 export class TaskBar {
@@ -193,9 +197,9 @@ export class TaskBar {
     this.queue();
   }
 
-  /** Back to the bottom centre of the stage and to following the selection. */
+  /** Back to the bottom centre of the stage, pinned there. */
   reset(): void {
-    this.saved = { ...this.saved, pinned: false, fx: 0, fy: 0 };
+    this.saved = { ...this.saved, pinned: true, fx: 0.5, fy: 1, v: 2 };
     this.save();
     this.queue();
   }
