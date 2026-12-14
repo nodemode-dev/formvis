@@ -84,7 +84,7 @@ export class Rail {
     const slot: RailSlot = { group: { key: '', tools: [] }, node, sep };
     const engine = this.engine;
     node.addEventListener('click', () => {
-      if (!this.suppressClick && slot.group.tools.length) { const t = slotTool(slot.group, engine.tool); engine.setTool(t.id); if (t.id === 'brush') engine.setBrushMode('paint'); }
+      if (!this.suppressClick && slot.group.tools.length) { const t = slotTool(slot.group, engine.tool); engine.chooseTool(t.id); if (t.id === 'brush') engine.setBrushMode('paint'); }
       this.suppressClick = false;
     });
     // Press and hold, or right-click, shows the group.
@@ -107,7 +107,7 @@ export class Rail {
     const node = el<HTMLButtonElement>('<button class="cv-tool cv-rail-all" type="button" aria-haspopup="false"></button>');
     const engine = this.engine;
     node.addEventListener('click', () => {
-      if (!this.suppressClick) { engine.setTool(tool.id); if (tool.id === 'brush' && !tool.variants) engine.setBrushMode('paint'); }
+      if (!this.suppressClick) { engine.chooseTool(tool.id); if (tool.id === 'brush' && !tool.variants) engine.setBrushMode('paint'); }
       this.suppressClick = false;
     });
     const modes = (): boolean => entries({ key: tool.group ?? tool.key, tools: [tool] }) > 1;
@@ -168,8 +168,8 @@ export class Rail {
     };
     for (const t of this.extra) {
       const vs = t.variants?.(this.engine);
-      if (vs?.length) for (const v of vs) row(v.icon, v.label, t.key, () => { this.engine.setTool(t.id); v.pick(); this.engine.emit('tool', null); });
-      else row(t.icon(this.engine), t.label, t.key, () => this.engine.setTool(t.id));
+      if (vs?.length) for (const v of vs) row(v.icon, v.label, t.key, () => { this.engine.chooseTool(t.id); v.pick(); this.engine.emit('tool', null); });
+      else row(t.icon(this.engine), t.label, t.key, () => this.engine.chooseTool(t.id));
     }
     if (this.flyout.childElementCount) this.flyout.appendChild(el('<div class="cv-menu-sep"></div>'));
     row('sliders', 'Toolbar...', '', () => openToolbarDialog(this.engine));
@@ -218,9 +218,9 @@ export class Rail {
       this.flyout.appendChild(row);
     };
     for (const t of group.tools) {
-      const choose = (): void => { this.engine.setTool(t.id); if (t.id === 'brush' && !t.variants) this.engine.setBrushMode('paint'); };
+      const choose = (): void => { this.engine.chooseTool(t.id); if (t.id === 'brush' && !t.variants) this.engine.setBrushMode('paint'); };
       const vs = t.variants?.(this.engine);
-      if (vs?.length) for (const v of vs) add(v.icon, v.label, this.engine.tool === t.id && v.active(), () => { this.engine.setTool(t.id); v.pick(); this.engine.emit('tool', null); });
+      if (vs?.length) for (const v of vs) add(v.icon, v.label, this.engine.tool === t.id && v.active(), () => { this.engine.chooseTool(t.id); v.pick(); this.engine.emit('tool', null); });
       else add(t.icon(this.engine), t.label, this.engine.tool === t.id, choose);
     }
     this.flyoutFor = group;

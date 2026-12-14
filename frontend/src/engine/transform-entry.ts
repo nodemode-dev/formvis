@@ -1,7 +1,7 @@
 import type { ID, Pt, Rect, Transform, Layer, Mask } from './types';
 import { samplingDefault } from './types';
-import { placement, invert, mul, transformBounds, integral, unitPoint } from './geometry';
-import type { Mat } from './geometry';
+import { placement, invert, mul, transformBounds, integral, unitPoint, innerBox, outerBox } from './geometry';
+import type { Inset, Mat } from './geometry';
 import { createSurface, ctxOf } from './surface';
 import type { Raster, Surface } from './surface';
 import type { SelectionMask } from './selection';
@@ -20,7 +20,7 @@ const GPU_SMUDGE_MIN_DIAMETER = 48;
 export type DistortMode = 'distort' | 'skew' | 'perspective';
 export interface DistortedMask { warped: Warped | null; placement: Transform | null }
 
-export interface TransformEditState { project: Project; layerId: ID; original: Transform; draft: Transform; mode: DragMode; start: Pt; mask: boolean; group: { box: Transform; originals: Map<ID, Transform> } | null; base?: Transform }
+export interface TransformEditState { project: Project; layerId: ID; original: Transform; draft: Transform; mode: DragMode; start: Pt; mask: boolean; group: { box: Transform; originals: Map<ID, Transform> } | null; base?: Transform; /** The part of the box the layer's visible pixels fill: the handles drag that part, and the layer's box follows. */ inset?: Inset }
 export interface DistortEditState { project: Project; layerId: ID; box: Transform; members: ID[] | null; corners: Pt[]; mode: DistortMode; skew?: { h: number; v: number }; smart?: { R: Raster; t: Transform; margin: number; start: Pt[] }; previews: Map<ID, { pixels: Warped | null; mask: DistortedMask | null }> }
 export interface WarpDrag { project: Project; layerId: ID; stroke: WarpStroke; surface: Surface; image: ImageData }
 export interface SelectionShift { project: Project; dx: number; dy: number }
@@ -169,11 +169,11 @@ export function updateTransform(host: EntryHost, te: TransformEditState, pt: Pt,
     const ko = host.keyedOffset(te.project, te.layerId);
     now = { x: pt.x - ko.dx, y: pt.y - ko.dy };
   }
-  const from = te.base ?? te.original;
+  const whole = te.base ?? te.original, from = te.inset ? innerBox(whole, te.inset) : whole;
   let next = dragged(from, te.start, now, te.mode, host.lockRatio, shift, alt);
   if (te.mode.kind === 'move' && host.snapping && !bypass) {
     const moving = te.group ? new Set<ID>(te.group.originals.keys()) : undefined;
-    next = host.snapMove(te.project, te.layerId, next, moving);
+    next = te.inset ? innerBox(host.snapMove(te.project, te.layerId, outerBox(next, te.inset), moving), te.inset) : host.snapMove(te.project, te.layerId, next, moving);
   } else if (te.mode.kind === 'resize' && host.snapping && !bypass && !te.mask && from.rotation % 360 === 0 && next.rotation % 360 === 0) {
     const h = HANDLES[te.mode.handle];
     const at = unitPoint(next, h.x, h.y);
@@ -184,7 +184,7 @@ export function updateTransform(host: EntryHost, te: TransformEditState, pt: Pt,
   } else {
     host.clearSnapGuides();
   }
-  te.draft = next;
+  te.draft = te.inset ? outerBox(next, te.inset) : next;
   host.emit('render');
   host.emit('options');
 }

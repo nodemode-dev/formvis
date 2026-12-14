@@ -43,6 +43,23 @@ export function unitPoint(t: Transform, ux: number, uy: number): Pt {
   return applyMat(m, (ux - 0.5) * t.w, (uy - 0.5) * t.h);
 }
 
+/** A part of a box as fractions of it, left to right (u) and top to bottom (v), in the box's own turned frame. */
+export interface Inset { u0: number; v0: number; u1: number; v1: number }
+
+/** The part `i` of box `t` as a box of its own: same turn and flips, centred on that part. */
+export function innerBox(t: Transform, i: Inset): Transform {
+  const w = t.w * (i.u1 - i.u0), h = t.h * (i.v1 - i.v0), c = unitPoint(t, (i.u0 + i.u1) / 2, (i.v0 + i.v1) / 2);
+  return { ...t, x: c.x - w / 2, y: c.y - h / 2, w, h };
+}
+
+/** The box whose part `i` is box `c`: the inverse of innerBox. */
+export function outerBox(c: Transform, i: Inset): Transform {
+  const w = c.w / Math.max(1e-9, i.u1 - i.u0), h = c.h / Math.max(1e-9, i.v1 - i.v0), a = radians(c.rotation);
+  const ox = ((i.u0 + i.u1) / 2 - 0.5) * w, oy = ((i.v0 + i.v1) / 2 - 0.5) * h;
+  const cx = c.x + c.w / 2 - (ox * Math.cos(a) - oy * Math.sin(a)), cy = c.y + c.h / 2 - (ox * Math.sin(a) + oy * Math.cos(a));
+  return { ...c, x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
 /** The box's corners: top-left, top-right, bottom-right, bottom-left. */
 export function corners(t: Transform): Pt[] {
   return [unitPoint(t, 0, 0), unitPoint(t, 1, 0), unitPoint(t, 1, 1), unitPoint(t, 0, 1)];

@@ -41,7 +41,7 @@ import { SelectionMask, traceOutline, type SelectionMode } from './selection';
 import { selectionFeatures } from './measure-features';
 import { CANVAS_PIXELS, CANVAS_SIDE, Raster, createSurface, ctxOf, surfaceVersion, toBlob, type Surface, type Ctx2D } from './surface';
 import { projectBack, type PanoramaLink } from './panorama';
-import { applyMat, boundsOf, contains, integral, intersectRect, invert, isAxisAligned, mul, placement, rotation, sameTransform, scaling, setMat, transformBounds, translation, unionRect, unitPoint, type Mat } from './geometry';
+import { applyMat, boundsOf, contains, integral, intersectRect, invert, isAxisAligned, mul, placement, rotation, sameTransform, scaling, setMat, transformBounds, translation, unionRect, unitPoint, type Inset, type Mat } from './geometry';
 import { ancestors, byId, descendantIds, groupIsolated, hierarchy, isDescendant } from './tree';
 import { dragged, following, rounded, type DragMode } from './transform';
 import { againQuad, carried, cornersOf, cropWarp, distortDragged, distortUsable, maskEdgeTone, visibleBounds, warpRaster, type DistortMode, type Warped, imageCorners, homography, project, inverse3 } from './distort';
@@ -377,6 +377,11 @@ export class Engine {
   selectionAntialiased = true;
   showPixelGrid = true;
   showTransformControls = true;
+  /** Preferences > Tools, Show Transform Box: only while the pointer is over the active layer's pixels (or a drag or a
+   *  pending transform is under way), or always while the Move tool is chosen. */
+  transformBoxShow: 'hover' | 'always' = 'hover';
+  /** Preferences > Tools, When Changing Tools: keep the selection, or drop it when a tool other than a selection tool is chosen. */
+  toolSwitchSelection: 'keep' | 'drop' = 'keep';
   autoSelect = false;
   /** Auto-Select's target: the layer under the pointer, or the top-most folder holding it. */
   autoSelectTarget: 'layer' | 'group' = 'layer';
@@ -950,6 +955,7 @@ export class Engine {
     for (const p of this.projects) {
       p.viewport.resize(w, h);
       if (p.viewport.fitted) p.viewport.fit(p.doc.width, p.doc.height);
+      else this.settleView(p);
     }
     this.emit('viewport', null);
     this.emit('render', null);
@@ -1724,6 +1730,16 @@ export class Engine {
     this.emit('overlay', null);
   }
 
+  /** The tools that make or change a selection: choosing one never drops the selection. */
+  static readonly SELECTION_TOOLS: ReadonlySet<string> = new Set(['marquee', 'lasso', 'objectSelect', 'wand', 'quickSelect', 'selectionBrush']);
+  /** A tool chosen by the person (the toolbar or its key): as setTool, and with When Changing Tools on Deselect the
+   *  selection is dropped first unless the new tool is a selection tool. */
+  chooseTool(id: ToolId): void {
+    if (this.stroke) return;
+    if (this.toolSwitchSelection === 'drop' && this.tool !== id && !Engine.SELECTION_TOOLS.has(id) && this.current?.selection && !this.anyTransformPending && !this.floatingSelection) this.deselect();
+    this.setTool(id);
+  }
+
   tipDrag: { at: Pt; startX: number; startY: number; diameter: number; hardness: number; moved: number } | null = null;
 
   beginTipDrag(at: Pt, screenX: number, screenY = 0): boolean {
@@ -1832,6 +1848,7 @@ export class Engine {
     if (!v) return;
     const a = at ?? { x: v.centerX, y: v.height / 2 };
     v.zoomAt(z, a.x, a.y);
+    this.settleView();
     this.emit('viewport', null);
     this.emit('render', null);
   }
@@ -1865,6 +1882,7 @@ export class Engine {
       const zz = from * Math.pow(to / from, k);
       cur.zoom = zz; cur.fitted = false;
       cur.panX = a.x + (c.x - a.x) * e - p.x * zz; cur.panY = a.y + (c.y - a.y) * e - p.y * zz;
+      this.settleView();
       this.emit('viewport', null); this.emit('render', null);
     };
     if (!this.zoomPrefs.animate || from === to && !centre) { this.zoomGoal = null; if (!centre) this.zoomTo(to, at); else put(1, 1); return; }
@@ -1884,14 +1902,32 @@ export class Engine {
     const m = (this.overscroll / 100) * size, edge = size - docPx - m, hi = Math.max(m, edge), lo = Math.min(m, edge);
     return (d > 0 ? Math.min(pan + d, Math.max(hi, pan)) : Math.max(pan + d, Math.min(lo, pan))) - pan;
   }
+  /** Preferences > Interface, Keep View on Canvas: the picture cannot be panned or zoomed away from the view. While it
+   *  fits it stays centred; larger, its edges stop `KEEP_MARGIN` screen pixels inside the visible part. Turned views
+   *  and documents with artboards are left free. */
+  keepOnCanvas = true;
+  static readonly KEEP_MARGIN = 24;
+  settleView(p: Project | null = this.current): void {
+    const v = p?.viewport;
+    if (!p || !v || !this.keepOnCanvas || v.rotation || p.doc.layers.some((l) => l.artboard)) return;
+    const m = Engine.KEEP_MARGIN, axis = (pan: number, size: number, docPx: number): number => (docPx <= size ? Math.round((size - docPx) / 2) : Math.min(m, Math.max(size - docPx - m, pan)));
+    v.panX = axis(v.panX, v.width - ViewLimits.insetRight, p.doc.width * v.zoom);
+    v.panY = axis(v.panY, v.height, p.doc.height * v.zoom);
+  }
   pan(dx: number, dy: number): void {
     const p = this.current, v = p?.viewport;
     if (!p || !v) return;
-    if (!v.rotation) { dx = this.overscrolled(v.panX, dx, v.width, p.doc.width * v.zoom); dy = this.overscrolled(v.panY, dy, v.height, p.doc.height * v.zoom); }
-    v.panBy(dx, dy);
+    if (this.keepOnCanvas) v.panBy(dx, dy);
+    else {
+      if (!v.rotation) { dx = this.overscrolled(v.panX, dx, v.width, p.doc.width * v.zoom); dy = this.overscrolled(v.panY, dy, v.height, p.doc.height * v.zoom); }
+      v.panBy(dx, dy);
+    }
+    this.settleView(p);
     this.emit('viewport', null);
     this.emit('render', null);
   }
+  /** The scroll room beyond the picture's edge on each side, in screen pixels, for a view `size` pixels long. */
+  scrollRoom(size: number): number { return this.keepOnCanvas ? Engine.KEEP_MARGIN : (this.overscroll / 100) * size; }
   /** Flick panning: the view coasts on at `vx`, `vy` (pixels per millisecond, in the drawing surfaces' space) and slows to a stop. */
   private flickFrame = 0;
   flick(vx: number, vy: number): void {
@@ -6810,6 +6846,7 @@ export class Engine {
 
   beginTransform(mode: DragMode, start: Pt): boolean {
     const te = TE.beginTransform(this.entryHost, mode, start);
+    if (te && !te.group && !te.mask) te.inset = this.contentInset(te.project.layer(te.layerId)) ?? undefined;
     if (te) this.transformEdit = te;
     return !!te;
   }
@@ -11819,6 +11856,21 @@ export class Engine {
 
   /** A layer's visible pixels in document space under transform `t`, or its whole bounds when it has none; the
    *  pixel scan is cached until the raster changes. */
+  /** The part of layer `l`'s box its visible pixels fill, as fractions of the box: what the Move tool's transform box
+   *  goes round. Null for a layer whose pixels fill its box or hold nothing, a folder, a tiled giant layer and the like. */
+  contentInset(l: Layer | null | undefined): Inset | null {
+    const r = l?.raster;
+    if (!l || !r || l.isGroup || l.tiled || l.adjustment || r.width * r.height > 40_000_000) return null;
+    let c = this.contentBoxes.get(r);
+    if (!c || c.version !== r.version) { c = { version: r.version, box: visibleBounds(r) }; this.contentBoxes.set(r, c); }
+    const b = c.box;
+    if (!b || (b.x === 0 && b.y === 0 && b.w === r.width && b.h === r.height)) return null;
+    let u0 = b.x / r.width, u1 = (b.x + b.w) / r.width, v0 = b.y / r.height, v1 = (b.y + b.h) / r.height;
+    if (l.transform.flipX) [u0, u1] = [1 - u1, 1 - u0];
+    if (l.transform.flipY) [v0, v1] = [1 - v1, 1 - v0];
+    return { u0, v0, u1, v1 };
+  }
+
   private snapBox(l: Layer, t: Transform): Rect {
     const r = l.raster;
     if (!r) return transformBounds(t);

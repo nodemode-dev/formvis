@@ -1,4 +1,4 @@
-import { HANDLES, contains, corners, tracePath, unitPoint, type DragMode, type Transform } from '../../engine';
+import { HANDLES, contains, corners, innerBox, tracePath, unitPoint, type DragMode, type Transform } from '../../engine';
 import { meshSurfacePoint, type P2 } from '../../engine/mesh-warp';
 import { WARP_STYLES } from '../../engine/text';
 import type { WarpStyle } from '../../engine/types';
@@ -9,7 +9,32 @@ const HANDLE_PX = 7; // screen points within which a handle is hit
 const ROTATE_PX = 24; // how far outside a corner a drag still rotates
 const CURSORS = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize']; // resize cursors by direction
 
+/** The box the Move tool shows and drags: the layer's box cut to its visible pixels (Show Transform Box). */
 function editable(ctx: ToolContext): Transform | null {
+  const t = layerBox(ctx), e = ctx.engine, te = e.transformEdit;
+  if (!t || e.pathTransform) return t;
+  if (te) return te.inset ? innerBox(t, te.inset) : t;
+  const l = e.activeLayer;
+  if (!l || e.groupBox() || e.transformsMask(l)) return t;
+  const ins = e.contentInset(l);
+  return ins ? innerBox(t, ins) : t;
+}
+
+/** The Move tool's pointer is over the shown box or within reach of its handles (Show Transform Box: hover). */
+let boxHover = false;
+function nearBox(ctx: ToolContext, p: ToolPointer): boolean {
+  const t = editable(ctx);
+  if (!t) return false;
+  const m = ROTATE_PX / Math.max(0.0001, ctx.view().zoom);
+  return contains({ ...t, x: t.x - m, y: t.y - m, w: t.w + 2 * m, h: t.h + 2 * m }, p.doc);
+}
+/** Whether the transform box is drawn and its handles answer now. */
+function boxShown(ctx: ToolContext): boolean {
+  const e = ctx.engine;
+  return e.showTransformControls && (e.transformBoxShow === 'always' || boxHover || !!e.transformEdit || e.anyTransformPending || e.floatingSelection);
+}
+
+function layerBox(ctx: ToolContext): Transform | null {
   const e = ctx.engine, te = e.transformEdit, p = e.current;
   // A layer placed by the video timeline's Position keyframes has its box where it is seen (1.59.9); the engine takes
   // the pointer back by the same offset, so the edit itself is in the layer's own coordinates.
@@ -63,7 +88,7 @@ function distortCorner(ctx: ToolContext, p: ToolPointer): number | null {
   if (d) pts = d.corners;
   else {
     const t = editable(ctx);
-    if (!t || !e.showTransformControls || !p.mod) return null;
+    if (!t || !boxShown(ctx) || !p.mod) return null;
     pts = [0, 2, 4, 6].map((i) => unitPoint(t, HANDLES[i].x, HANDLES[i].y));
   }
   for (let i = 0; i < 4; i++) {
@@ -80,7 +105,7 @@ function distortCorner(ctx: ToolContext, p: ToolPointer): number | null {
 function hit(ctx: ToolContext, p: ToolPointer): DragMode | null {
   const t = editable(ctx), only = ctx.engine.transformConstraint;
   if (!t) return null;
-  if (ctx.engine.showTransformControls) {
+  if (boxShown(ctx)) {
     const v = ctx.view();
     for (let i = 0; i < HANDLES.length; i++) {
       const s = v.toScreen(unitPoint(t, HANDLES[i].x, HANDLES[i].y));
@@ -117,7 +142,7 @@ function pickBox(e: ToolContext['engine'], id: string): Array<{ x: number; y: nu
   const doc = e.current?.doc;
   const top = doc?.layers.find((l) => l.id === id);
   if (!doc || !top) return null;
-  if (!top.isGroup) return top.raster ? corners(top.transform) : null;
+  if (!top.isGroup) { if (!top.raster) return null; const ins = e.contentInset(top); return corners(ins ? innerBox(top.transform, ins) : top.transform); }
   const inside = (l: typeof top): boolean => { for (let q: typeof top | undefined = l; q; q = doc.layers.find((x) => x.id === q?.parentId)) if (q.id === id) return true; return false; };
   const pts = doc.layers.filter((l) => !l.isGroup && l.raster && l.visible && inside(l)).flatMap((l) => corners(l.transform));
   if (!pts.length) return null;
@@ -151,6 +176,15 @@ function watchTabs(e: ToolContext['engine']): void {
 }
 /** The last opacity digit and when it was typed: a second digit within a moment makes an exact percentage. */
 let lastDigit: { d: number; at: number } | null = null;
+/** A press outside the shown box (or with no box): released where it began, it is a click away. */
+let outsidePress: { x: number; y: number } | null = null;
+/** A plain click on empty canvas: the layers are deselected, so no box shows, and a pixel selection the click is outside of is dropped. */
+function clickAway(ctx: ToolContext, p: ToolPointer): void {
+  const e = ctx.engine, sel = e.current?.selection;
+  boxHover = false;
+  e.selectAllLayers(false);
+  if (sel && sel.valueAt(Math.floor(p.doc.x), Math.floor(p.doc.y)) < 128) e.deselect();
+}
 /** The marquee that selects layers: pressed where Auto-Select (or Cmd or Ctrl) finds no layer. */
 let marquee: { a: { x: number; y: number }; b: { x: number; y: number }; sa: { x: number; y: number }; add: boolean } | null = null;
 
@@ -179,6 +213,8 @@ export const moveTool: Tool = {
   },
   hover(ctx, p) {
     const e = ctx.engine;
+    const near = !!p && e.transformBoxShow === 'hover' && nearBox(ctx, p);
+    if (near !== boxHover) { boxHover = near; e.emit('overlay', null); }
     let id: string | null = null;
     if (p && (!!p.mod !== e.autoSelect || e.toolPrefs.rollover) && !e.anyTransformPending && !e.floatingSelection) {
       id = e.layerAt(p.doc);
@@ -233,7 +269,8 @@ export const moveTool: Tool = {
       if (id) e.selectLayer(id);
       else { marquee = { a: { ...p.doc }, b: { ...p.doc }, sa: { ...p.screen }, add: p.shift }; return; }
     }
-    const m = hit(ctx, p);
+    const m = hit(ctx, p), box = editable(ctx);
+    outsidePress = !e.anyTransformPending && !e.floatingSelection && (!m || (m.kind === 'move' && (!box || !contains(box, p.doc)))) ? { ...p.screen } : null;
     if (m && m.kind === 'move' && p.alt && !e.transformEdit && e.activeLayer && !e.activeLayer.locks?.position && !e.activeLayer.locks?.all) {
       const before = e.current?.doc.layers.length ?? 0;
       e.duplicateLayers();
@@ -273,7 +310,7 @@ export const moveTool: Tool = {
       if (Math.abs(p.screen.x - m.sa.x) > 3 || Math.abs(p.screen.y - m.sa.y) > 3) {
         const x = Math.min(m.a.x, m.b.x), y = Math.min(m.a.y, m.b.y);
         ctx.engine.selectLayersInRect({ x, y, w: Math.abs(m.b.x - m.a.x), h: Math.abs(m.b.y - m.a.y) }, m.add || p.shift);
-      }
+      } else if (!m.add && !p.shift) clickAway(ctx, p);
       return;
     }
     if (perspDrag) { perspDrag = null; return; }
@@ -299,6 +336,9 @@ export const moveTool: Tool = {
       ctx.engine.copyLayersToProject(ids, toTab, p.shift);
       return;
     }
+    const away = outsidePress;
+    outsidePress = null;
+    if (away && !copied && Math.hypot(p.screen.x - away.x, p.screen.y - away.y) <= 3) { ctx.engine.cancelTransformDrag(); clickAway(ctx, p); return; }
     ctx.engine.releaseTransform();
     if (copied) ctx.engine.joinCopyStep();
   },
@@ -312,6 +352,7 @@ export const moveTool: Tool = {
     if (pixelStart) { pixelStart = null; ctx.engine.cancelPixelMove(); return; }
     tabWatch?.();
     tabDrop = null;
+    outsidePress = null;
     ctx.engine.cancelTransformDrag();
     if (altCopy) { altCopy = false; ctx.engine.undo(); }
   },
@@ -397,7 +438,7 @@ export const moveTool: Tool = {
       g.restore();
     }
     if (e.transformEdit && e.toolPrefs.readout) {
-      const te = e.transformEdit, v = ctx.view(), pal = ctx.paint(), d = te.draft, k = te.mode.kind;
+      const te = e.transformEdit, v = ctx.view(), pal = ctx.paint(), d = editable(ctx) ?? te.draft, k = te.mode.kind;
       const text = k === 'rotate' ? `${(Math.round(d.rotation * 10) / 10)}°` : k === 'resize' ? `W ${Math.round(d.w)}  H ${Math.round(d.h)}` : `X ${Math.round(d.x)}  Y ${Math.round(d.y)}`;
       const cs = corners(d).map((c) => v.toScreen(c)), x = Math.max(...cs.map((c) => c.x)), y = Math.max(...cs.map((c) => c.y));
       g.save();
@@ -497,7 +538,7 @@ export const moveTool: Tool = {
       return;
     }
     const bx = editable(ctx);
-    if (!bx || !e.showTransformControls) return;
+    if (!bx || !boxShown(ctx)) return;
     const v = ctx.view(), pal = ctx.paint(), cs = corners(bx).map((c) => v.toScreen(c));
     g.save();
     g.strokeStyle = pal.accent;
