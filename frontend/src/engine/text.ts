@@ -2,7 +2,7 @@ import { Raster, createSurface, ctxOf } from './surface';
 import { RUN_KEYS, cleanFeatures, cleanRuns, ensureVariant, runsStyled, styleSegments, variantFamily, type RunPatch } from './opentype';
 import { SMALL_CAP_SCALE, opticalKern, smallCapPieces } from './text-attrs';
 import { BUNDLED_FAMILIES, ensureBundledFont } from './bundled-fonts';
-import { clamp, type CharacterStyle, type ID, type Layer, type ParaAttrs, type ParagraphStyle, type Pt, type RunAttrs, type TextExtras, type TextPath, type TextSpec, type TextWarp, type WarpStyle } from './types';
+import { clamp, type CharacterStyle, type ID, type Layer, type ParaAttrs, type ParagraphStyle, type Pt, type RunAttrs, type TextExtras, type TextPath, type TextShape, type TextSpec, type TextWarp, type WarpStyle } from './types';
 
 /** Type layers: text set in a font, drawn into a layer's pixels and kept editable while those pixels are untouched. */
 
@@ -243,7 +243,15 @@ export function textMetrics(t: TextSpec): { pad: number; ascent: number; descent
   return { pad: Math.ceil(t.size * 0.1) + 2, ascent: m.fontBoundingBoxAscent || t.size * 0.8, descent: m.fontBoundingBoxDescent || t.size * 0.25 };
 }
 
-export interface TextRender { raster: Raster; baseline: number; pad: number }
+/** A drawn line of text in a shape, for the editor's caret: its first character in the text, how many characters it
+ *  shows, its baseline, and the top and bottom of its line box, in the raster's pixels. */
+export interface TextLine { start: number; len: number; y: number; top: number; bottom: number }
+export interface TextRender {
+  raster: Raster; baseline: number; pad: number;
+  /** Text in a shape: the drawn lines, the x of the caret before character `at` of the text on drawn line `line`,
+   *  whether text runs past the shape, and how many characters of the text are shown. */
+  lines?: TextLine[]; caretX?: (line: number, at: number) => number; overflow?: boolean; shown?: number;
+}
 
 /** The text drawn into a fresh raster: one line per line break, each measured, with line boxes from the font's ascent
  *  and descent so every line sits the same distance apart, padding for overhangs such as italics, and `baseline`, the
@@ -260,10 +268,25 @@ export function renderPlain(t: TextSpec): TextRender {
   const own = hasParas(t), look = (p: number): ParaLook => paraOf(t, p), head = look(0), gapPara = head.before + head.after;
   const ky = (t.scaleY ?? 100) / 100, shift = t.baselineShift ?? 0, kx = hScale(t);
   const room = (p: number): number => (box ? Math.max(1, box.w - pad * 2 - look(p).iL - look(p).iR) : 0);
-  const lines: Array<{ text: string; last: boolean }> = box ? wrapLines(probe, t, text, room(0), Math.max(1, room(0) - head.iF), own ? (p) => ({ wide: room(p), first: Math.max(1, room(p) - look(p).iF) }) : undefined) : text.split('\n').map((s) => ({ text: s, last: true }));
-  // Each line's paragraph, and whether it opens it (it takes the first-line indent).
+  // Text in a shape: each line's run across the outline at the band its line box will take, read before wrapping from
+  // the font's ascent and descent and the line's place (lines of runs with sizes of their own are placed as if plain).
+  const shape = box && t.inShape?.outline.length ? t.inShape : null;
+  const fm = probe.measureText('Ag'), asc0 = (fm.fontBoundingBoxAscent || t.size * 0.8) * ky, desc0 = (fm.fontBoundingBoxDescent || t.size * 0.25) * ky;
+  const gapMemo: number[] = [0], gapOf = (p: number): number => { for (let q = gapMemo.length; q <= p; q++) gapMemo.push(gapMemo[q - 1] + (own ? look(q - 1).after + look(q).before : gapPara)); return gapMemo[p]; };
+  const spans = new Map<number, [number, number]>();
+  const lineMax = shape && box ? (i: number, p: number, opening: boolean): number | null => {
+    const y = pad + Math.max(0, shift) + asc0 + i * t.size * t.lineHeight + gapOf(p);
+    if (y + desc0 > box.h) return null;
+    const s = shapeSpan(shape.outline, y - asc0, y + desc0, shape.inset);
+    if (!s) { spans.delete(i); return 0; }
+    spans.set(i, s);
+    const q = look(p);
+    return Math.max(0, s[1] - s[0] - q.iL - q.iR - (opening ? q.iF : 0));
+  } : undefined;
+  const lines: WrappedLine[] = box ? wrapLines(probe, t, text, room(0), Math.max(1, room(0) - head.iF), own ? (p) => ({ wide: room(p), first: Math.max(1, room(p) - look(p).iF) }) : undefined, lineMax, t.size * 0.8) : text.split('\n').map((s) => ({ text: s, last: true }));
+  // Each line's paragraph, and whether it opens it (it takes the first-line indent; skipped lines in a shape pass it on).
   const para: number[] = [], opens: boolean[] = [];
-  lines.forEach((_, i) => { para.push(i && lines[i - 1].last ? para[i - 1] + 1 : i ? para[i - 1] : 0); opens.push(i === 0 || lines[i - 1].last); });
+  lines.forEach((_, i) => { para.push(i && lines[i - 1].last ? para[i - 1] + 1 : i ? para[i - 1] : 0); opens.push(i === 0 || lines[i - 1].last || (!!lines[i - 1].skip && opens[i - 1])); });
   const lead = (i: number): number => look(para[i]).iL + (opens[i] ? look(para[i]).iF : 0);
   // What each paragraph adds above it: the space after those before it and its own space before (none above the first).
   const gaps: number[] = [0];
@@ -274,7 +297,7 @@ export function renderPlain(t: TextSpec): TextRender {
   const starts = t.runs?.length ? lineStarts(text, lines) : [];   // where each line begins in the text, for feature runs
   const styled = runsStyled(t.runs);   // runs with sizes or shifts change a line's height: it takes its largest size
   const segsOf = (i: number): ReturnType<typeof styleSegments> => styleSegments(t.features, t.runs, starts[i], starts[i] + lines[i].text.length);
-  const lineK = lines.map((_, i) => (styled ? Math.max(...segsOf(i).map((s) => (s.attrs.size ?? t.size) * (s.attrs.scaleY ? s.attrs.scaleY / (t.scaleY ?? 100) : 1))) / t.size : 1));
+  const lineK = lines.map((_, i) => (styled && !lines[i].skip ? Math.max(...segsOf(i).map((s) => (s.attrs.size ?? t.size) * (s.attrs.scaleY ? s.attrs.scaleY / (t.scaleY ?? 100) : 1))) / t.size : 1));
   const shifts = styled ? lines.flatMap((_, i) => segsOf(i).map((s) => s.attrs.baselineShift ?? shift)) : [shift];
   const metrics = lines.map((line, i) => { if (own) dirOn(probe, look(para[i]).dir); return probe.measureText(line.text || ' '); });
   const widths = lines.map((line, i) => { if (own) dirOn(probe, look(para[i]).dir); return lineWidth(probe, specFor(para[i]), line.text || ' ', starts[i]); });
@@ -312,10 +335,19 @@ export function renderPlain(t: TextSpec): TextRender {
   };
   c.textAlign = 'left';
   const base = pad + up + ascent;
+  // Text in a shape keeps where each drawn line and its words begin, for the editor's caret, and whether any text is cut off.
+  const at0 = shape ? lineStarts(text, lines) : [], layout: Array<TextLine & { i: number; segs: Array<{ at: number; x: number }> }> = [];
+  let overflow = false;
   lines.forEach((line, i) => {
-    const q = look(para[i]), ts = specFor(para[i]), y = base + offs[i] + gapAt(para[i]);
-    if (box && y + descent > height) return;                       // past the box: clipped
-    const left = pad + lead(i), right = width - pad - q.iR, words = line.text.split(' '), ty = y - shift;
+    if (line.skip) return;
+    const q = look(para[i]), ts = specFor(para[i]), y = base + offs[i] + gapAt(para[i]), sp = shape ? spans.get(i) : undefined;
+    if ((box && y + descent > height) || (shape && !sp)) { if (line.text.trim()) overflow = true; return; }   // past the box or the shape: clipped
+    const left = sp ? sp[0] + lead(i) : pad + lead(i), right = sp ? sp[1] - q.iR : width - pad - q.iR, words = line.text.split(' '), ty = y - shift;
+    const segs: Array<{ at: number; x: number }> = [];
+    if (shape) {
+      const added = !line.last && line.text.endsWith('-') && text[at0[i] + line.text.length - 1] !== '-' ? 1 : 0;
+      layout.push({ i, start: at0[i], len: line.text.length - added, y: ty, top: y - asc0, bottom: y + desc0, segs });
+    }
     if (own) dirOn(c, q.dir);
     const rtl = (own || !!t.edge) && q.dir === 'rtl', rest = rtl ? 'right' : 'left';
     let al: 'left' | 'center' | 'right' | 'justify' = q.align === 'justify' ? (!line.last || q.lastLine === 'all' ? 'justify' : q.lastLine ?? rest) : q.align;
@@ -324,26 +356,38 @@ export function renderPlain(t: TextSpec): TextRender {
       const ats: number[] = [];
       words.reduce((o, w) => { ats.push(o); return o + w.length + 1; }, starts[i] ?? 0);
       const ws = words.map((w, k) => lineWidth(c, ts, w, starts.length ? ats[k] : undefined)), gap = (right - left - ws.reduce((a, b) => a + b, 0)) / (words.length - 1);
-      let x = rtl ? right : left;
-      words.forEach((w, k) => { if (rtl) x -= ws[k]; run(w, x, ty, starts.length ? ats[k] : undefined, ts); x += rtl ? -gap : ws[k] + gap; });
+      let x = rtl ? right : left, wat = 0;
+      words.forEach((w, k) => { if (rtl) x -= ws[k]; segs.push({ at: wat, x }); wat += w.length + 1; run(w, x, ty, starts.length ? ats[k] : undefined, ts); x += rtl ? -gap : ws[k] + gap; });
       rule(left, ty, right - left);
       return;
     }
     const lw = widths[i], x = al === 'center' ? left + (right - left - lw) / 2 : al === 'right' ? right - lw : left;
+    segs.push({ at: 0, x });
     run(line.text, x, ty, starts[i], ts);
     rule(x, ty, lw);
   });
   raster.touch();
-  return turned ? { raster, baseline: ray, pad: side === 'right' && !box ? rw - rax : rax } : { raster, baseline: base, pad };
+  if (turned) return { raster, baseline: ray, pad: side === 'right' && !box ? rw - rax : rax };
+  if (!shape) return { raster, baseline: base, pad };
+  const last = layout[layout.length - 1];
+  const caretX = (n: number, at: number): number => {
+    const d = layout[n];
+    if (!d) return 0;
+    const k = Math.max(0, Math.min(d.len, at)), s = [...d.segs].reverse().find((g) => g.at <= k) ?? d.segs[0] ?? { at: 0, x: 0 };
+    setType(probe, specFor(para[d.i]));
+    return s.x + lineWidth(probe, specFor(para[d.i]), lines[d.i].text.slice(s.at, k), d.start + s.at) * kx;
+  };
+  return { raster, baseline: base, pad, lines: layout.map(({ start, len, y, top, bottom }) => ({ start, len, y, top, bottom })), caretX, overflow, shown: last ? last.start + last.len : 0 };
 }
 
 /** Each wrapped line's first character in `text`: lines run in order, a break at a space or line break uses it up, and a
  *  hyphen a break added is not a character of the text. */
-function lineStarts(text: string, lines: ReadonlyArray<{ text: string; last: boolean }>): number[] {
+function lineStarts(text: string, lines: readonly WrappedLine[]): number[] {
   const out: number[] = [];
   let at = 0;
   for (const line of lines) {
     out.push(at);
+    if (line.skip) continue;
     const added = !line.last && line.text.endsWith('-') && text[at + line.text.length - 1] !== '-' ? 1 : 0;
     at += line.text.length - added;
     if (text[at] === (line.last ? '\n' : ' ')) at += 1;
@@ -401,27 +445,60 @@ function breakUnits(para: string, lang: string): Array<{ w: string; join: string
   return out;
 }
 
+/** A wrapped line; `skip` marks a line of a shape left empty because the shape is too narrow there. */
+export interface WrappedLine { text: string; last: boolean; skip?: boolean }
+
 /** Words to lines no wider than `max`, each paragraph (a line break) on its own, its last line marked. `limits` gives a
- *  paragraph's own widths (its lines, and its first line when indented) where the paragraphs differ. */
-export function wrapLines(c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, t: TextSpec, content: string, wide: number, wideFirst = wide, limits?: (para: number) => { wide: number; first: number }): Array<{ text: string; last: boolean }> {
-  const out: Array<{ text: string; last: boolean }> = [], lang = t.language || shapingLang(t);
+ *  paragraph's own widths (its lines, and its first line when indented) where the paragraphs differ. `lineMax`, for
+ *  text in a shape, gives each line's own width (by its index, its paragraph, and whether it opens the paragraph), or
+ *  null past the shape's foot: a line narrower than `floor` is skipped, and a word too long for its line goes down to
+ *  the first line below that holds it, before it is broken. */
+export function wrapLines(c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, t: TextSpec, content: string, wide: number, wideFirst = wide, limits?: (para: number) => { wide: number; first: number }, lineMax?: (line: number, para: number, opening: boolean) => number | null, floor = 0): WrappedLine[] {
+  const out: WrappedLine[] = [], lang = t.language || shapingLang(t);
   let origin = 0, index = 0;   // where the paragraph begins in `content`, so a run's size and tracking count in the measure
   for (const para of content.split('\n')) {
-    let cur = '', curAt = origin, pos = origin;
+    let cur = '', curAt = origin, pos = origin, room = 0;
     const from = out.length, lim = limits ? limits(index) : { wide, first: wideFirst };
     index += 1;
+    const opening = (): boolean => out.length === from || out.slice(from).every((l) => l.skip);
+    // The width of the line about to begin (a paragraph's first line may be indented); in a shape, lines too narrow are skipped.
+    const width = (): number => {
+      if (!lineMax) return opening() ? lim.first : lim.wide;
+      for (let n = 0; n < 4000; n++) {
+        const m = lineMax(out.length, index - 1, opening());
+        if (m === null) return opening() ? lim.first : lim.wide;
+        if (m >= floor) return m;
+        out.push({ text: '', last: false, skip: true });
+      }
+      return lim.wide;
+    };
     for (const unit of breakUnits(para, lang)) {
       let w = unit.w;
       const join = unit.join;
       pos += join.length;
-      let wAt = pos, max = out.length === from ? lim.first : lim.wide;   // a paragraph's first line may be indented
+      let wAt = pos, max = cur ? room : (room = width());
       pos += w.length;
       const trial = cur ? `${cur}${join}${w}` : w;
       if (lineWidth(c, t, trial, cur ? curAt : wAt) <= max) { if (!cur) curAt = wAt; cur = trial; continue; }
       const cut = t.hyphenate && !SPACELESS.test(w) ? hyphenAt(c, t, cur ? `${cur}${join}` : '', w, max) : 0;
       if (cut) { out.push({ text: `${cur ? `${cur}${join}` : ''}${w.slice(0, cut)}-`, last: false }); w = w.slice(cut); wAt += cut; cur = ''; }
       if (cur) { out.push({ text: cur, last: false }); cur = ''; }
-      max = out.length === from ? lim.first : lim.wide;
+      max = room = width();
+      if (lineMax && lineWidth(c, t, w, wAt) > max) {   // in a shape: the first line below that holds the word, if any
+        const need = lineWidth(c, t, w, wAt);
+        let found = false;
+        for (let k = out.length + 1; k < out.length + 400; k++) {
+          const m = lineMax(k, index - 1, opening());
+          if (m === null) break;
+          if (m >= need) { while (out.length < k) out.push({ text: '', last: false, skip: true }); max = room = m; found = true; break; }
+        }
+        // No line of the shape holds it: unless it may be hyphenated, it and the rest go past the shape's foot (overflow),
+        // instead of being cut into letters across the shape's narrow parts.
+        if (!found && !t.hyphenate) {
+          for (let n = 0; n < 4000 && lineMax(out.length, index - 1, opening()) !== null; n++) out.push({ text: '', last: false, skip: true });
+          max = room = lim.wide;
+        }
+      }
       while ([...w].length > 1 && lineWidth(c, t, w, wAt) > max) {
         const dash = t.hyphenate && !SPACELESS.test(w) ? '-' : '';
         let k = w.length - 1;
@@ -430,7 +507,7 @@ export function wrapLines(c: CanvasRenderingContext2D | OffscreenCanvasRendering
         out.push({ text: w.slice(0, k) + dash, last: false });
         w = w.slice(k);
         wAt += k;
-        max = lim.wide;
+        max = room = lineMax ? width() : lim.wide;
       }
       cur = w;
       curAt = wAt;
@@ -592,7 +669,7 @@ function renderPathText(t: TextSpec, tp: TextPath): TextRender {
 export function renderText(t: TextSpec): TextRender {
   if (t.onPath) return blendGamma(renderPathText(t, t.onPath));
   const plain = renderPlain(t);
-  return blendGamma(antialiased(warpActive(t.warp) ? warpRender(plain, t.warp) : plain, t.antialias));
+  return blendGamma(antialiased(warpActive(t.warp) && !t.inShape ? warpRender(plain, t.warp) : plain, t.antialias));
 }
 
 let blendGammaValue = 1;
@@ -856,6 +933,55 @@ function pathFrom(raw: unknown): TextPath | null {
   return { points: pts, offset: fin(o.offset) ? Math.max(0, Math.min(100, o.offset)) : 0, frame: { w: f.w, h: f.h }, ...(o.flip === true ? { flip: true } : {}) };
 }
 
+/** A saved Text in Shape read back: loops of three points or more, at most 64 loops of 20000 points; null if none is left. */
+function shapeFrom(raw: unknown): TextShape | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>, fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const loops = Array.isArray(o.outline) ? o.outline.slice(0, 64).flatMap((loop) => {
+    const pts = Array.isArray(loop) ? loop.slice(0, 20000).filter((q): q is Pt => !!q && fin((q as Pt).x) && fin((q as Pt).y)).map((q) => ({ x: q.x, y: q.y })) : [];
+    return pts.length >= 3 ? [pts] : [];
+  }) : [];
+  return loops.length ? { outline: loops, inset: fin(o.inset) ? Math.max(0, Math.min(1000, o.inset)) : 0 } : null;
+}
+
+/** Whether `pt` lies inside `outline`, by even-odd over its loops (a loop inside another is a hole). */
+export function insideLoops(outline: ReadonlyArray<readonly Pt[]>, pt: Pt): boolean {
+  let inside = false;
+  for (const loop of outline) for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const a = loop[i], b = loop[j];
+    if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/** Where a line of text fits across a shape: the run of the outline's inside that the band from `top` to `bottom` crosses
+ *  all the way (read at its top, middle and bottom: the widest run at the middle, cut to what overlaps it above and below),
+ *  less `inset` at each end. Null where the band crosses no inside, or what is left is empty. */
+export function shapeSpan(outline: ReadonlyArray<readonly Pt[]>, top: number, bottom: number, inset: number): [number, number] | null {
+  const runsAt = (y: number): Array<[number, number]> => {
+    const xs: number[] = [];
+    for (const loop of outline) for (let i = 0, n = loop.length; i < n; i++) {
+      const a = loop[i], b = loop[(i + 1) % n];
+      if ((a.y <= y) !== (b.y <= y)) xs.push(a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x));
+    }
+    xs.sort((p, q) => p - q);
+    const out: Array<[number, number]> = [];
+    for (let i = 0; i + 1 < xs.length; i += 2) out.push([xs[i], xs[i + 1]]);
+    return out;
+  };
+  const mid = runsAt((top + bottom) / 2);
+  if (!mid.length) return null;
+  let [x0, x1] = mid.reduce((w, r) => (r[1] - r[0] > w[1] - w[0] ? r : w));
+  for (const y of [top, bottom]) {
+    let best: [number, number] | null = null, most = 0;
+    for (const r of runsAt(y)) { const o = Math.min(x1, r[1]) - Math.max(x0, r[0]); if (o > most) { most = o; best = r; } }
+    if (!best) return null;
+    x0 = Math.max(x0, best[0]); x1 = Math.min(x1, best[1]);
+  }
+  x0 += inset; x1 -= inset;
+  return x1 > x0 ? [x0, x1] : null;
+}
+
 /** A saved Warp Text read back: the style checked against the list, the values clamped; anything else is no warp. */
 function warpFrom(raw: unknown): TextWarp | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -887,7 +1013,7 @@ export function textFromData(raw: unknown, raster: Raster | null): TextSpec | nu
     ...(typeof o.language === 'string' && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(o.language) ? { language: o.language } : {}),
     ...extrasFrom(o),
     lineHeight: num(o.lineHeight, d.lineHeight, 0.5, 4), tracking: Math.round(num(o.tracking, 0, -1000, 10000)), kerning: o.kerning === 'none' || o.kerning === 'optical' ? o.kerning : 'metrics',
-    warp: warpFrom(o.warp), onPath: pathFrom(o.onPath), style: typeof o.style === 'string' && o.style ? o.style : null,
+    warp: warpFrom(o.warp), onPath: pathFrom(o.onPath), ...(o.box && shapeFrom(o.inShape) ? { inShape: shapeFrom(o.inShape) } : {}), style: typeof o.style === 'string' && o.style ? o.style : null,
     ...(typeof o.charStyle === 'string' && o.charStyle ? { charStyle: o.charStyle } : {}),
     rendered: textKey(raster),
   };
