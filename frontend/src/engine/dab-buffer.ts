@@ -49,16 +49,35 @@ let colI = new Int32Array(0), colF = new Float32Array(0), colG = new Float32Arra
 export class StrokeBuffer {
   cov: Float32Array;
   ceil: Uint8Array | null = null;
+  /** Incremental Pencil (issue #55): the number of the dab that last touched each pixel, so a pixel gains paint once per
+   *  pass (when the dab before did not touch it), not once per dab. */
+  pass: Int32Array | null = null;
+  dab = 1;
 
   constructor(public w: number, public h: number) { this.cov = new Float32Array(Math.max(1, w * h)); }
 
-  get bytes(): number { return this.cov.byteLength + (this.ceil ? this.ceil.byteLength : 0); }
+  get bytes(): number { return this.cov.byteLength + (this.ceil ? this.ceil.byteLength : 0) + (this.pass ? this.pass.byteLength : 0); }
 
   useCeil(): void { if (!this.ceil) this.ceil = new Uint8Array(this.cov.length); }
+  usePass(): void { if (!this.pass) this.pass = new Int32Array(this.cov.length); }
+
+  /** Whole pixels gaining `k` (0 to 1) of what is still uncovered, once per pass: the Incremental Pencil's dab. */
+  buildRect(x: number, y: number, rw: number, rh: number, k: number): void {
+    const pass = this.pass;
+    if (!pass) return;
+    const x0 = Math.max(0, x), x1 = Math.min(this.w, x + rw), y0 = Math.max(0, y), y1 = Math.min(this.h, y + rh);
+    for (let j = y0; j < y1; j++) {
+      for (let i = x0; i < x1; i++) {
+        const p = j * this.w + i, t = pass[p];
+        if (t !== this.dab && t !== this.dab - 1) this.cov[p] = 1 - (1 - this.cov[p]) * (1 - k);
+        pass[p] = this.dab;
+      }
+    }
+  }
 
   /** The buffer remade `nw` by `nh`, what it held kept where it now sits (`dx`, `dy` from the new corner). */
   resize(nw: number, nh: number, keep: boolean, dx: number, dy: number): void {
-    const cov = new Float32Array(nw * nh), ceil = this.ceil ? new Uint8Array(nw * nh) : null;
+    const cov = new Float32Array(nw * nh), ceil = this.ceil ? new Uint8Array(nw * nh) : null, pass = this.pass ? new Int32Array(nw * nh) : null;
     if (keep) {
       const x0 = Math.max(0, -dx), x1 = Math.min(this.w, nw - dx);
       if (x1 > x0) {
@@ -66,10 +85,11 @@ export class StrokeBuffer {
           const o = (y + dy) * nw + dx + x0, s = y * this.w + x0;
           cov.set(this.cov.subarray(s, s + x1 - x0), o);
           if (ceil && this.ceil) ceil.set(this.ceil.subarray(s, s + x1 - x0), o);
+          if (pass && this.pass) pass.set(this.pass.subarray(s, s + x1 - x0), o);
         }
       }
     }
-    this.cov = cov; this.ceil = ceil; this.w = nw; this.h = nh;
+    this.cov = cov; this.ceil = ceil; this.pass = pass; this.w = nw; this.h = nh;
   }
 
   /** Lays one dab: `tip` mapped into the buffer by `m` (tip pixels to buffer pixels), each covered pixel gaining

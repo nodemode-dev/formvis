@@ -309,7 +309,7 @@ import { chooseKys } from './ui/kys-import';
 /** Each tab's own group, where Reset Panels returns it. */
 /** Edit > Preferences: a command for each page of the Preferences dialog, as [command suffix, menu label, page]. */
 const PREF_PAGES: ReadonlyArray<readonly [string, string, string]> = [['general', 'General...', 'General'], ['interface', 'Interface...', 'Interface'], ['workspace', 'Workspace...', 'Workspace'], ['tools', 'Tools...', 'Tools'], ['history-cache', 'History & Cache...', 'History & Cache'], ['file-handling', 'File Handling...', 'File Handling'], ['performance', 'Performance...', 'Performance'], ['scratch-disks', 'Scratch Disks...', 'Scratch Disks'], ['cursors', 'Cursors...', 'Cursors'], ['transparency', 'Transparency & Gamut...', 'Transparency & Gamut'], ['units', 'Units & Rulers...', 'Units & Rulers'], ['guides', 'Guides, Grid & Slices...', 'Guides & Grid'], ['type', 'Type...', 'Type'], ['plugins', 'Plug-ins...', 'Plugins'], ['enhanced-controls', 'Enhanced Controls...', 'Enhanced Controls'], ['raw-defaults', 'Raw Defaults...', 'Camera Raw Defaults']];
-const TAB_HOMES: Record<string, string> = { info: 'info', layers: 'layers-panel', channels: 'layers-panel', paths: 'layers-panel', navigator: 'navigator', generate: 'generate', swatches: 'swatches', color: 'swatches', properties: 'properties', brushes: 'brushes', 'brush-settings': 'brushes', paragraph: 'paragraph', character: 'character' };
+const TAB_HOMES: Record<string, string> = { info: 'info', layers: 'layers-panel', channels: 'layers-panel', paths: 'layers-panel', navigator: 'navigator', generate: 'generate', swatches: 'swatches', color: 'swatches', properties: 'properties', adjustments: 'properties', brushes: 'brushes', 'brush-settings': 'brushes', paragraph: 'paragraph', character: 'character' };
 const LAYERS_W_KEY = 'formvis_layers_w';
 const SKIPPED_UPDATE_KEY = 'formvis_skipped_update';
 const TILE_ENGINE_KEY = 'formvis_tile_engine';
@@ -699,21 +699,40 @@ export function startApp(): void {
   PanelGroup.restoreHomes();
   PanelGroup.onMoved = settle;
   if (homed) settle?.();
+  // A first start has the Essentials arrangement (issue #55): Adjustments as the second tab of Properties.
+  if (stored('formvis.tabHomes') === null && stored('formvis.dock') === null) {
+    const adj = PanelGroup.ofTab('adjustments'), to = PanelGroup.all.get('properties');
+    if (adj && to && adj !== to) { PanelGroup.moveTab('adjustments', adj, to); to.show('properties', false); PanelGroup.saveHomes(); }
+    if (stored(PropertiesColumn.COLLAPSED_KEY) === null) props.foldToStrip();
+  }
   // Collapsed, the column is its strip of icons; expanded, the width chosen by dragging (or the target's 288).
   const syncDockWidth = (on: boolean): void => { const w = Number(stored(LAYERS_W_KEY)); setStyleVar(root, '--cv-layers-w', on ? '46px' : `${w >= 200 && w <= 480 ? w : 288}px`); q(root, '.cv-resizer').classList.toggle('is-inert', on); };   // kept in the grid (hiding it would move the dock into its column)
   dock.onCollapse = syncDockWidth;
   if (dock.collapsed) syncDockWidth(true);
   // The title bar's tools (Phase 21): theme, command search, workspaces, Lock Workspace.
   enhanceAllSelects();   // every dropdown as the glass list (the owner's walkthrough)
+  // A workspace's tabs that live in another group (issue #55: Essentials has Adjustments beside Properties); a workspace
+  // that names none has Adjustments in its own group.
+  const placeTabs = (tabs: Record<string, string> = {}): void => {
+    for (const [tid, gid] of Object.entries({ adjustments: 'adjustments', ...tabs })) {
+      const to = PanelGroup.all.get(gid), from = PanelGroup.ofTab(tid);
+      if (to && from && from !== to) PanelGroup.moveTab(tid, from, to);
+    }
+    PanelGroup.saveHomes();
+  };
   const titleTools = new TitleTools(q(root, '.cv-titlebar'), {
     commands,
-    arrange: (w) => { dock.arrange(w.order, w.hidden, w.floats); store('formvis.propsCol', w.propsColumn ? 'shown' : 'hidden'); syncPropsCol(); },
+    arrange: (w) => { dock.arrange(w.order, w.hidden, w.floats, Array.isArray(w.side) ? w.side : undefined, w.heights && typeof w.heights === 'object' ? w.heights : undefined); placeTabs(w.tabs && typeof w.tabs === 'object' ? w.tabs : undefined); store('formvis.propsCol', w.propsColumn ? 'shown' : 'hidden'); syncPropsCol(); if (w.id === 'essentials') props.foldToStrip(); },
     locked: () => dock.locked,
     setLocked: (on) => { dock.locked = on; },
     dock: (kind) => { void termDock.toggleKind(kind); },
   });
   dock.locked = dock.locked;
   const dockIdOfGroup = (gid: string): string | null => ALL_PANELS.find((p) => p.id === gid || p.selector.endsWith(`.cv-${gid}`))?.id ?? null;
+  const tabElsewhere = (id: string): { group: PanelGroup; dockId: string } | null => {
+    const group = PanelGroup.ofTab(id), dockId = group ? dockIdOfGroup(group.id) : null;
+    return group && dockId && dockId !== id ? { group, dockId } : null;
+  };
   const panelGroupId = (v: unknown): string | null => (typeof v !== 'string' ? null : ALL_PANELS.some((p) => p.id === v) ? v : dockIdOfGroup(PanelGroup.ofTab(v)?.id ?? ''));
   const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => stored('formvis.customTitleBar') === '1');
   fitTitlebar(q(root, '.cv-titlebar'));   // the title row narrows step by step rather than running over (2.11.1)
@@ -3882,7 +3901,7 @@ export function startApp(): void {
   document.body.appendChild(model3dInput);
   commands.add({ id: 'edit-note', label: 'Edit Note...', enabled: () => !!engine.activeNote, run: () => noteDialog.show() });   // the Note tool (1.49.6)
   commands.add(
-    { id: 'load-brushes', label: 'Load Brushes...', run: () => abrInput.click() },
+    { id: 'load-brushes', label: 'Load Brushes...', run: () => { void loadBrushes(); } },
     { id: 'swatch-add', label: 'Add Foreground Color to Swatches', run: () => swatches.addForeground() },
     { id: 'swatches-reset', label: 'Reset Swatches', run: () => swatches.reset() },
     { id: 'preset-manager', label: 'Preset Manager...', run: () => dialogs.presetManager.show() },
@@ -3892,18 +3911,30 @@ export function startApp(): void {
     { id: 'swatches-load', label: 'Load Swatches...', run: () => dialogs.presetManager.load('swatches') },
     { id: 'swatches-save', label: 'Save Swatches...', run: () => void dialogs.presetManager.saveSet('swatches') },
   );
-  abrInput.addEventListener('change', () => {
-    const f = abrInput.files?.[0];
-    abrInput.value = '';
-    if (!f) return;
+  function importBrushFile(f: File): void {
     void engine.task(async () => {
       try {
         const r = await importAbr(engine, f);
         toast(r.added ? `Imported ${r.added} brush${r.added === 1 ? '' : 'es'} from ${f.name}${r.kept ? '' : ' (for this session only: they could not be stored)'}.` : `${f.name} has no sampled brushes to import.`);
       } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); }
     });
+  }
+  /** Load Brushes: in the desktop app the system's open panel, filtered by extension (issue #55: the web view's file
+   *  input filters by type, and on Linux .abr has none, so the brush files did not show); in the browser, the file input. */
+  async function loadBrushes(): Promise<void> {
+    if (!hasPanels()) { abrInput.click(); return; }
+    let paths: string[];
+    try { paths = await chooseOpenPaths('Load Brushes', [{ name: 'Brushes (.abr)', extensions: ['abr', 'ABR'] }, { name: 'Pictures as brush tips', extensions: ['png', 'PNG', 'jpg', 'JPG', 'jpeg', 'JPEG', 'webp', 'gif', 'bmp'] }, { name: 'All files', extensions: ['*'] }]); } catch { abrInput.click(); return; }
+    for (const path of paths) {
+      try { importBrushFile(await api.readPath(path)); } catch (err) { toast(`${baseName(path)}: ${message(err)}`, 'error'); }
+    }
+  }
+  abrInput.addEventListener('change', () => {
+    const f = abrInput.files?.[0];
+    abrInput.value = '';
+    if (f) importBrushFile(f);
   });
-  engine.uiHooks.importBrushes = () => abrInput.click();
+  engine.uiHooks.importBrushes = () => { void loadBrushes(); };
   const brushPicker = new BrushPicker(engine);
   engine.uiHooks.brushPicker = (x, y) => brushPicker.show(x, y);
   const guideMenu = new PopupMenu(commands, null, true);
@@ -4647,7 +4678,8 @@ export function startApp(): void {
       const name = await promptName('New Workspace', '', 'Save');
       if (!name?.trim()) return;
       const l = dock.layout;
-      titleTools.addCustom(name, l.order, l.hidden, stored('formvis.propsCol') !== 'hidden', l.floats);
+      const adj = PanelGroup.ofTab('adjustments');
+      titleTools.addCustom(name, l.order, l.hidden, stored('formvis.propsCol') !== 'hidden', l.floats, l.side, adj && adj.id !== 'adjustments' ? { adjustments: adj.id } : undefined);
       toast(`Workspace "${name.trim()}" saved.`);
     } },
     { id: 'delete-workspace', label: 'Delete Workspace', enabled: () => titleTools.isCustom(titleTools.currentId()), run: async () => {
@@ -4793,7 +4825,10 @@ export function startApp(): void {
       // Window > Timeline (1.59.8), as Photon's: the frames panel beside a frame animation, else the panel under the canvas.
       ? { id: 'panel-timeline', label: pn.label, checked: () => (engine.timeline.frames.length ? dock.isShown('timeline') : vtl.isOpen), run: () => { if (engine.timeline.frames.length) dock.toggle('timeline'); else vtl.toggleOpen(); } }
       : pn.id === 'develop' ? { id: 'panel-develop', label: pn.label, checked: () => dock.isShown('develop'), run: () => { if (dock.isShown('develop')) dialogs.filter.close(); else dialogs.filter.showDocked(); } }
-      : { id: `panel-${pn.id}`, label: pn.label, ...(pn.id === 'layers' ? { keys: ['F7'] } : pn.id === 'actions' ? { keys: ['Alt+F9'] } : {}), checked: () => dock.isShown(pn.id), run: () => dock.toggle(pn.id) }),
+      : { id: `panel-${pn.id}`, label: pn.label, ...(pn.id === 'layers' ? { keys: ['F7'] } : pn.id === 'actions' ? { keys: ['Alt+F9'] } : {}),
+        // A panel whose tab lives in another group (Essentials' Adjustments, issue #55) is shown there, on its tab.
+        checked: () => { const at = tabElsewhere(pn.id); return at ? dock.isShown(at.dockId) && at.group.current === pn.id : dock.isShown(pn.id); },
+        run: () => { const at = tabElsewhere(pn.id); if (!at) { dock.toggle(pn.id); return; } if (!dock.isShown(at.dockId)) dock.toggle(at.dockId); dock.activate(at.dockId); at.group.setMinimised(false); at.group.show(pn.id); } }),
     { id: 'merge-columns', label: 'Merge Panel Columns', checked: () => dock.merged, run: () => { if (dock.merged) dock.separate(); else dock.merge(); } },
     { id: 'panel-float', label: 'Float Panel', params: { panel: { type: 'string', description: 'The panel group id (navigator, swatches, layers, timeline, history, properties, brushes and the rest of the Window list) or a tab id inside a group.' }, x: { type: 'number', description: 'Left edge in pixels; where it last stood when left out.' }, y: { type: 'number', description: 'Top edge in pixels.' }, w: { type: 'number', description: 'Width in pixels.' }, h: { type: 'number', description: 'Height in pixels.' } },
       run: (a) => { const id = panelGroupId(a?.panel ?? menuPanel); menuPanel = null; const n = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined); if (!id || !dock.float(id, { x: n(a?.x), y: n(a?.y), w: n(a?.w), h: n(a?.h) })) toast('No panel with that id.', 'error'); } },
@@ -4814,7 +4849,7 @@ export function startApp(): void {
       dock.reset(); PanelGroup.resetHomes(TAB_HOMES); dropEmptyGroups(); PanelGroup.resetStates(); layers.showTab('layers');
       if (dock.collapsed) dock.setCollapsed(false);
       store(LAYERS_W_KEY, ''); setStyleVar(root, '--cv-layers-w', '288px');
-      store('formvis.propsCol', 'shown'); props.resetLayout(); syncPropsCol(); props.relayout();
+      store('formvis.propsCol', 'shown'); props.resetLayout(); syncPropsCol(); props.relayout(); props.foldToStrip();   // the Essentials arrangement (issue #55)
     } },
     { id: 'invert', label: 'Invert', keys: ['Mod+I'], enabled: () => pixel() || !!engine.alphaTargeted(), run: () => engine.invertPixels() },
     { id: 'remove-bg', label: 'Remove Background', enabled: withPixels, run: () => void removeBackground('auto') },
@@ -6280,6 +6315,7 @@ export function startApp(): void {
     dialogs.layerStyle.show(d.key);
   });
   root.addEventListener('cv:smart-filters', () => dialogs.smartFilters.show());
+  root.addEventListener('cv:edit-contents', () => { commands.run('edit-contents'); });
   root.addEventListener('cv:shape-style', () => dialogs.shapeStyle.show());
   document.addEventListener('cv:create-shape', (e) => { const d = (e as CustomEvent<{ x: number; y: number }>).detail; if (d) dialogs.createShape.show({ x: d.x, y: d.y }); });
   root.addEventListener('cv:fill-options', (e) => dialogs.fillLayer.showEdit((e as CustomEvent<string>).detail));
@@ -6312,7 +6348,7 @@ export function startApp(): void {
   engine.smartFilterRunner = (kind, settings, src) => kind === 'liquify' ? runLiquifySmart(settings, src) : kind === 'wideangle' ? runWideAngleSmart(settings, src) : isWasmKind(kind) ? src : runFilter(kind as FilterKind, { ...defaultFilterSettings(), ...(settings as Partial<FilterPanelSettings>) }, typeof settings.seed === 'number' ? settings.seed : 0, src, 1);
   document.addEventListener('cv:type', (e) => {
     const d = (e as CustomEvent<{ layerId?: string; x?: number; y?: number; box?: { w: number; h: number } }>).detail;
-    if (d?.layerId) typing.begin({ layerId: d.layerId });
+    if (d?.layerId) { if (engine.tool !== 'type') engine.setTool('type'); typing.begin({ layerId: d.layerId }); }
     else if (typeof d?.x === 'number' && typeof d?.y === 'number') typing.begin({ x: d.x, y: d.y, box: d.box });   // a box: paragraph text
   });
   root.addEventListener('cv:edit-adjustment', (e) => {

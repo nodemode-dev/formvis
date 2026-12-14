@@ -946,6 +946,7 @@ export class LayersPanel {
       const fxr = t.closest<HTMLElement>('.cv-fxrow');
       if (fxr && !t.closest('.cv-fx-eye, .cv-fx-del')) { row.dispatchEvent(new CustomEvent('cv:edit-layer-effect', { bubbles: true, detail: { id: row.dataset.id, key: fxr.dataset.key } })); return; }
       if (t.closest('.cv-layer-mask, .cv-layer-vmask')) { row.dispatchEvent(new CustomEvent('cv:mask-properties', { bubbles: true, detail: { id: row.dataset.id, vector: !!t.closest('.cv-layer-vmask') } })); return; }
+      if (t.closest('.cv-layer-thumb') && row.classList.contains('is-smart')) { this.engine.selectLayer(row.dataset.id); row.dispatchEvent(new CustomEvent('cv:edit-contents', { bubbles: true, detail: row.dataset.id })); return; }
       if (t.closest('.cv-layer-fx')) row.dispatchEvent(new CustomEvent('cv:edit-layer-style', { bubbles: true, detail: row.dataset.id }));
       if (t.closest('.cv-layer-smart')) row.dispatchEvent(new CustomEvent('cv:smart-filters', { bubbles: true, detail: row.dataset.id }));
       if (t.closest('.cv-layer-vector')) row.dispatchEvent(new CustomEvent('cv:shape-style', { bubbles: true, detail: row.dataset.id }));

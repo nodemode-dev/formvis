@@ -4,6 +4,7 @@ import { abrImport, allBrushPresets, identityOption, pressureOption, type Symmet
 import { digitOf, type OptionSpec, type Tool } from '../registry';
 import { holdEnd, holdMove, holdStart, quickShapeOption, quickShapeSnapped } from './quick-shape';
 import { cursorState, drawBrushCursor } from './brush-common';
+import { altSampleDown, altSampleEnd, altSampleMove } from './alt-sample';
 
 let hoverPt: Pt | null = null;
 
@@ -124,8 +125,7 @@ export const brushTool: Tool = {
   // Airbrush (1.50.4): while the button is held, paint keeps building where the pointer rests (every 60 ms).
   down(ctx, p) {
     if (p.button !== 0) return;
-    // Alt held: a temporary eyedropper, the colour under the pointer becomes the foreground
-    if (p.alt) { const c = ctx.engine.sampleColor(p.doc); if (c) ctx.engine.setColors(c); return; }
+    if (altSampleDown(ctx, p)) return;
     hoverPt = p.doc; smoothStart(p.doc); last = p; origin = p.shift ? null : { ...p.doc };
     if (ctx.engine.beginStroke(p.doc, p.shift, p.pressure, p.pose)) {
       holdStart(p.doc, !airbrushState.on);   // Quick Shape (36.5); not with the Airbrush, whose paint builds where the pointer rests
@@ -133,15 +133,17 @@ export const brushTool: Tool = {
     }
   },
   move(ctx, p) {
-    hoverPt = p.doc; last = p;
+    hoverPt = p.doc;
+    if (altSampleMove(ctx, p)) return;
+    last = p;
     if (quickShapeSnapped()) { ctx.engine.emit('overlay', null); return; }   // snapped to a shape: the stroke is that shape now
     ctx.engine.strokeTo(smoothTo(shiftLocked(origin, p.doc, p.shift), ctx.view().zoom), p.pressure, p.pose);
     holdMove(ctx, p, (pt, pr, pose) => ctx.engine.beginStroke(pt, false, pr, pose));
     ctx.engine.emit('overlay', null);
   },
-  up(ctx) { clearInterval(airTimer); const end = smoothFinish(); if (end && last && !quickShapeSnapped()) ctx.engine.strokeTo(end, last.pressure, last.pose); holdEnd(); last = null; ctx.engine.endStroke(); },
+  up(ctx) { if (altSampleEnd(ctx)) return; clearInterval(airTimer); const end = smoothFinish(); if (end && last && !quickShapeSnapped()) ctx.engine.strokeTo(end, last.pressure, last.pose); holdEnd(); last = null; ctx.engine.endStroke(); },
   hover(ctx, p) { hoverPt = p ? p.doc : null; ctx.engine.emit('overlay', null); },
-  cancel(ctx) { clearInterval(airTimer); holdEnd(); ctx.engine.cancelStroke(); },
+  cancel(ctx) { altSampleEnd(ctx); clearInterval(airTimer); holdEnd(); ctx.engine.cancelStroke(); },
   keydown(ctx, e) {
     if (e.key === 'CapsLock') { cursorState.caps = e.getModifierState('CapsLock'); ctx.engine.emit('overlay', null); return false; }
     if (e.metaKey || e.ctrlKey || e.altKey) return false;
@@ -168,6 +170,8 @@ export const brushTool: Tool = {
   options: (e) => [
     { kind: 'title', text: 'Brush' },
     { kind: 'toggle', label: 'Airbrush', priority: 40, get: () => airbrushState.on, set: (v) => { airbrushState.on = v; e.emit('options', null); } },
+    // Incremental (issue #55): passes over the same place in one stroke stack, as wet paint builds, instead of stopping at Opacity.
+    { kind: 'toggle', label: 'Incremental', priority: 39, get: () => e.brushIncremental, set: (v) => { e.brushIncremental = v; e.emit('options', null); } },
     { kind: 'range', label: 'Build-up interval', priority: 13, min: 10, max: 500, unit: 'ms', get: () => airbrushState.interval, set: (v: number) => { airbrushState.interval = Math.max(10, Math.min(500, Math.round(v))); e.emit('options', null); }, when: () => airbrushState.on },
     quickShapeOption(e),
     ...symmetryOptions(e),

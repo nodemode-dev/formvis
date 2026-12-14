@@ -4,6 +4,7 @@ import { el } from './dom';
 import { icon } from './icons';
 import { PanelGroup } from './panel-group';
 import type { SwatchItem } from '../io/swatch-files';
+import { CHANNELS, FIELD_VIEWS, SLIDER_SETS, fieldPart, fromHsv, paintField, paintStrip, pickField, pickStrip, readChannels, toHsv, trackOf, writeChannels, type FieldView, type SliderSet } from './colour-views';
 
 /** Swatches and Color, one group as the target's (Phase 21, UI_SPEC.md section 6; s20, s22). Swatches: the target's
  *  47 colours (sampled from its screenshot) until changed; a click sets the foreground, Alt-click the background, a
@@ -40,16 +41,9 @@ function loadEntries(): SwatchEntry[] {
 const hex = (c: RGB): string => `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 const rgb = (h: string): RGB => ({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) });
 
-function toHsv(c: RGB): [number, number, number] {
-  const r = c.r / 255, g = c.g / 255, b = c.b / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  let h = 0;
-  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [((h * 60) + 360) % 360, mx ? d / mx : 0, mx];
-}
-function fromHsv(h: number, s: number, v: number): RGB {
-  const f = (n: number): number => { const k = (n + h / 60) % 6; return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255); };
-  return { r: f(5), g: f(3), b: f(1) };
-}
+const VIEW_KEY = 'formvis.colorView';
+const SLIDERS_KEY = 'formvis.colorSliders';
+const stored = <T extends string>(key: string, ok: readonly T[], fallback: T): T => { try { const v = localStorage.getItem(key); return ok.includes(v as T) ? (v as T) : fallback; } catch { return fallback; } };
 
 export class SwatchesPanel {
   readonly group: PanelGroup;
@@ -63,6 +57,9 @@ export class SwatchesPanel {
   private readonly sv: HTMLCanvasElement;
   private readonly hue: HTMLCanvasElement;
   private hsv: [number, number, number] = [0, 0, 0];
+  /** The Color tab's field and sliders (issue #55), kept on this device. */
+  private view: FieldView = stored(VIEW_KEY, FIELD_VIEWS.map(([id]) => id), 'hue');
+  private sliders: SliderSet = stored(SLIDERS_KEY, SLIDER_SETS.map(([id]) => id), 'hsb');
   private fields!: HTMLElement;
   private editBg = false;
 
@@ -80,7 +77,7 @@ export class SwatchesPanel {
     const hint = swatches.querySelector('.cv-swatch-hint') as HTMLElement;
     hint.innerHTML = `${icon('plus', 12)}<span>Alt-click sets the background. Double-click names, groups or moves. Right-click removes.</span>`;
     hint.title = 'Click sets the foreground, Alt-click the background; double-click to name, group or reorder a swatch; right-click removes a swatch; + adds the foreground.';
-    const color = el(`<div class="cv-color-page"><div class="cv-color-pick"><canvas class="cv-color-sv" aria-label="Saturation and brightness"></canvas><canvas class="cv-color-hue" aria-label="Hue"></canvas></div><div class="cv-color-fields"><div class="cv-color-chips"><button class="cv-color-chip" type="button" data-chip="fg" title="Edit the foreground color" aria-label="Foreground color" aria-pressed="true"></button><button class="cv-color-chip" type="button" data-chip="bg" title="Edit the background color" aria-label="Background color" aria-pressed="false"></button><button class="cv-btn cv-btn-ghost" type="button" data-swap title="Swap foreground and background" aria-label="Swap foreground and background">${icon('swap', 12)}</button></div>${['H', 'S', 'B'].map((k, i) => `<span>${k}</span><input type="range" min="0" max="${i ? 100 : 360}" step="1" data-hsb="${i}" aria-label="${['Hue', 'Saturation', 'Brightness'][i]}"><input class="cv-input" type="number" min="0" max="${i ? 100 : 360}" step="1" data-hsbn="${i}" aria-label="${['Hue', 'Saturation', 'Brightness'][i]} value">`).join('')}<span>#</span><input class="cv-input cv-color-hex" type="text" maxlength="7" spellcheck="false" aria-label="Hex color" data-hex></div></div>`);
+    const color = el(`<div class="cv-color-page"><div class="cv-color-head"><select class="cv-input" data-color-view aria-label="Color view">${FIELD_VIEWS.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select><select class="cv-input" data-color-sliders aria-label="Sliders">${SLIDER_SETS.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></div><div class="cv-color-pick"><canvas class="cv-color-sv" aria-label="Saturation and brightness"></canvas><canvas class="cv-color-hue" aria-label="Hue"></canvas></div><div class="cv-color-fields"><div class="cv-color-chips"><button class="cv-color-chip" type="button" data-chip="fg" title="Edit the foreground color" aria-label="Foreground color" aria-pressed="true"></button><button class="cv-color-chip" type="button" data-chip="bg" title="Edit the background color" aria-label="Background color" aria-pressed="false"></button><button class="cv-btn cv-btn-ghost" type="button" data-swap title="Swap foreground and background" aria-label="Swap foreground and background">${icon('swap', 12)}</button></div><div class="cv-color-set" data-set="hsb">${['H', 'S', 'B'].map((k, i) => `<span>${k}</span><input type="range" min="0" max="${i ? 100 : 360}" step="1" data-hsb="${i}" aria-label="${['Hue', 'Saturation', 'Brightness'][i]}"><input class="cv-input" type="number" min="0" max="${i ? 100 : 360}" step="1" data-hsbn="${i}" aria-label="${['Hue', 'Saturation', 'Brightness'][i]} value">`).join('')}</div>${(Object.keys(CHANNELS) as Array<keyof typeof CHANNELS>).map((set) => `<div class="cv-color-set" data-set="${set}" hidden>${CHANNELS[set].map((ch, i) => `<span>${ch.label}</span><input type="range" class="is-dynamic" min="${ch.min}" max="${ch.max}" step="${ch.step}" data-ch="${i}" aria-label="${ch.name}"><input class="cv-input" type="number" min="${ch.min}" max="${ch.max}" step="${ch.step}" data-chn="${i}" aria-label="${ch.name} value">`).join('')}</div>`).join('')}<span>#</span><input class="cv-input cv-color-hex" type="text" maxlength="7" spellcheck="false" aria-label="Hex color" data-hex></div></div>`);
     this.fields = color;
     this.sv = color.querySelector('.cv-color-sv') as HTMLCanvasElement;
     // Repainted whenever it gains a size: shown while minimised or before layout, it used to stay blank.
@@ -117,6 +114,15 @@ export class SwatchesPanel {
       const track = !dyn ? '' : i === 0 ? `linear-gradient(to right, ${[0, 60, 120, 180, 240, 300, 359.99].map((x) => hs(x, Math.max(ss, 0.01), Math.max(vv, 0.01))).join(', ')})`
         : i === 1 ? `linear-gradient(to right, ${hs(hh, 0, Math.max(vv, 0.01))}, ${hs(hh, 1, Math.max(vv, 0.01))})` : `linear-gradient(to right, ${hs(hh, ss, 0)}, ${hs(hh, ss, 1)})`;
       if (r.style.getPropertyValue('--dyn-track') !== track) r.style.setProperty('--dyn-track', track);
+    }
+    if (this.sliders !== 'hsb') {
+      const set = this.sliders, vals = readChannels(set, c), box = q<HTMLElement>(`[data-set="${set}"]`);
+      vals.forEach((v, i) => {
+        const r = box.querySelector(`[data-ch="${i}"]`) as HTMLInputElement, n = box.querySelector(`[data-chn="${i}"]`) as HTMLInputElement, s = String(v), track = trackOf(set, vals, i);
+        if (r.value !== s) r.value = s;
+        if (document.activeElement !== n && n.value !== s) n.value = s;
+        if (r.style.getPropertyValue('--dyn-track') !== track) r.style.setProperty('--dyn-track', track);
+      });
     }
     const hx = q<HTMLInputElement>('[data-hex]');
     if (document.activeElement !== hx) hx.value = hex(c);
@@ -155,6 +161,21 @@ export class SwatchesPanel {
       });
     }
     q<HTMLElement>('[data-swap]').addEventListener('click', () => this.engine.swapColors());
+    for (const set of Object.keys(CHANNELS) as Array<keyof typeof CHANNELS>) {
+      const box = q<HTMLElement>(`[data-set="${set}"]`);
+      const setCh = (i: number, v: number): void => { if (!Number.isFinite(v)) return; const vals = readChannels(set, this.target()); vals[i] = v; this.push(writeChannels(set, vals)); };
+      CHANNELS[set].forEach((_, i) => {
+        const r = box.querySelector(`[data-ch="${i}"]`) as HTMLInputElement, n = box.querySelector(`[data-chn="${i}"]`) as HTMLInputElement;
+        r.addEventListener('input', () => setCh(i, r.valueAsNumber));
+        n.addEventListener('change', () => setCh(i, n.valueAsNumber));
+        n.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') n.blur(); });
+      });
+    }
+    const viewSel = q<HTMLSelectElement>('[data-color-view]'), setSel = q<HTMLSelectElement>('[data-color-sliders]');
+    viewSel.value = this.view; setSel.value = this.sliders;
+    viewSel.addEventListener('change', () => this.setView(viewSel.value as FieldView));
+    setSel.addEventListener('change', () => this.setSliders(setSel.value as SliderSet));
+    this.showSets();
   }
 
   /** Brings one of this group's tabs to the front (Window > Color). */
@@ -255,8 +276,11 @@ export class SwatchesPanel {
       cv.addEventListener('pointermove', (e) => { if (down) at(e); });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) cv.addEventListener(ev, () => { down = false; });
     };
-    drag(this.sv, (x, y) => { this.hsv = [this.hsv[0], x, 1 - y]; this.push(fromHsv(...this.hsv)); });
-    drag(this.hue, (_x, y) => { this.hsv = [y * 359.99, this.hsv[1], this.hsv[2]]; this.push(fromHsv(...this.hsv)); });
+    // The view decides what the field and strip set (issue #55); a press on the wheel's ring turns the hue for the whole drag.
+    let part: 'ring' | 'area' = 'area';
+    this.sv.addEventListener('pointerdown', (e) => { const r = this.sv.getBoundingClientRect(); part = fieldPart(this.view, e.clientX - r.left, e.clientY - r.top, r.width, r.height); });
+    drag(this.sv, (x, y) => { const W = this.sv.clientWidth, H = this.sv.clientHeight; this.hsv = pickField(this.view, part, x * W, y * H, W, H, this.hsv); this.push(fromHsv(...this.hsv)); });
+    drag(this.hue, (_x, y) => { this.hsv = pickStrip(this.view, y, this.hsv); this.push(fromHsv(...this.hsv)); });
   }
 
   private paintColor(): void {
@@ -265,22 +289,31 @@ export class SwatchesPanel {
       const w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
       if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; }
     }
-    const [h, s, v] = this.hsv, W = this.sv.width, H = this.sv.height;
+    const W = this.sv.width, H = this.sv.height;
     if (!W || !H) return;
-    const g = this.sv.getContext('2d') as CanvasRenderingContext2D;
-    const base = fromHsv(h, 1, 1);
-    g.fillStyle = hex(base); g.fillRect(0, 0, W, H);
-    const white = g.createLinearGradient(0, 0, W, 0); white.addColorStop(0, '#ffffff'); white.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = white; g.fillRect(0, 0, W, H);
-    const black = g.createLinearGradient(0, 0, 0, H); black.addColorStop(0, 'rgba(0,0,0,0)'); black.addColorStop(1, '#000000');
-    g.fillStyle = black; g.fillRect(0, 0, W, H);
-    g.strokeStyle = v > 0.5 ? '#000000' : '#ffffff'; g.lineWidth = 1.5 * dpr;
-    g.beginPath(); g.arc(s * W, (1 - v) * H, 5 * dpr, 0, Math.PI * 2); g.stroke();
-    const hg = this.hue.getContext('2d') as CanvasRenderingContext2D, HW = this.hue.width, HH = this.hue.height;
-    if (!HW || !HH) return;
-    const grad = hg.createLinearGradient(0, 0, 0, HH);
-    for (let i = 0; i <= 6; i++) grad.addColorStop(i / 6, hex(fromHsv(i * 60 % 360, 1, 1)));
-    hg.fillStyle = grad; hg.fillRect(0, 0, HW, HH);
-    hg.fillStyle = '#ffffff'; hg.fillRect(0, (h / 360) * HH - dpr, HW, 2 * dpr);
+    paintField(this.view, this.sv.getContext('2d') as CanvasRenderingContext2D, W, H, this.hsv, dpr);
+    const HW = this.hue.width, HH = this.hue.height;
+    if (this.view === 'wheel' || !HW || !HH) return;
+    paintStrip(this.view, this.hue.getContext('2d') as CanvasRenderingContext2D, HW, HH, this.hsv, dpr);
+  }
+
+  /** The Color tab's field (Hue Cube, Brightness Cube, Color Wheel), kept on this device. */
+  private setView(v: FieldView): void {
+    this.view = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* this session only */ }
+    this.showSets();
+    this.paintColor();   // in the same frame: reading the field's size lays the page out in its new shape first
+  }
+  /** The sliders under the field (Grayscale, RGB, HSB, CMYK, Lab, Web Color), kept on this device. */
+  private setSliders(s: SliderSet): void {
+    this.sliders = s;
+    try { localStorage.setItem(SLIDERS_KEY, s); } catch { /* this session only */ }
+    this.showSets();
+    this.pull();
+  }
+  /** Shows the chosen slider set and marks the page for the wheel; the sets are built once and only shown or hidden. */
+  private showSets(): void {
+    for (const box of this.fields.querySelectorAll<HTMLElement>('.cv-color-set')) { const on = box.dataset.set === this.sliders; if (box.hidden === on) box.hidden = !on; }
+    if (this.fields.classList.contains('is-wheel') !== (this.view === 'wheel')) this.fields.classList.toggle('is-wheel', this.view === 'wheel');
   }
 }

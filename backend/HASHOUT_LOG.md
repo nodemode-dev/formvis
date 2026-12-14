@@ -2,6 +2,28 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.12.1 · _v2.12.1 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
+
+- Kind: release · logged 2026-12-13. The change is in the page (`frontend/HASHOUT_LOG.md`, every file input of the desktop app); it reads files through the engine's existing `/api/io/read-path`. Version lines replaced, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.12.0"
+src-tauri/Cargo.toml: version = "2.12.0"
+src-tauri/Cargo.lock (formvis): version = "2.12.0"
+src-tauri/tauri.conf.json:  "version": "2.12.0",
+```
+
+## Release 2.12.0 · _v2.12.0 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
+
+- Kind: release · logged 2026-12-13 · issue #55, Report Catalog #1. Every change is in the page (`frontend/HASHOUT_LOG.md`); the engine and the shell change only their version. Version lines replaced, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.11.2"
+src-tauri/Cargo.toml: version = "2.11.2"
+src-tauri/Cargo.lock (formvis): version = "2.11.2"
+src-tauri/tauri.conf.json:  "version": "2.11.2",
+```
+
 ## Release 2.11.2 · _v2.11.2 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
 
 - Kind: release · logged 2026-12-13 · the owner's report of 2026-12-13 (Preferences reset in FormVis when closing the app, with a screen recording on Linux). The CHANGELOG has a 2.11.2 section; the metainfo lists 2.11.2. Version lines replaced, quoted exactly:

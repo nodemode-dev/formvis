@@ -38,13 +38,27 @@ let active = false;
 /** Freehand outline switched to straight segments by releasing the mouse with Alt held (Alt was not held at the press). */
 let poly = false, pressAlt = false;
 let hover: Pt | null = null;
+/** Smoothing (issue #55), as the Brush's: the freehand outline follows a steadied point that trails the pointer, and the
+ *  closed outline is evened out once more when it becomes the selection. 0 draws exactly where the pointer went. */
+export const lassoSmoothing = { value: 0 };
+let steadyPt: Pt | null = null;
+/** Each point moved to the mean of its neighbours within `r` along the closed outline. */
+function evenOut(path: Pt[], r: number): Pt[] {
+  const n = path.length;
+  if (r < 1 || n < 5) return path;
+  return path.map((_, i) => {
+    let x = 0, y = 0;
+    for (let k = -r; k <= r; k++) { const q = path[(i + k + n) % n]; x += q.x; y += q.y; }
+    return { x: x / (2 * r + 1), y: y / (2 * r + 1) };
+  });
+}
 
 function reset(ctx: ToolContext): void { pts = []; live = []; fasteners = []; edges = null; active = false; poly = false; ctx.engine.snapPoint({ x: 0, y: 0 }, true); ctx.engine.emit('overlay', null); }
 
 /** Turns the finished outline into a selection in the mode chosen at its start. */
 function commit(ctx: ToolContext): void {
   const e = ctx.engine, doc = e.current?.doc;
-  const poly = ctx.engine.lassoKind === 'magnetic' ? [...pts, ...live.slice(1)] : pts;
+  const s = lassoSmoothing.value, poly = ctx.engine.lassoKind === 'magnetic' ? [...pts, ...live.slice(1)] : ctx.engine.lassoKind === 'freehand' && s > 0 ? evenOut(pts, Math.round(s / 100 * 8)) : pts;
   reset(ctx);
   if (!doc || poly.length < 3) return;
   const hard = SelectionMask.fromPath(doc.width, doc.height, boundsOf(poly), (c) => {
@@ -78,8 +92,8 @@ export const lassoTool: Tool = {
       mode = modeFor(e, p); edges = edgeMapOf(ctx);
       pts = [edges ? snapToEdge(edges, p.doc, mag.width) : p.doc]; fasteners = [0]; live = []; active = true; e.emit('overlay', null); return;
     }
-    if (e.lassoKind === 'freehand' && active && poly) { pts.push(p.doc); poly = p.alt; e.emit('overlay', null); return; }
-    if (e.lassoKind === 'freehand' || !active) { mode = modeFor(e, p); pressAlt = p.alt; pts = [e.snapPoint(p.doc)]; active = true; e.emit('overlay', null); return; }
+    if (e.lassoKind === 'freehand' && active && poly) { pts.push(p.doc); steadyPt = p.doc; poly = p.alt; e.emit('overlay', null); return; }
+    if (e.lassoKind === 'freehand' || !active) { mode = modeFor(e, p); pressAlt = p.alt; pts = [e.snapPoint(p.doc)]; steadyPt = pts[0]; active = true; e.emit('overlay', null); return; }
     const first = ctx.view().toScreen(pts[0]);
     // Closing: a double-click, a click on the start, or (Magnetic) a click that snaps to the start (the start itself was
     // snapped onto the edge, so it need not be where the first click landed).
@@ -95,9 +109,12 @@ export const lassoTool: Tool = {
     hover = ctx.engine.lassoKind === 'polygonal' && active ? ctx.engine.snapPoint(p.doc) : p.doc;
     if (ctx.engine.lassoKind === 'magnetic' && active) { pressure = p.pressure; traceSoon(ctx, p.doc); return; }
     if (!active || ctx.engine.lassoKind !== 'freehand' || poly) return;
-    const last = ctx.view().toScreen(pts[pts.length - 1]);
-    if (Math.hypot(last.x - p.screen.x, last.y - p.screen.y) < 2) return;
-    pts.push(p.doc);
+    const k = 1 - Math.min(0.9, lassoSmoothing.value / 100 * 0.9), from = steadyPt ?? p.doc;
+    const at = k >= 1 ? p.doc : { x: from.x + (p.doc.x - from.x) * k, y: from.y + (p.doc.y - from.y) * k };
+    const last = ctx.view().toScreen(pts[pts.length - 1]), now = ctx.view().toScreen(at);
+    if (Math.hypot(last.x - now.x, last.y - now.y) < 2) return;
+    steadyPt = at;
+    pts.push(at);
     ctx.engine.emit('overlay', null);
   },
   up(ctx, p) {
@@ -145,6 +162,7 @@ export const lassoTool: Tool = {
     { kind: 'title', text: 'Lasso' },
     { kind: 'segment', label: 'Kind', priority: 45, choices: [{ id: 'freehand', label: 'Freehand' }, { id: 'polygonal', label: 'Polygonal' }, { id: 'magnetic', label: 'Magnetic' }], get: () => e.lassoKind, set: (v) => e.update({ lassoKind: v as 'freehand' | 'polygonal' | 'magnetic' }) },
     { kind: 'range', label: 'Feather', priority: 70, min: 0, max: 250, unit: 'px', get: () => e.lassoFeather, set: (v: number) => { e.lassoFeather = Math.max(0, Math.min(250, v)); e.emit('options', null); } },
+    { kind: 'range', label: 'Smoothing', priority: 68, min: 0, max: 100, unit: '%', when: () => e.lassoKind === 'freehand', get: () => lassoSmoothing.value, set: (v: number) => { lassoSmoothing.value = Math.max(0, Math.min(100, Math.round(v))); e.emit('options', null); } },
     ...(e.lassoKind === 'magnetic' ? [
       { kind: 'range' as const, label: 'Width', priority: 65, min: 1, max: 256, unit: 'px', get: () => mag.width, set: (v: number) => { mag.width = Math.max(1, Math.min(256, Math.round(v))); e.emit('options', null); } },
       { kind: 'range' as const, label: 'Contrast', priority: 62, min: 1, max: 100, unit: '%', get: () => mag.contrast, set: (v: number) => { mag.contrast = Math.max(1, Math.min(100, Math.round(v))); edges = null; e.emit('options', null); } },
