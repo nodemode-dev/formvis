@@ -1,6 +1,8 @@
 import { allPatterns, type Engine, type RGB, type ShapeGradient, type ShapePattern } from '../../engine';
 import { Dialog } from '../dialogs';
 import { el, setHidden, setStyleVar, setText } from '../dom';
+import { angleControl } from './controls';
+import { GradientStrip, modelOf, plainStops, type StripModel } from './gradient-strip';
 
 const css = (c: RGB): string => `rgb(${c.r}, ${c.g}, ${c.b})`;
 
@@ -15,8 +17,10 @@ export class ShapeStyleDialog extends Dialog {
   private readonly fillSwatch = el('<span class="cv-shape-swatch" aria-hidden="true"></span>');
   private readonly strokeSwatch = el('<span class="cv-shape-swatch" aria-hidden="true"></span>');
   private readonly gradMode = el<HTMLSelectElement>('<select class="cv-input"><option value="none">None (solid)</option><option value="linear">Linear</option><option value="radial">Radial</option><option value="angle">Angle</option></select>');
-  private readonly gradAngle = el<HTMLInputElement>('<input class="cv-input" type="number" min="-180" max="180" step="1" value="0">');
-  private readonly gradSwatch = el('<span class="cv-shape-swatch" aria-hidden="true"></span>');
+  private readonly turn = angleControl(-180, 180, () => undefined, 1, 'Gradient angle');
+  private readonly gradAngle = this.turn.input;
+  private readonly strip = new GradientStrip((m) => { this.grad = m; }, { label: 'Gradient' });
+  private grad: StripModel = modelOf([{ at: 0, color: { r: 0, g: 0, b: 0 } }, { at: 1, color: { r: 255, g: 255, b: 255 } }]);
   private readonly cap = el<HTMLSelectElement>('<select class="cv-input"><option value="round">Round</option><option value="butt">Butt</option><option value="square">Square</option></select>');
   private readonly join = el<HTMLSelectElement>('<select class="cv-input"><option value="round">Round</option><option value="miter">Miter</option><option value="bevel">Bevel</option></select>');
   private readonly miter = el<HTMLInputElement>('<input class="cv-input" type="number" min="1" max="10" step="0.5" value="4">');
@@ -34,8 +38,6 @@ export class ShapeStyleDialog extends Dialog {
   private readonly note = el('<p class="cv-note"></p>');
   private fill: RGB = { r: 0, g: 0, b: 0 };
   private stroke: RGB = { r: 0, g: 0, b: 0 };
-  private gradEnd: RGB = { r: 255, g: 255, b: 255 };
-  private kept: ShapeGradient['stops'] | null = null;
 
   constructor(private readonly engine: Engine) {
     super('Shape Fill and Stroke', 400);
@@ -60,11 +62,8 @@ export class ShapeStyleDialog extends Dialog {
     this.field('Stroke gradient', this.strokeGrad);
     this.strokeGrad.addEventListener('change', () => this.paint());
     this.field('Gradient fill', this.gradMode);
-    this.field('Gradient angle', this.gradAngle);
-    const endRow = el('<div class="cv-shape-row"></div>'), endBtn = el<HTMLButtonElement>('<button class="cv-btn cv-btn-ghost" type="button">Use background</button>');
-    endBtn.addEventListener('click', () => { this.gradEnd = { ...this.engine.bg }; this.kept = null; this.paint(); });
-    endRow.append(this.gradSwatch, endBtn);
-    this.field('Gradient end', endRow);
+    this.field('Gradient angle', this.turn.el);
+    this.field('Gradient', this.strip.el);
     this.field('Fill pattern', this.fillPat);
     this.field('Stroke pattern', this.strokePat);
     this.field('Pattern scale %', this.patScale);
@@ -102,15 +101,16 @@ export class ShapeStyleDialog extends Dialog {
     const g = v.gradient, sg = v.stroke?.gradient;
     this.strokeGrad.value = sg ? sg.type : 'none';
     this.gradMode.value = g ? g.type : 'none';
-    this.gradAngle.value = String(g?.angle ?? 0);
-    this.gradEnd = g ? { ...g.stops[g.stops.length - 1].color } : sg ? { ...sg.stops[sg.stops.length - 1].color } : { ...this.engine.bg };
+    this.turn.set(g?.angle ?? sg?.angle ?? 0);
+    const stops = g ? g.stops : sg ? sg.stops : [{ at: 0, color: { ...this.fill } }, { at: 1, color: { ...this.engine.bg } }];
+    this.grad = modelOf(stops.map((s) => ({ ...s, alpha: s.alpha ?? 1 })));
+    this.strip.set(this.grad);
     if (g) this.fill = { ...g.stops[0].color };
     const pats = allPatterns();
     for (const sel of [this.fillPat, this.strokePat]) sel.replaceChildren(new Option('None', 'none'), ...pats.map((p) => new Option(p.name, p.id)));
     this.fillPat.value = v.pattern && pats.some((p) => p.id === v.pattern?.id) ? v.pattern.id : 'none';
     this.strokePat.value = v.stroke?.pattern && pats.some((p) => p.id === v.stroke?.pattern?.id) ? v.stroke.pattern.id : 'none';
     this.patScale.value = String(Math.round((v.pattern?.scale ?? v.stroke?.pattern?.scale ?? 1) * 100));
-    this.kept = g && g.stops.length > 2 ? g.stops.map((s) => ({ ...s, color: { ...s.color } })) : null;
     this.paint();
     this.open();
   }
@@ -118,7 +118,6 @@ export class ShapeStyleDialog extends Dialog {
   private paint(): void {
     setStyleVar(this.fillSwatch, '--swatch', this.fillMode.value === 'color' ? css(this.fill) : 'transparent');
     setStyleVar(this.strokeSwatch, '--swatch', this.strokeMode.value === 'color' ? css(this.stroke) : 'transparent');
-    setStyleVar(this.gradSwatch, '--swatch', css(this.gradEnd));
     this.width.disabled = this.strokeMode.value !== 'color';
     this.dash.disabled = this.width.disabled;
     this.align.disabled = this.width.disabled;
@@ -130,6 +129,8 @@ export class ShapeStyleDialog extends Dialog {
     this.strokeOpacity.disabled = this.width.disabled;
     this.strokeGrad.disabled = this.width.disabled;
     this.gradAngle.disabled = (this.fillMode.value !== 'color' || this.gradMode.value === 'none') && (this.width.disabled || this.strokeGrad.value === 'none');
+    this.turn.el.classList.toggle('is-off', this.gradAngle.disabled);
+    this.strip.el.classList.toggle('is-off', this.gradAngle.disabled);
     this.gradMode.disabled = this.fillMode.value !== 'color' || this.fillPat.value !== 'none';
     this.strokeGrad.disabled = this.width.disabled || this.strokePat.value !== 'none';
     this.fillPat.disabled = this.fillMode.value !== 'color';
@@ -145,11 +146,11 @@ export class ShapeStyleDialog extends Dialog {
 
   private apply(): void {
     const w = Math.min(1000, Math.max(1, Math.round(Number(this.width.value) || 1))), scale = (): number => Math.min(16, Math.max(0.05, (Number(this.patScale.value) || 100) / 100));
-    const fill = this.fillMode.value === 'color' ? { ...this.fill } : null, stroke = this.strokeMode.value === 'color' ? { color: { ...this.stroke }, width: w, dash: this.dash.value as 'solid' | 'dashed' | 'dotted', align: this.align.value as 'inside' | 'center' | 'outside', cap: this.cap.value as 'butt' | 'round' | 'square', join: this.join.value as 'miter' | 'round' | 'bevel', miter: Math.min(10, Math.max(1, Number(this.miter.value) || 4)), ...this.dashExtras(), ...(this.strokePat.value !== 'none' ? { pattern: { id: this.strokePat.value, scale: scale() } } : {}), ...(this.strokeGrad.value !== 'none' && this.strokePat.value === 'none' ? { gradient: { type: this.strokeGrad.value as ShapeGradient['type'], angle: Math.min(180, Math.max(-180, Number(this.gradAngle.value) || 0)), stops: [{ at: 0, color: { ...this.stroke } }, { at: 1, color: { ...this.gradEnd } }] } } : {}) } : null;
+    const fill = this.fillMode.value === 'color' ? { ...this.fill } : null, stroke = this.strokeMode.value === 'color' ? { color: { ...this.stroke }, width: w, dash: this.dash.value as 'solid' | 'dashed' | 'dotted', align: this.align.value as 'inside' | 'center' | 'outside', cap: this.cap.value as 'butt' | 'round' | 'square', join: this.join.value as 'miter' | 'round' | 'bevel', miter: Math.min(10, Math.max(1, Number(this.miter.value) || 4)), ...this.dashExtras(), ...(this.strokePat.value !== 'none' ? { pattern: { id: this.strokePat.value, scale: scale() } } : {}), ...(this.strokeGrad.value !== 'none' && this.strokePat.value === 'none' ? { gradient: { type: this.strokeGrad.value as ShapeGradient['type'], angle: Math.min(180, Math.max(-180, Number(this.gradAngle.value) || 0)), stops: plainStops(this.grad) } } : {}) } : null;
     if (!fill && !stroke) { setText(this.note, 'A shape needs a fill, a stroke or both.'); return; }
     const style: { fill: RGB | null; stroke: typeof stroke; gradient?: ShapeGradient; pattern?: ShapePattern } = { fill, stroke };
     if (fill && this.fillPat.value !== 'none') style.pattern = { id: this.fillPat.value, scale: scale() };
-    else if (fill && this.gradMode.value !== 'none') style.gradient = { type: this.gradMode.value as ShapeGradient['type'], angle: Math.min(180, Math.max(-180, Number(this.gradAngle.value) || 0)), stops: this.kept ? this.kept.map((s, i) => (i === 0 ? { ...s, color: { ...fill } } : s)) : [{ at: 0, color: { ...fill } }, { at: 1, color: { ...this.gradEnd } }] };
+    else if (fill && this.gradMode.value !== 'none') style.gradient = { type: this.gradMode.value as ShapeGradient['type'], angle: Math.min(180, Math.max(-180, Number(this.gradAngle.value) || 0)), stops: plainStops(this.grad) };
     this.close();
     const layer = this.engine.current?.activeLayer;
     if (layer?.vector?.live) this.engine.setLiveShape(layer.id, { sides: Number(this.sides.value), inset: Number(this.inset.value), radius: Number(this.radius.value) || 0 });

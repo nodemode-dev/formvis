@@ -47,7 +47,7 @@
 .cv-gstrip-num .cv-num { width: 56px; height: var(--ctl-sm); }
 .cv-gstrip-num em { font-style: normal; }
 .cv-gstrip-del { margin-left: auto; }
-.cv-gstrip.is-off { opacity: 0.45; pointer-events: none; }
+.cv-gstrip.is-off, .cv-angle-ctl.is-off { opacity: 0.45; pointer-events: none; }
 .cv-liquify-tools .cv-btn.is-active { background: var(--accent-color); color: var(--text-on-accent); border-color: var(--accent-color); }
 .cv-liquify-canvas, .cv-mask-canvas, .cv-fill-canvas { display: block; width: 640px; max-width: 100%; aspect-ratio: 640 / 440; height: auto; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: crosshair; touch-action: none; }
 .cv-fill-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; }

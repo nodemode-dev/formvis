@@ -37,6 +37,21 @@ export function stopsOf(m: StripModel): Array<{ at: number; color: RGB; alpha: n
   });
 }
 
+/** As stopsOf, for gradients drawn without midpoints (shape fills and strokes): each bent midpoint becomes a stop of its own at
+ *  its place, with the colour and alpha the gradient has there. */
+export function plainStops(m: StripModel): Array<{ at: number; color: RGB; alpha: number }> {
+  const dense = sampleStops(stripPreset(m), BLACK, BLACK), out: Array<{ at: number; color: RGB; alpha: number }> = [];
+  const list = stopsOf(m);
+  list.forEach((s, i) => {
+    out.push({ at: s.at, color: s.color, alpha: s.alpha });
+    const nx = list[i + 1];
+    if (!nx || s.mid === undefined) return;
+    const at = s.at + (nx.at - s.at) * clampMid(s.mid), c = colorAt(dense, at);
+    out.push({ at, color: { r: Math.round(c[0]), g: Math.round(c[1]), b: Math.round(c[2]) }, alpha: c[3] / 255 });
+  });
+  return out;
+}
+
 /** The one gradient editor (issue #59), used wherever a gradient is edited: the bar, colour stops below it and opacity
  *  stops above it (click to add, drag to move, drag away or Delete to remove), a midpoint diamond between each pair,
  *  and the chosen stop's Color, Opacity and Location. Built once; a value change repaints the three canvases and
