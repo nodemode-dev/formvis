@@ -79,6 +79,12 @@ def start(home: str, dist: str, notices: str, native: str = "") -> str:
     return _HELD["address"]
 
 
+def alive() -> bool:
+    """Whether the engine started here still serves (the shell clears its engine provider when it does not)."""
+    thread = _HELD.get("thread")
+    return bool(thread and thread.is_alive())
+
+
 def stop() -> None:
     server = _HELD.get("server")
     if server is not None:

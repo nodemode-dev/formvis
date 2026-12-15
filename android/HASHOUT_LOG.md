@@ -32,7 +32,7 @@ Contract C5 (orchestrator decision 1): an app targeting API 29 or newer cannot r
 
 ## 6. Other Form apps find the engine · _v2.15.0 (EngineProvider.kt, shared; AndroidManifest permission and provider; Engine.whenReady publish)
 
-Contract C9: `EngineProvider.kt` and its manifest lines are the suite's shared files, copied unchanged but for the package line. Once the engine answers, `Engine` publishes its address, window key and `/mcp`; the provider is readable only by apps holding `ai.nodemode.form.permission.ENGINE`, a signature permission, so it answers only apps signed with the same release key (debug builds answer nothing).
+Contract C9: `EngineProvider.kt` and its manifest lines are the suite's shared files, copied unchanged but for the package line. Once the engine answers, `Engine` publishes its address, window key and `/mcp`; the provider itself answers only callers signed with the same key (debug builds answer nothing). A declared signature permission made the second Form app fail to install, so the round-two shared file checks the caller's signature instead and the manifest declares no permission. `Engine` clears the provider when the engine fails to start and, polling `formvis_android.alive()` every five seconds, when it stops serving; the process ending takes the provider with it.
 
 ## 5. Termux for command line agents · _v2.15.0 (Termux.kt, shared; MainActivity.Bridge termux, allowTermux, startAgent)
 
