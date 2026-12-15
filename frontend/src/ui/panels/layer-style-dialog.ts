@@ -135,6 +135,7 @@ export class LayerStyleDialog extends Dialog {
     // Styles saved in the Styles panel, applied to the style being edited.
     const presetPick = el<HTMLSelectElement>('<select class="cv-input"></select>');
     this.field('Style preset', presetPick);
+    enhanceSelect(presetPick, { thumb: (v, g, w) => { const fx = v ? effectsFromData(this.savedStyles().find((s) => s.id === v)?.effects) : null; if (fx) g.drawImage(this.engine.stylePreview(fx, w), 0, 0); } });
     presetPick.addEventListener('change', () => {
       const next = effectsFromData(this.savedStyles().find((s) => s.id === presetPick.value)?.effects);
       presetPick.value = '';

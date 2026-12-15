@@ -25,7 +25,9 @@ function defaultPresets(): StylePreset[] {
 
 function loadPresets(): StylePreset[] {
   try {
-    const r = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown;
+    const raw = localStorage.getItem(KEY);
+    if (raw === null) return defaultPresets();   // a first run shows the default styles as swatches (issue #59)
+    const r = JSON.parse(raw) as unknown;
     if (!Array.isArray(r)) return [];
     return r.filter((p): p is StylePreset => !!p && typeof p === 'object' && typeof (p as StylePreset).id === 'string' && typeof (p as StylePreset).name === 'string' && !!(p as StylePreset).effects && ((p as StylePreset).group === undefined || typeof (p as StylePreset).group === 'string'));
   } catch { return []; }
@@ -64,7 +66,7 @@ export class StylesPanel {
     root.insertAdjacentHTML('beforeend',
       `<section class="cv-styles" aria-label="Styles">` +
       `<div class="cv-panel-head"><span class="cv-comps-title">${icon('layers', 14)}<span>Styles</span></span><select class="cv-input cv-styles-group" aria-label="Style group" title="Show one group of styles"><option value="">All styles</option></select><span class="cv-comps-count"></span></div>` +
-      `<div class="cv-styles-grid" role="listbox" aria-label="Styles"></div>` +
+      `<div class="cv-styles-grid cv-styles-swatches" role="listbox" aria-label="Styles"></div>` +
       `<div class="cv-comps-empty">No styles yet. Use New to save the active layer's style.</div>` +
       `<div class="cv-panel-foot"><button class="cv-icon-btn cv-styles-clear" type="button" data-act="clear" title="Clear the active layer's style" aria-label="Clear Style">Clear Style</button>${btn('defaults', 'Restore the default styles', 'undo')}${btn('group', 'Put the selected style in a group', 'folder')}${btn('update', "Replace the selected style with the active layer's style", 'refresh')}${btn('delete', 'Delete the selected style', 'delete')}${btn('load','Load Styles (.asl or .json)', 'upload')}${btn('export', 'Export Styles (.asl)', 'download')}${btn('new', 'New style from the active layer', 'add')}</div></section>`);
     const section = q(root, '.cv-styles');
@@ -253,29 +255,46 @@ export class StylesPanel {
       const off = a === 'load' || a === 'defaults' ? false : a === 'export' ? this.presets.length === 0 : a === 'new' ? !effectsPresent(l?.effects) : a === 'delete' || a === 'group' ? !this.selected : a === 'update' ? !this.selected || !effectsPresent(l?.effects) : !can || !effectsPresent(l?.effects);
       if (b.disabled !== off) b.disabled = off;
     });
-    patchList<StylePreset>(this.grid, shown, {
-      key: (p) => p.id,
-      create: (p) => {
-        const tile = el('<button class="cv-style-tile" type="button" role="option"><canvas class="cv-style-swatch" width="48" height="48" aria-hidden="true"></canvas><span class="cv-style-name"></span></button>');
-        this.fill(tile, p);
+    // Swatches by group (issue #59): each group's heading with its count, then its styles as preview swatches; the
+    // ungrouped styles come first. Headings and tiles are keyed, so a change patches only what changed.
+    type Item = { key: string; head?: string; count?: number; preset?: StylePreset };
+    const items: Item[] = [], names = [...new Set(shown.map((p) => p.group ?? ''))].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
+    for (const g of names) {
+      const list = shown.filter((p) => (p.group ?? '') === g);
+      if (g) items.push({ key: `h:${g}`, head: g, count: list.length });
+      for (const p of list) items.push({ key: p.id, preset: p });
+    }
+    patchList<Item>(this.grid, items, {
+      key: (i) => i.key,
+      create: (i) => {
+        if (i.head !== undefined) { const h = el(`<div class="cv-styles-head">${icon('folder', 14)}<span class="cv-styles-head-name"></span><em></em></div>`); this.heading(h, i); return h; }
+        const tile = el('<button class="cv-style-tile" type="button" role="option"><canvas class="cv-style-swatch" aria-hidden="true"></canvas><span class="cv-style-name"></span></button>');
+        if (i.preset) this.fill(tile, i.preset);
         return tile;
       },
-      update: (tile, p) => this.fill(tile, p),
+      update: (node, i) => { if (i.head !== undefined) this.heading(node, i); else if (i.preset) this.fill(node, i.preset); },
     });
+  }
+
+  private heading(node: HTMLElement, i: { head?: string; count?: number }): void {
+    setText(q(node, '.cv-styles-head-name'), i.head ?? '');
+    setText(q(node, 'em'), `${i.count ?? 0} ${i.count === 1 ? 'preset' : 'presets'}`);
   }
 
   private fill(tile: HTMLElement, p: StylePreset): void {
     if (tile.dataset.id !== p.id) tile.dataset.id = p.id;
     setText(q(tile, '.cv-style-name'), p.name);
-    // The swatch (35.3) is drawn once per tile and style, and again only when the style's effects change.
-    const key = JSON.stringify(p.effects);
+    // The swatch (35.3) is drawn once per tile and style at the screen's scale, and again only when the style changes.
+    const dpr = window.devicePixelRatio || 1, key = `${dpr}|${JSON.stringify(p.effects)}`;
     if (tile.dataset.fx !== key) {
-      const c = q<HTMLCanvasElement>(tile, '.cv-style-swatch'), g = c.getContext('2d');
+      const c = q<HTMLCanvasElement>(tile, '.cv-style-swatch'), g = c.getContext('2d'), size = Math.round(44 * dpr);
+      if (c.width !== size) { c.width = size; c.height = size; }
       if (g) {
-        try { const s = this.engine.stylePreview(p.effects, c.width); g.clearRect(0, 0, c.width, c.height); g.drawImage(s, 0, 0); tile.dataset.fx = key; } catch { /* no renderer yet: the tile keeps its name only */ }
+        try { const s = this.engine.stylePreview(p.effects, size); g.clearRect(0, 0, c.width, c.height); g.drawImage(s, 0, 0); tile.dataset.fx = key; } catch { /* no renderer yet: the tile keeps its name only */ }
       }
     }
     if (tile.title !== p.name) tile.title = p.name;
+    if (tile.getAttribute('aria-label') !== p.name) tile.setAttribute('aria-label', p.name);
     tile.classList.toggle('is-active', p.id === this.selected);
     tile.setAttribute('aria-selected', String(p.id === this.selected));
   }
