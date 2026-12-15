@@ -9,9 +9,9 @@ import { lutFileToCube } from '../../engine/lut-read';
 import { LIMIT_MODES, limitOf } from '../../engine/limit';
 import { ADJUST_PRESET_STORE as PRESET_STORE, GRADIENT_PRESETS, GRAIN_PRESETS, PHOTO_FILTERS } from '../../engine/adjust-presets';
 import { Dialog, promptName } from '../dialogs';
-import { el, setHidden, setText } from '../dom';
+import { el, q, setHidden, setStyleVar, setText, setValue } from '../dom';
 import { toast } from '../toast';
-import { angleRow, checkRow, colorRow, isAngleParam, selectRow, sliderRow } from './controls';
+import { angleRow, checkRow, colorRow, isAngleParam, rangeControl, rangeRow, selectRow, sliderRow } from './controls';
 import { GradientStrip, modelOf, stopsOf } from './gradient-strip';
 
 type Json = Record<string, unknown>;
@@ -626,10 +626,6 @@ export class AdjustPanel extends Dialog {
     const r = (): Record<string, number> => lv().ranges[ch];
     const set = (key: string, v: number): void => { r()[key] = v; this.drawHisto(ch); this.changed(); };
     const handleXs = (): number[] => { const x = r(); return [x.black, x.black + (x.white - x.black) * Math.pow(0.5, x.gamma), x.white]; };
-    this.histoHandles = (c) => {
-      c.fillStyle = cssVar('--accent-color');
-      for (const hx of handleXs()) { c.beginPath(); c.moveTo(hx, 97); c.lineTo(hx - 5, 107.5); c.lineTo(hx + 5, 107.5); c.closePath(); c.fill(); }
-    };
     const canvas = el<HTMLCanvasElement>('<canvas class="cv-histo" width="256" height="108" aria-label="Input levels histogram with black, midtone and white handles"></canvas>');
     let grab = -1;
     const histoX = (e: PointerEvent): number => { const b = canvas.getBoundingClientRect(); return b.width > 0 ? clamp(((e.clientX - b.left) / b.width) * 255, 0, 255) : 0; };
@@ -654,11 +650,29 @@ export class AdjustPanel extends Dialog {
     canvas.addEventListener('pointercancel', release);
     const names = (): string[] => channelsOf(this.engine.current?.doc.mode);
     const channel = selectRow('Channel', ALL_CHANNELS.map((c) => [c, c] as const), (v) => { ch = Math.max(0, names().indexOf(v)); lv().channel = v; values(); this.drawHisto(ch); this.changed(); });
-    const black = sliderRow('Input black', 0, 253, 1, (v) => set('black', Math.min(v, r().white - 2)), { def: 0 });
-    const gamma = sliderRow('Midtones', 0.1, 9.99, 0.01, (v) => set('gamma', v), { def: 1 });
-    const white = sliderRow('Input white', 2, 255, 1, (v) => set('white', Math.max(v, r().black + 2)), { def: 255 });
-    const outB = sliderRow('Output black', 0, 255, 1, (v) => set('outputBlack', v), { def: 0 });
-    const outW = sliderRow('Output white', 0, 255, 1, (v) => set('outputWhite', v), { def: 255 });
+    // Input and output levels as gradient bars with their handles (issue #59): the midtone handle sits where the gamma
+    // puts it between black and white and follows them; the boxes beneath take typed values.
+    const inBar = rangeControl(0, 255, 3, (v, moved) => {
+      const x = r();
+      if (moved === 0) set('black', clamp(Math.round(v[0]), 0, x.white - 2));
+      else if (moved === 2) set('white', clamp(Math.round(v[2]), x.black + 2, 255));
+      else set('gamma', Math.round(clamp(Math.log(clamp((v[1] - x.black) / Math.max(1, x.white - x.black), 0.01, 0.99)) / Math.log(0.5), 0.1, 9.99) * 100) / 100);
+      values();
+    }, { mid: 1, fields: false, label: 'Input levels' });
+    const box = (min: number, max: number, step: number, label: string, put: (v: number) => void): HTMLInputElement => {
+      const b = el<HTMLInputElement>(`<input class="cv-num" type="number" min="${min}" max="${max}" step="${step}">`);
+      b.setAttribute('aria-label', label);
+      b.addEventListener('change', () => { const v = b.valueAsNumber; if (Number.isFinite(v)) { put(clamp(v, min, max)); values(); } });
+      return b;
+    };
+    const black = box(0, 253, 1, 'Input black', (v) => set('black', Math.min(v, r().white - 2)));
+    const gamma = box(0.1, 9.99, 0.01, 'Midtones', (v) => set('gamma', v));
+    const white = box(2, 255, 1, 'Input white', (v) => set('white', Math.max(v, r().black + 2)));
+    const inRow = el('<div class="cv-field cv-range"><span>Input levels</span><div class="cv-range-ctl"></div></div>');
+    const inNums = el('<div class="cv-range-nums"></div>');
+    inNums.append(black, gamma, white);
+    q(inRow, '.cv-range-ctl').append(inBar.el, inNums);
+    const outRow = rangeRow('Output levels', 0, 255, 2, (v) => { r().outputBlack = v[0]; r().outputWhite = v[1]; this.drawHisto(ch); this.changed(); });
     const auto = selectRow('Auto', [['', 'Choose'], ['contrast', 'Contrast'], ['color', 'Color'], ['neutral', 'Color + neutral midtones']], (v) => {
       auto.set('');
       if (!v || !this.bins) return;
@@ -669,9 +683,9 @@ export class AdjustPanel extends Dialog {
     });
     const sample = selectRow('Sample', [['', 'Off'], ['black', 'Black point'], ['gray', 'Gray point'], ['white', 'White point']], (v) => { if (v) this.startSampling(v); else this.stopSampling(); });
     this.sampleResets.push((m) => sample.set(m === 'black' || m === 'gray' || m === 'white' ? m : ''));
-    node.append(channel.el, canvas, auto.el, sample.el, this.sampleSizeRow().el, black.el, gamma.el, white.el, outB.el, outW.el);
+    node.append(channel.el, canvas, inRow, outRow.el, auto.el, sample.el, this.sampleSizeRow().el);
     this.histo = canvas;
-    const values = (): void => { const x = r(); black.set(x.black); gamma.set(x.gamma); white.set(x.white); outB.set(x.outputBlack); outW.set(x.outputWhite); };
+    const values = (): void => { const x = r(); inBar.set(handleXs()); setValue(black, String(x.black)); setValue(gamma, x.gamma.toFixed(2)); setValue(white, String(x.white)); outRow.set([x.outputBlack, x.outputWhite]); };
     const reset = (all: boolean): void => {
       const flat = (): Record<string, number> => ({ black: 0, gamma: 1, white: 255, outputBlack: 0, outputWhite: 255 });
       if (all) lv().ranges = lv().ranges.map(flat);
@@ -782,13 +796,19 @@ export class AdjustPanel extends Dialog {
     const aim = checkRow('Targeted adjustment', (v) => { if (v) this.startSampling('c-target'); else this.stopSampling(); });
     this.sampleResets.push((m) => { sample.set(m === 'c-black' || m === 'c-gray' || m === 'c-white' ? m : ''); aim.set(m === 'c-target'); });
     const size = this.sampleSizeRow();
-    node.append(channel.el, canvas, pencil.el, smoothBtn, sample.el, aim.el, size.el, el('<p class="cv-note">Click to add a point, drag to shape the curve, drag a point off the graph to remove it. Pencil draws the curve freehand; Smooth evens it out.</p>'));
+    // The input ramp under the graph and the output ramp beside it (issue #59), in the chosen channel's colour.
+    const frame = el('<div class="cv-curves-frame"><span class="cv-curves-ramp cv-curves-v"></span><span class="cv-curves-ramp cv-curves-h"></span></div>');
+    frame.insertBefore(canvas, frame.lastElementChild);
+    const INK: Record<string, string> = { Red: '#f00', Green: '#0f0', Blue: '#00f', Cyan: '#0ff', Magenta: '#f0f', Yellow: '#ff0' };
+    const ramp = (): void => { const ink = INK[cv().channel] ?? '#fff'; setStyleVar(frame, '--cv-ramp-h', `linear-gradient(to right, #000, ${ink})`); setStyleVar(frame, '--cv-ramp-v', `linear-gradient(to top, #000, ${ink})`); };
+    channel.el.addEventListener('change', ramp);
+    node.append(channel.el, frame, pencil.el, smoothBtn, sample.el, aim.el, size.el, el('<p class="cv-note">Click to add a point, drag to shape the curve, drag a point off the graph to remove it. Pencil draws the curve freehand; Smooth evens it out.</p>'));
     const reset = (all: boolean): void => {
       const flat = (): Pt[] => [{ x: 0, y: 0 }, { x: 255, y: 255 }];
       if (all) cv().channels = cv().channels.map(flat);
       else cv().channels[ch] = flat();
     };
-    return { node, reset, sync: () => { const n = names(); showChannels(channel, n); setHidden(sample.el, n !== CHANNELS); ch = Math.max(n[0] === 'Lab' ? 1 : 0, n.indexOf(cv().channel)); while (cv().channels.length < 5) cv().channels.push([{ x: 0, y: 0 }, { x: 255, y: 255 }]); channel.set(n[ch]); draw(); } };
+    return { node, reset, sync: () => { const n = names(); showChannels(channel, n); setHidden(sample.el, n !== CHANNELS); ch = Math.max(n[0] === 'Lab' ? 1 : 0, n.indexOf(cv().channel)); while (cv().channels.length < 5) cv().channels.push([{ x: 0, y: 0 }, { x: 255, y: 255 }]); channel.set(n[ch]); ramp(); draw(); } };
   }
 
   private buildHsv(): Section {
@@ -961,21 +981,20 @@ export class AdjustPanel extends Dialog {
       this.changed();
     };
     const mode = selectRow('Limit to', LIMIT_MODES, (v) => put(v === 'none' ? null : { mode: v }));
-    const lo = sliderRow('From (%)', 0, 100, 1, (v) => put({ lo: v }), { def: 0 });
-    const hi = sliderRow('To (%)', 0, 100, 1, (v) => put({ hi: v }), { def: 100 });
-    const hue = sliderRow('Hue (degrees)', 0, 360, 1, (v) => put({ hue: v }), { def: 0 });
+    const span = rangeRow('From and to (%)', 0, 100, 2, (v) => put({ lo: v[0], hi: v[1] }));
+    const hue = rangeRow('Hue (degrees)', 0, 360, 1, (v) => put({ hue: v[0] }), { ramp: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)' });
     const width = sliderRow('Width (degrees)', 5, 360, 1, (v) => put({ width: v }), { def: 60 });
     const soft = sliderRow('Softness (%)', 0, 50, 1, (v) => put({ soft: v }), { def: 10 });
     const inv = checkRow('Invert', (v) => put({ invert: v }));
     const show = checkRow('Show the effect', (v) => { const id = this.layerId; this.engine.showLimit(v && id ? id : null); });
-    node.append(mode.el, lo.el, hi.el, hue.el, width.el, soft.el, inv.el, show.el);
-    const dim = (r: { el: HTMLElement }, off: boolean): void => { for (const i of Array.from(r.el.querySelectorAll('input,select'))) (i as HTMLInputElement).disabled = off; };
+    node.append(mode.el, span.el, hue.el, width.el, soft.el, inv.el, show.el);
+    const dim = (r: { el: HTMLElement }, off: boolean): void => { r.el.classList.toggle('is-off', off); for (const i of Array.from(r.el.querySelectorAll('input,select'))) (i as HTMLInputElement).disabled = off; };
     return { node, sync: () => {
       const l = limitOf({ data: this.data }), m = l?.mode ?? 'none';
       mode.set(m);
-      lo.set(l?.lo ?? 0); hi.set(l?.hi ?? 100); hue.set(l?.hue ?? 0); width.set(l?.width ?? 60); soft.set(l?.soft ?? 10); inv.set(l?.invert ?? false);
+      span.set([l?.lo ?? 0, l?.hi ?? 100]); hue.set([l?.hue ?? 0]); width.set(l?.width ?? 60); soft.set(l?.soft ?? 10); inv.set(l?.invert ?? false);
       show.set(this.engine.limitViewId !== null && this.engine.limitViewId === this.layerId);
-      dim(lo, m !== 'luminosity' && m !== 'depth'); dim(hi, m !== 'luminosity' && m !== 'depth'); dim(hue, m !== 'color'); dim(width, m !== 'color');
+      dim(span, m !== 'luminosity' && m !== 'depth'); dim(hue, m !== 'color'); dim(width, m !== 'color');
       dim(soft, m === 'none'); dim(inv, m === 'none'); dim(show, m === 'none');
     } };
   }
@@ -991,6 +1010,7 @@ export class AdjustPanel extends Dialog {
       : null;
     const toHex = (c: unknown): string => { const o = obj(c); return hexOf({ r: num(o.r, 0), g: num(o.g, 0), b: num(o.b, 0) }); };
     const rows = spec.params.map((s) => {
+      if (s.kind === 'range' && kind === 'threshold') { const r = rangeRow(s.label, s.min, s.max, 1, (v) => put(s.key, v[0])); return { s, el: r.el, set: () => r.set([num(pv()[s.key], s.def)]) }; }
       if (s.kind === 'range' && isAngleParam(s.key, s.label)) { const r = angleRow(s.label, s.min, s.max, (v) => put(s.key, v), { def: s.def, step: s.step }); return { s, el: r.el, set: () => r.set(num(pv()[s.key], s.def)) }; }
       if (s.kind === 'range') { const r = sliderRow(s.label, s.min, s.max, s.step, (v) => put(s.key, v), { def: s.def }); return { s, el: r.el, set: () => r.set(num(pv()[s.key], s.def)) }; }
       if (s.kind === 'check') { const r = checkRow(s.label, (v) => put(s.key, v)); return { s, el: r.el, set: () => r.set(pv()[s.key] === true) }; }

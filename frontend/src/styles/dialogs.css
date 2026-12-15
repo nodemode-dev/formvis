@@ -199,6 +199,7 @@
 .cv-range-handle:focus-visible { outline: none; background: var(--accent-color); }
 .cv-range-nums { display: flex; justify-content: space-between; gap: var(--space-2); }
 .cv-range-nums:empty { display: none; }
+.cv-field.is-off .cv-range-track { pointer-events: none; }
 .cv-range-nums .cv-num { width: 64px; height: var(--ctl-sm, var(--ctl-md)); }
 .cv-field > span.cv-scrub, span.cv-scrubnum { cursor: ew-resize; touch-action: none; user-select: none; }
 .cv-numpop { position: fixed; z-index: var(--z-context); height: 22px; padding: 0 var(--space-3); display: flex; align-items: center; border: 1px solid var(--border-color, var(--surface-2)); border-radius: var(--radius); background: var(--bg-secondary); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
@@ -219,6 +220,11 @@
 .cv-dialog-row > .cv-toggle { margin-left: auto; }
 .cv-color { width: 72px; padding: 2px; }
 .cv-histo { display: block; width: 100%; height: 108px; touch-action: none; cursor: ew-resize; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-primary); }
+.cv-curves-frame { display: grid; grid-template-columns: 10px minmax(0, 256px); grid-template-rows: auto 10px; gap: 4px; justify-content: center; }
+.cv-curves-frame .cv-curves { grid-column: 2; grid-row: 1; }
+.cv-curves-ramp { border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.cv-curves-v { grid-column: 1; grid-row: 1; background: var(--cv-ramp-v); }
+.cv-curves-h { grid-column: 2; grid-row: 2; background: var(--cv-ramp-h); }
 .cv-curves { display: block; width: 256px; height: 256px; justify-self: center; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-primary); touch-action: none; cursor: crosshair; }
 .cv-shape-curve { display: block; width: 100%; max-width: 240px; aspect-ratio: 4 / 3; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-primary); touch-action: none; cursor: crosshair; }
 .cv-shape-axis { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 3 3; }

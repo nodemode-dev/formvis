@@ -4,9 +4,9 @@ import { GradientStrip, modelOf, stopsOf, type StripModel } from './gradient-str
 import { enhanceSelect } from '../dropdown';
 import { contourThumb, patternThumb } from './thumbs';
 import { Dialog } from '../dialogs';
-import { el, q, setClass, setText } from '../dom';
+import { el, q, setClass, setStyleVar, setText } from '../dom';
 import { onLanguage, t } from '../i18n';
-import { angleRow, checkRow, sliderRow } from './controls';
+import { angleRow, checkRow, rangeRow, sliderRow } from './controls';
 import { readShc, writeShc, type ShcContour } from '../../io/shc';
 import { toast } from '../toast';
 
@@ -161,9 +161,15 @@ export class LayerStyleDialog extends Dialog {
     slider('Fill opacity (%)', 0, 100, () => Math.round(bl().fill * 100), (v) => { bl().fill = v / 100; });
     choice('Knockout', [['none', 'None'], ['shallow', 'Shallow'], ['deep', 'Deep']], () => bl().knockout, (v) => { bl().knockout = v as 'none' | 'shallow' | 'deep'; });
     for (const [i, name] of ['Red', 'Green', 'Blue'].entries()) check(`Channel ${name}`, () => bl().channels[i], (v) => { bl().channels[i] = v; });
-    choice('Blend If', [['gray', 'Gray'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']], () => bl().blendIf.channel, (v) => { bl().blendIf.channel = v as BlendIf['channel']; });
-    for (const [side, label] of [['thisLayer', 'This Layer'], ['underlying', 'Underlying Layer']] as const) for (const [k, name] of [[0, 'black start'], [1, 'black end'], [2, 'white start'], [3, 'white end']] as const) {
-      slider(t(`${label}: ${name}`), 0, 255, () => bl().blendIf[side][k], (v) => { const r = bl().blendIf[side]; r[k] = v; if (k === 0 && r[1] < v) r[1] = v; if (k === 1 && r[0] > v) r[0] = v; if (k === 2 && r[3] < v) r[3] = v; if (k === 3 && r[2] > v) r[2] = v; });
+    choice('Blend If', [['gray', 'Gray'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']], () => bl().blendIf.channel, (v) => { bl().blendIf.channel = v as BlendIf['channel']; for (const s of this.syncs) s(); });
+    // Blend If (issue #59): each side one gradient bar in the channel's colour, a handle at each end that Alt splits in two
+    // to feather the range between its halves.
+    const INK: Record<string, string> = { gray: '#fff', r: '#f00', g: '#0f0', b: '#00f' };
+    for (const [side, label] of [['thisLayer', 'This Layer'], ['underlying', 'Underlying Layer']] as const) {
+      const row = rangeRow(t(label), 0, 255, 4, (v) => { const r = bl().blendIf[side]; for (let k = 0; k < 4; k++) r[k] = v[k]; this.changed(); }, { pairs: [[0, 1], [2, 3]] });
+      row.el.title = t('Drag a handle; hold Alt to split it and feather the range');
+      this.body.appendChild(row.el);
+      this.syncs.push(() => { row.set([...bl().blendIf[side]]); setStyleVar(row.bar, '--cv-ramp', `linear-gradient(to right, #000, ${INK[bl().blendIf.channel] ?? '#fff'})`); });
     }
     check('Blend Interior Effects as Group', () => bl().interior, (v) => { bl().interior = v; if (v) fx().blendInterior = true; else delete fx().blendInterior; });
     check('Blend Clipped Layers as Group', () => bl().clipGroup, (v) => { bl().clipGroup = v; });

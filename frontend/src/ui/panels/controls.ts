@@ -127,7 +127,7 @@ export function rangeControl(min: number, max: number, count: number, onInput: (
     move(i, vals[i] + d * step * (e.shiftKey ? 10 : 1), e.altKey);
   }));
   paint();
-  return { el: root, bar, set(v) { if (grab >= 0) return; vals = vals.map((x, i) => (typeof v[i] === 'number' ? v[i] : x)); paint(); } };
+  return { el: root, bar, set(v) { vals = vals.map((x, i) => (i !== grab && typeof v[i] === 'number' ? v[i] : x)); paint(); } };
 }
 
 export function rangeRow(label: string, min: number, max: number, count: number, onInput: (v: number[], moved: number) => void, opts: { ramp?: string; pairs?: Array<[number, number]>; step?: number; fields?: boolean; mid?: number } = {}): Row<number[]> & { bar: HTMLElement } {

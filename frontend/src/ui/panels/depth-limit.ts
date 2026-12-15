@@ -1,5 +1,5 @@
 import { el, q, setDisabled } from '../dom';
-import { checkRow, sliderRow } from './controls';
+import { checkRow, rangeRow, sliderRow } from './controls';
 
 export interface DepthLimit { near: number; far: number; feather: number; detail: boolean }
 
@@ -8,17 +8,15 @@ export interface DepthLimit { near: number; far: number; feather: number; detail
 export function depthLimitRows(changed: () => void = () => undefined): { el: HTMLElement; value(): DepthLimit | null } {
   const s = { on: false, near: 100, far: 60, feather: 10, detail: false };
   const root = el('<div class="cv-panel-section"></div>');
-  const sliders = [
-    sliderRow('Near (%)', 0, 100, 1, (v) => { s.near = v; changed(); }),
-    sliderRow('Far (%)', 0, 100, 1, (v) => { s.far = v; changed(); }),
-    sliderRow('Feather (%)', 0, 50, 1, (v) => { s.feather = v; changed(); }),
-  ];
+  // Far to near as one gradient bar from far (dark) to near (bright), as a depth map reads (issue #59).
+  const span = rangeRow('Far to near (%)', 0, 100, 2, (v) => { s.far = v[0]; s.near = v[1]; changed(); });
+  const feather = sliderRow('Feather (%)', 0, 50, 1, (v) => { s.feather = v; changed(); });
   const detail = checkRow('Fine depth detail (slower)', (v) => { s.detail = v; changed(); });
-  const fields = [...sliders.map((r) => q<HTMLInputElement>(r.el, 'input[type="range"]')), ...sliders.map((r) => q<HTMLInputElement>(r.el, 'input.cv-num')), q<HTMLInputElement>(detail.el, 'input')];
-  const apply = (): void => { for (const f of fields) setDisabled(f, !s.on); };
+  const fields = [q<HTMLInputElement>(feather.el, 'input[type="range"]'), q<HTMLInputElement>(feather.el, 'input.cv-num'), ...Array.from(span.el.querySelectorAll<HTMLInputElement>('input')), q<HTMLInputElement>(detail.el, 'input')];
+  const apply = (): void => { for (const f of fields) setDisabled(f, !s.on); span.el.classList.toggle('is-off', !s.on); };
   const on = checkRow('Limit by depth', (v) => { s.on = v; apply(); changed(); });
-  sliders[0].set(s.near); sliders[1].set(s.far); sliders[2].set(s.feather);
+  span.set([s.far, s.near]); feather.set(s.feather);
   apply();
-  root.append(on.el, ...sliders.map((r) => r.el), detail.el);
+  root.append(on.el, span.el, feather.el, detail.el);
   return { el: root, value: () => (s.on ? { near: s.near, far: s.far, feather: s.feather, detail: s.detail } : null) };
 }
