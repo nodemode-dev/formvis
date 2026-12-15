@@ -19,6 +19,7 @@ mod reveal;
 #[cfg(target_os = "linux")]
 mod system_wayland;
 mod text_edit;
+mod titlebar;
 mod traffic_lights;
 mod ui_scale;
 #[cfg(windows)]
@@ -757,6 +758,8 @@ fn main() {
             desktop_entry_set,
             note_recent_document,
             display::display_profile,
+            titlebar::titlebar_get,
+            titlebar::titlebar_set,
             ui_scale::ui_scale_get,
             ui_scale::ui_scale_set,
             traffic_lights::set_window_title,
@@ -936,9 +939,12 @@ fn main() {
                             .title_bar_style(tauri::TitleBarStyle::Overlay)
                             .hidden_title(true);
                         // Windows and Linux (contract C4): the page draws the title bar with the menus, so the window
-                        // opens without the system frame; Linux's "Use the Desktop's Title Bar" puts it back from the page.
+                        // opens without the system frame, unless Linux's "Use the Desktop's Title Bar" is kept on
+                        // (titlebar.json, read here before the window exists); the page learns which from the script.
                         #[cfg(not(target_os = "macos"))]
-                        let builder = builder.decorations(false);
+                        let builder = builder
+                            .decorations(titlebar::decorated(&handle))
+                            .initialization_script(titlebar::script(&handle));
                         let builder = builder.on_page_load(|window, payload| {
                             ui_scale::apply(window.as_ref());
                             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {

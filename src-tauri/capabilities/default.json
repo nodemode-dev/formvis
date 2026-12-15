@@ -44,6 +44,8 @@
     "allow-system-fonts-english",
     "allow-ui-scale-get",
     "allow-ui-scale-set",
+    "allow-titlebar-get",
+    "allow-titlebar-set",
     "core:webview:allow-set-webview-zoom",
     "allow-set-window-title",
     "allow-app-ready",

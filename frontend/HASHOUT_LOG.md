@@ -15,6 +15,23 @@ README.md:  <img alt="version 2.14.0" src="https://img.shields.io/badge/version-
 README.md:  <img alt="Status: Live - v2.14.0" src="https://img.shields.io/badge/status-Live%20--%20v2.14.0-2ea043?style=flat-square">
 ```
 
+## The title bar is chosen before the window exists, and macOS never draws the in-window menus · _v2.15.0 (src-tauri/src/titlebar.rs new; src-tauri/src/main.rs window builder, handlers; src-tauri/build.rs; capabilities/default.json; app.ts wantsDesktopTitleBar, keepDesktopTitleBar, custom-title-bar, CaptionButtons; ui/native-menu.ts markNativeMenus, build; main.ts)
+
+- Kind: fix · logged 2026-12-15 · contract C4, review round. Linux's Use the Desktop's Title Bar lived only in the page's storage, so the window always started frameless and the page put the frame back after load. The choice is now kept by the shell in titlebar.json (app config folder), read before `WebviewWindowBuilder` runs (`decorations(titlebar::decorated(&handle))`), and told to the page as `window.__FORMVIS_TITLEBAR`; the command calls `titlebar_set`. A choice kept only in the page moves to the shell on the first start. Removed, quoted in full:
+
+```rust
+                        #[cfg(not(target_os = "macos"))]
+                        let builder = builder.decorations(false);
+```
+
+```ts
+    { id: 'custom-title-bar', label: "Use the Desktop's Title Bar", enabled: () => wantsCustomTitleBar() && /Linux/.test(navigator.platform), checked: () => !captionButtons.active, run: () => { store(DESKTOP_TITLE_BAR, captionButtons.active ? '1' : '0'); captionButtons.sync(); } },
+  const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => !/Linux/.test(navigator.platform) || stored(DESKTOP_TITLE_BAR) !== '1');
+```
+
+- macOS: `has-native-menus` is set by `markNativeMenus()` in main.ts from the platform alone, before the interface is built, so `.cv-menubar` never renders there; a failed system menu build is logged (`console.error`) instead of showing the in-window bar. Removed from `NativeMenus.build`: `document.documentElement.classList.add('has-native-menus');`.
+- Verified: `npx tsc --noEmit`, `cargo check`.
+
 ## Contract C3: OpenCode, Ollama, Grok Build and the providers entry in the dock · _v2.15.0 (dock-adapter.ts Extra, EXTRA, NAMES, providersTab, ownWords, formvisDock strings, tabs, agentStatus; app.ts agent.install.*, ENGINE_ONLY; automation/command-meta.ts)
 
 - Kind: feature · logged 2026-12-15 · contract C3. The hash-locked dock module (frontend/src/dock, 2.3.1) is unchanged: the new programs are named from formvis's side. An unknown kind's label goes through `t(kind.id, ...)`, so `ownWords` answers `opencode` and `ollama` with OpenCode and Ollama; the module's `grok` string is overridden to Grok Build; the tour sentences that list the programs are overridden to name all six (English only until the language tables catch up).

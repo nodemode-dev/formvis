@@ -10,6 +10,12 @@ import { t } from './i18n';
  *  the in-window menu bar stays. A shortcut Tauri cannot express is left off its item rather than failing the menu. */
 export const wantsNativeMenus = (): boolean => '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform);
 
+/** Contract C4: decided from the platform alone, before the interface is built (main.ts), so the in-window menu bar never
+ *  draws on macOS, not for one frame and not when building the system menu fails (that failure is logged instead). */
+export function markNativeMenus(): void {
+  if (wantsNativeMenus()) document.documentElement.classList.add('has-native-menus');
+}
+
 /** formvis's key combo ('Mod+Shift+S') as a Tauri accelerator ('CmdOrCtrl+Shift+S'); null for what Tauri has no name for. */
 export function accelerator(combo: string | undefined): string | null {
   if (!combo) return null;
@@ -93,7 +99,8 @@ export class NativeMenus {
       const menu = await api.Menu.new({ items: top as never[] });
       await menu.setAsAppMenu();
       this.items = items;
-      document.documentElement.classList.add('has-native-menus');
+    } catch (err) {
+      console.error('formvis: the macOS menu bar could not be built; the in-window menu bar stays hidden on macOS', err);
     } finally {
       this.building = false;
       if (this.again) { this.again = false; void this.build(); }

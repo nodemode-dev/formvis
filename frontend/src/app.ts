@@ -327,6 +327,21 @@ function store(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { return; }
 }
 
+/** Linux's "Use the Desktop's Title Bar" (contract C4): the shell reads the kept choice before it builds the window and
+ *  says which frame it built (window.__FORMVIS_TITLEBAR, src-tauri/src/titlebar.rs), so that is the truth when present;
+ *  the page's own copy is only for a shell too old to say. */
+type TitleBarHost = Window & { __FORMVIS_TITLEBAR?: string };
+function wantsDesktopTitleBar(): boolean {
+  const said = (window as TitleBarHost).__FORMVIS_TITLEBAR;
+  return said ? said === 'desktop' : stored(DESKTOP_TITLE_BAR) === '1';
+}
+function keepDesktopTitleBar(on: boolean): void {
+  store(DESKTOP_TITLE_BAR, on ? '1' : '0');
+  if ((window as TitleBarHost).__FORMVIS_TITLEBAR === undefined) return;
+  (window as TitleBarHost).__FORMVIS_TITLEBAR = on ? 'desktop' : 'own';
+  void import('@tauri-apps/api/core').then((m) => m.invoke('titlebar_set', { desktop: on })).catch(() => undefined);
+}
+
 const SHELL = `<div class="cv-app">
 <header class="cv-titlebar">
 <nav class="cv-menubar" aria-label="Main menu"></nav>
@@ -505,7 +520,7 @@ export function startApp(): void {
     { id: 'interface-zoom-in', label: 'Interface Zoom In', keys: ['Alt+Mod+='], enabled: () => readScale() < UI_SCALE_MAX, run: () => void zoomIn() },
     { id: 'interface-zoom-out', label: 'Interface Zoom Out', keys: ['Alt+Mod+-'], enabled: () => readScale() > UI_SCALE_MIN, run: () => void zoomOut() },
     { id: 'interface-zoom-reset', label: 'Reset Interface Zoom', keys: ['Alt+Mod+0'], enabled: () => readScale() !== 1, run: () => void zoomReset() },
-    { id: 'custom-title-bar', label: "Use the Desktop's Title Bar", enabled: () => wantsCustomTitleBar() && /Linux/.test(navigator.platform), checked: () => !captionButtons.active, run: () => { store(DESKTOP_TITLE_BAR, captionButtons.active ? '1' : '0'); captionButtons.sync(); } },
+    { id: 'custom-title-bar', label: "Use the Desktop's Title Bar", enabled: () => wantsCustomTitleBar() && /Linux/.test(navigator.platform), checked: () => !captionButtons.active, run: () => { keepDesktopTitleBar(captionButtons.active); captionButtons.sync(); } },
     pasteboardCmd('pasteboard-default', 'Pasteboard: Theme Default', 'default'),
     pasteboardCmd('pasteboard-black', 'Pasteboard: Black', 'black'),
     pasteboardCmd('pasteboard-dark', 'Pasteboard: Dark Gray', 'dark'),
@@ -741,7 +756,9 @@ export function startApp(): void {
   const panelGroupId = (v: unknown): string | null => (typeof v !== 'string' ? null : ALL_PANELS.some((p) => p.id === v) ? v : dockIdOfGroup(PanelGroup.ofTab(v)?.id ?? ''));
   // Contract C4: Windows and Linux draw formvis's own title bar with the menus in it; on Linux the desktop's title bar
   // can be chosen instead (the menus then sit in their own row under it). macOS keeps its frame and the system menu bar.
-  const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => !/Linux/.test(navigator.platform) || stored(DESKTOP_TITLE_BAR) !== '1');
+  // A choice kept only in the page by 2.15.0's first builds moves to the shell once, so the next start builds that frame.
+  if (/Linux/.test(navigator.platform) && (window as TitleBarHost).__FORMVIS_TITLEBAR === 'own' && stored(DESKTOP_TITLE_BAR) === '1') keepDesktopTitleBar(true);
+  const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => !/Linux/.test(navigator.platform) || !wantsDesktopTitleBar());
   fitTitlebar(q(root, '.cv-titlebar'));   // the title row narrows step by step rather than running over (2.11.1)
   const comfyDot = new ComfyDot(q(root, '.cv-brand'),() => loadPrefs().comfyuiUrl, () => (stored('formvis.comfyDot') ?? (loadPrefs().comfyuiUrl !== DEFAULT_PREFS.comfyuiUrl ? '1' : '0')) === '1');
   new Rail(q(root, '.cv-rail'), engine);
