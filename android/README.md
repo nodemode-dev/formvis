@@ -20,7 +20,7 @@ The engine's data lives in the app's private storage (`files/Formvis`), with the
 - Open a picture from Files, Drive, a mail attachment or any app: FormVis is offered for images, and Share to FormVis works too.
 - Export goes through Android's own save sheet, so a file can go to the device, an SD card or any cloud provider the device has.
 - Resizing a DeX or ChromeOS window, rotating a tablet or plugging in a keyboard never reloads the window; the layout follows.
-- Agents: language model providers (OpenCode Zen and Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama by address, LM Studio and your own) work in the app. With Termux installed, FormVis may start a command line agent there once the app holds Termux's Run commands permission and `allow-external-apps=true` is in `~/.termux/termux.properties`.
+- Agents: language model providers (OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama by address, LM Studio and your own) work in the app. With Termux installed, FormVis may start a command line agent there once the app holds Termux's Run commands permission and `allow-external-apps=true` is in `~/.termux/termux.properties`.
 
 ## What stays on the desktop
 

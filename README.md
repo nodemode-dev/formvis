@@ -123,7 +123,7 @@ FormVis runs on Android 14 and later (64-bit Arm): tablets, Samsung DeX and Chro
 
 ## Language models
 
-Improve Prompt and the assistant use a language model you choose in Preferences > Plugins: a ready-made provider (OpenCode Zen and Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama or LM Studio, each address editable) or your own OpenAI-compatible service with its address, key and model. Keys stay in your system's password store and go only to that provider. Images are generated through fal alone.
+Improve Prompt and the assistant use a language model you choose in Preferences > Plugins: a ready-made provider (OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama or LM Studio, each address editable) or your own OpenAI-compatible service with its address, key and model. Keys stay in your system's password store and go only to that provider. Images are generated through fal alone.
 
 ## Menus and title bar
 

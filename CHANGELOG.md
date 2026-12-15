@@ -16,7 +16,7 @@ The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and
 - The Styles panel shows each style as a preview swatch, grouped under headings with their counts, and shows the default styles on a first run. The Layer Style dialog's style picker shows swatches too.
 - Contour, gloss contour and pattern pickers show a thumbnail of the choice and of every item in their list (Layer Style, Bevel texture, Fill, Brush texture and the tools' pattern options).
 - FormVis for Android 14 and later (64-bit Arm): tablets, Samsung DeX and Chromebooks with the desktop layout on a wide window with a keyboard and mouse, touch sizes on a tablet, and a phone layout. It is the same window and engine as the desktop app; pictures open from other apps and exports go through Android's save sheet. The local models, OpenCV's panorama and raw development, camera raw, CMYK PSD, multi-part OpenEXR and HEIC say they are not available on Android.
-- Preferences > Plugins > Language model offers ready-made providers (OpenCode Zen and Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio) beside your own OpenAI-compatible service. Your saved models move across as they are.
+- Preferences > Plugins > Language model offers ready-made providers (OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio) beside your own OpenAI-compatible service. Your saved models move across as they are.
 - Windows and Linux: the window resizes from any edge or corner while formvis draws its own title bar.
 
 ### Changed

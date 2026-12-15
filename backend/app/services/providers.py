@@ -1,7 +1,7 @@
 """The language model providers (contract C2): the ready-made presets beside your own OpenAI-compatible services, and the
 three request shapes they speak. Everything formvis sends is a chat completions request; `complete` sends it in the
-shape the provider and model take (chat completions, OpenAI's Responses for OpenCode Zen's gpt- models, Anthropic's
-Messages for Anthropic and Zen's Anthropic-compatible models) and gives the answer back as chat completions. The key
+shape the provider and model take (chat completions, OpenAI's Responses for OpenCode's gpt- models, Anthropic's
+Messages for Anthropic and OpenCode's Anthropic-compatible models) and gives the answer back as chat completions. The key
 goes only to the provider's own address."""
 import json
 import urllib.error
@@ -10,7 +10,9 @@ import urllib.request
 from app.services import outbound
 
 PRESETS = (
-    {"id": "opencode-zen", "name": "OpenCode Zen", "base_url": "https://opencode.ai/zen/v1", "api": "zen"},
+    {"id": "opencode-zen", "name": "OpenCode", "base_url": "https://opencode.ai/inference/openai/v1", "api": "zen",
+     "messages_url": "https://opencode.ai/inference/anthropic/v1/messages", "models_url": "https://opencode.ai/inference/v1/models",
+     "older": ("https://opencode.ai/zen/v1",)},
     {"id": "opencode-go", "name": "OpenCode Go", "base_url": "https://opencode.ai/zen/go/v1", "api": "chat"},
     {"id": "anthropic", "name": "Anthropic", "base_url": "https://api.anthropic.com/v1", "api": "messages"},
     {"id": "openai", "name": "OpenAI", "base_url": "https://api.openai.com/v1", "api": "chat"},
@@ -37,15 +39,26 @@ def preset(preset_id: str | None) -> dict | None:
 def matching(base_url: str) -> dict | None:
     """The preset whose address this is, for a row kept before the presets."""
     url = (base_url or "").rstrip("/")
-    return next((p for p in PRESETS if p["base_url"] == url), None)
+    return next((p for p in PRESETS if p["base_url"] == url or url in p.get("older", ())), None)
 
 
-#: Model ids a provider's model list marked as Anthropic-compatible, by address (OpenCode Zen's list says so per model).
+def _url(entry: dict, kind: str) -> str:
+    """Where `kind` (messages, models, responses or chat) goes: the preset's own address for it when the row uses the
+    preset's current address (OpenCode keeps Messages and its model list apart), else beside the row's address. A row
+    kept at OpenCode's older /zen/v1 address still works there."""
+    p = preset(entry.get("preset"))
+    base = entry["baseUrl"].rstrip("/")
+    if p and base == p["base_url"] and p.get(f"{kind}_url"):
+        return p[f"{kind}_url"]
+    return base + {"messages": "/messages", "models": "/models", "responses": "/responses", "chat": "/chat/completions"}[kind]
+
+
+#: Model ids a provider's model list marked as Anthropic-compatible, by address (OpenCode's list says so per model).
 _anthropic_models: dict[str, set[str]] = {}
 
 
 def endpoint(entry: dict) -> str:
-    """chat, responses or messages: Anthropic takes Messages; OpenCode Zen takes Responses for gpt- models, Messages
+    """chat, responses or messages: Anthropic takes Messages; OpenCode takes Responses for gpt- models, Messages
     for those its model list marks Anthropic-compatible and chat completions for the rest; every other provider takes chat completions."""
     p = preset(entry.get("preset"))
     api = p["api"] if p else "chat"
@@ -82,9 +95,9 @@ def _send(url: str, headers: dict, body: dict | None, timeout: float) -> dict:
 
 
 def models(entry: dict, key: str | None, timeout: float = 10) -> list[str]:
-    """The model ids the provider lists (GET /models); OpenCode Zen's Anthropic-compatible ones are remembered for `endpoint`."""
+    """The model ids the provider lists (GET /models); OpenCode's Anthropic-compatible ones are remembered for `endpoint`."""
     kind = "messages" if endpoint({**entry, "model": ""}) == "messages" else "chat"
-    data = _send(entry["baseUrl"] + "/models", _headers(entry, key, kind), None, timeout).get("data", [])
+    data = _send(_url(entry, "models"), _headers(entry, key, kind), None, timeout).get("data", [])
     ids, anth = [], set()
     for m in data if isinstance(data, list) else []:
         if not isinstance(m, dict) or not m.get("id"):
@@ -204,7 +217,7 @@ def complete(entry: dict, key: str | None, body: dict, timeout: float = 120) -> 
     """`body` (chat completions) sent the way `entry` takes it; the answer as chat completions."""
     kind = endpoint(entry)
     if kind == "messages":
-        return _from_messages(_send(entry["baseUrl"] + "/messages", _headers(entry, key, kind), _to_messages(body), timeout))
+        return _from_messages(_send(_url(entry, "messages"), _headers(entry, key, kind), _to_messages(body), timeout))
     if kind == "responses":
-        return _from_responses(_send(entry["baseUrl"] + "/responses", _headers(entry, key, kind), _to_responses(body), timeout))
-    return _send(entry["baseUrl"] + "/chat/completions", _headers(entry, key, kind), body, timeout)
+        return _from_responses(_send(_url(entry, "responses"), _headers(entry, key, kind), _to_responses(body), timeout))
+    return _send(_url(entry, "chat"), _headers(entry, key, kind), body, timeout)
