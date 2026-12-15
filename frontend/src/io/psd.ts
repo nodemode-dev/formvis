@@ -171,11 +171,13 @@ function toPsdEffects(fx: LayerEffects, patterns: PatternInfo[]): LayerEffectsIn
   const pct = (v: number | undefined): { choke?: UnitsValue } => (v ? { choke: px(Math.max(0, Math.min(100, v))) } : {});
   const shadowOf = (s: typeof d | typeof is, spread: number | undefined) => ({ ...on, color: s.color, opacity: s.opacity, blendMode: bm(s.blend), angle: s.angle, distance: px(s.distance), size: px(s.size), useGlobalLight: s.useGlobal === true, ...(s.antiAlias ? { antialiased: true } : {}), ...pct(spread), ...cn(s.contour) });
   const strokeOf = (s: typeof k) => ({ ...on, position: s.position ?? 'outside', opacity: s.opacity, blendMode: 'normal', size: px(s.size), color: s.color,
-    ...(s.gradient ? { fillType: 'gradient', gradient: { name: 'formvis', type: 'solid', colorStops: [{ color: s.gradient.from, location: 0, midpoint: 0.5 }, { color: s.gradient.to, location: 1, midpoint: 0.5 }], opacityStops: [{ opacity: 1, location: 0, midpoint: 0.5 }, { opacity: 1, location: 1, midpoint: 0.5 }], style: s.gradient.style, angle: s.gradient.angle, reverse: s.gradient.reverse, scale: 1, align: true } } : { fillType: 'color', color: s.color }) });
+    ...(s.gradient ? { fillType: 'gradient', gradient: { name: 'formvis', type: 'solid',
+      colorStops: s.gradient.stops ? s.gradient.stops.map((x) => ({ color: x.color, location: x.at, midpoint: x.mid ?? 0.5 })) : [{ color: s.gradient.from, location: 0, midpoint: 0.5 }, { color: s.gradient.to, location: 1, midpoint: 0.5 }],
+      opacityStops: s.gradient.stops ? s.gradient.stops.map((x) => ({ opacity: x.alpha, location: x.at, midpoint: x.mid ?? 0.5 })) : [{ opacity: 1, location: 0, midpoint: 0.5 }, { opacity: 1, location: 1, midpoint: 0.5 }], style: s.gradient.style, angle: s.gradient.angle, reverse: s.gradient.reverse, scale: 1, align: true } } : { fillType: 'color', color: s.color }) });
   const gradientOf = (go: typeof fx.gradientOverlay) => ({ ...on, opacity: go.opacity, blendMode: bm(go.blend), type: go.style, angle: go.angle, scale: go.scale, reverse: go.reverse, align: true, ...(go.dither ? { dither: true } : {}), ...(go.method ? { interpolationMethod: go.method } : {}),
     gradient: { name: 'formvis', type: 'solid',   // every stop and its alpha when the overlay has them (36.8)
-      colorStops: go.stops ? go.stops.map((s) => ({ color: s.color, location: s.at, midpoint: 0.5 })) : [{ color: go.from, location: 0, midpoint: 0.5 }, { color: go.to, location: 1, midpoint: 0.5 }],
-      opacityStops: go.stops ? go.stops.map((s) => ({ opacity: s.alpha, location: s.at, midpoint: 0.5 })) : [{ opacity: 1, location: 0, midpoint: 0.5 }, { opacity: 1, location: 1, midpoint: 0.5 }] } });
+      colorStops: go.stops ? go.stops.map((s) => ({ color: s.color, location: s.at, midpoint: s.mid ?? 0.5 })) : [{ color: go.from, location: 0, midpoint: 0.5 }, { color: go.to, location: 1, midpoint: 0.5 }],
+      opacityStops: go.stops ? go.stops.map((s) => ({ opacity: s.alpha, location: s.at, midpoint: s.mid ?? 0.5 })) : [{ opacity: 1, location: 0, midpoint: 0.5 }, { opacity: 1, location: 1, midpoint: 0.5 }] } });
   // Each effect the format can repeat goes once per enabled instance, the main one first, then the extras.
   const ds = instances(fx, 'dropShadow').filter((x) => x.enabled), ins = instances(fx, 'innerShadow').filter((x) => x.enabled), sk = instances(fx, 'stroke').filter((x) => x.enabled), cos = instances(fx, 'colorOverlay').filter((x) => x.enabled), gos = instances(fx, 'gradientOverlay').filter((x) => x.enabled);
   if (ds.length) e.dropShadow = ds.map((x) => shadowOf(x, x.spread)) as LayerEffectsInfo['dropShadow'];
@@ -240,7 +242,7 @@ function psdPattern(id: ID, patterns: PatternInfo[]): PatternInfo | null {
  *  or a pattern in the PSD's patterns; a pattern fill's link flag, angle and scale are added to the bytes afterwards. */
 function toPsdFill(c: FillContent, patterns: PatternInfo[]): VectorContent | null {
   if (c.kind === 'solid') return { type: 'color', color: { ...c.color } };
-  if (c.kind === 'gradient') return { type: 'solid', name: 'formvis', colorStops: c.stops.map((s) => ({ color: { ...s.color }, location: s.at, midpoint: 0.5 })), opacityStops: c.stops.map((s) => ({ opacity: s.alpha, location: s.at, midpoint: 0.5 })),
+  if (c.kind === 'gradient') return { type: 'solid', name: 'formvis', colorStops: c.stops.map((s) => ({ color: { ...s.color }, location: s.at, midpoint: s.mid ?? 0.5 })), opacityStops: c.stops.map((s) => ({ opacity: s.alpha, location: s.at, midpoint: s.mid ?? 0.5 })),
     style: c.style, angle: c.angle, scale: c.scale, reverse: c.reverse, dither: c.dither, align: c.align, offset: { ...c.offset } };
   const info = psdPattern(c.pattern, patterns);
   if (!info) return null;
@@ -364,7 +366,12 @@ function fromPsdEffects(info: LayerEffectsInfo, patterns: PatternInfo[] | undefi
   if (k) {
     fx.stroke = { enabled: on(k), color: col(k.color, fx.stroke.color), opacity: op(k.opacity, 1), size: px(k.size, 3), ...(k.position === 'inside' || k.position === 'center' ? { position: k.position } : {}) };
     const kg = k.fillType === 'gradient' && k.gradient && 'colorStops' in k.gradient ? k.gradient : null;
-    if (kg && kg.colorStops.length >= 2) fx.stroke.gradient = { from: col(kg.colorStops[0].color, fx.stroke.color), to: col(kg.colorStops[kg.colorStops.length - 1].color, fx.stroke.color), angle: kg.angle ?? 90, style: kg.style === 'radial' ? 'radial' : 'linear', reverse: !!kg.reverse };
+    if (kg && kg.colorStops.length >= 2) {
+      const kops = 'opacityStops' in kg ? [...kg.opacityStops].sort((a, b) => a.location - b.location) : [];
+      const alphaAt = (t: number): number => { if (!kops.length || t <= kops[0].location) return kops[0]?.opacity ?? 1; for (let i = 1; i < kops.length; i++) if (t <= kops[i].location) { const a = kops[i - 1], b = kops[i]; return a.opacity + ((b.opacity - a.opacity) * (t - a.location)) / Math.max(1e-6, b.location - a.location); } return kops[kops.length - 1].opacity; };
+      const full = kg.colorStops.map((s) => ({ at: s.location, color: col(s.color, fx.stroke.color), alpha: alphaAt(s.location), ...(s.midpoint !== undefined && Math.abs(s.midpoint - 0.5) > 0.005 ? { mid: s.midpoint } : {}) }));
+      fx.stroke.gradient = { from: full[0].color, to: full[full.length - 1].color, angle: kg.angle ?? 90, style: kg.style === 'radial' ? 'radial' : 'linear', reverse: !!kg.reverse, ...(full.length > 2 || full.some((s) => s.alpha < 1 || s.mid !== undefined) ? { stops: full } : {}) };
+    }
     if (k.fillType === 'pattern' || (k.fillType === 'gradient' && !kg) || (kg && kg.style && kg.style !== 'linear' && kg.style !== 'radial')) notes.push(`"${name}" has a stroke fill formvis draws as a color or a linear or radial gradient.`);
   }
   const co = first(info.solidFill, 'Color Overlay');
@@ -383,8 +390,8 @@ function fromPsdEffects(info: LayerEffectsInfo, patterns: PatternInfo[] | undefi
       for (let i = 1; i < ops.length; i++) if (t <= ops[i].location) { const a = ops[i - 1], b = ops[i], k = (t - a.location) / Math.max(1e-6, b.location - a.location); return a.opacity + (b.opacity - a.opacity) * k; }
       return ops[ops.length - 1].opacity;
     };
-    const full = stops.map((s) => ({ at: s.location, color: col(s.color, fx.gradientOverlay.from), alpha: alphaAt(s.location) }));
-    if (full.length > 2 || full.some((s) => s.alpha < 1)) fx.gradientOverlay.stops = full;
+    const full = stops.map((s) => ({ at: s.location, color: col(s.color, fx.gradientOverlay.from), alpha: alphaAt(s.location), ...(s.midpoint !== undefined && Math.abs(s.midpoint - 0.5) > 0.005 ? { mid: s.midpoint } : {}) }));
+    if (full.length > 2 || full.some((s) => s.alpha < 1 || s.mid !== undefined)) fx.gradientOverlay.stops = full;
   }
   const sa = info.satin;
   if (sa) fx.satin = { enabled: on(sa), color: col(sa.color, fx.satin.color), opacity: op(sa.opacity, 0.5), blend: bm(sa.blendMode, 'multiply'), angle: sa.angle ?? 19, distance: px(sa.distance, 11), size: px(sa.size, 14), invert: sa.invert !== false, ...(sa.antialiased ? { antiAlias: true } : {}), ...ct(sa.contour) };

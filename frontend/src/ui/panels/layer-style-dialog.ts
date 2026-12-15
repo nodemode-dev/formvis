@@ -1,5 +1,6 @@
 import { BLEND_MODES, CONTOURS, DEFAULT_GLOBAL_LIGHT, contourCurve, customContourId, customContourPoints, type ContourPoint, MAX_EXTRA, MULTI_EFFECTS, defaultEffects, effectsActive, effectsFromData, instances, withGlobalLight, type BevelContour, type BevelTexture, type BlendMode, type ContourId, type EffectExtras, type Engine, type GlobalLight, type LayerEffects, type MultiEffect, type RGB, allPatterns } from '../../engine';
-import { BLEND_IF_IDENTITY, type BlendIf, type StrokeGradient } from '../../engine/types';
+import { BLEND_IF_IDENTITY, type BlendIf, type GradientOverlayStop, type StrokeGradient } from '../../engine/types';
+import { GradientStrip, modelOf, stopsOf, type StripModel } from './gradient-strip';
 import { Dialog } from '../dialogs';
 import { el, q, setClass, setText } from '../dom';
 import { onLanguage, t } from '../i18n';
@@ -68,6 +69,13 @@ export class LayerStyleDialog extends Dialog {
       this.body.appendChild(row.el);
       this.syncs.push(() => row.set(get()));
     };
+    const gradient = (label: string, get: () => StripModel, set: (m: StripModel) => void): void => {
+      const strip = new GradientStrip((m) => { set(m); this.changed(); }, { label });
+      this.field(label, strip.el);
+      this.syncs.push(() => strip.set(get()));
+    };
+    const ends = (g: { from: RGB; to: RGB; stops?: GradientOverlayStop[] }): StripModel => modelOf(g.stops && g.stops.length >= 2 ? g.stops : [{ at: 0, color: g.from, alpha: 1 }, { at: 1, color: g.to, alpha: 1 }]);
+    const keep = (g: { from: RGB; to: RGB; stops?: GradientOverlayStop[] }, m: StripModel): void => { const s = stopsOf(m); g.stops = s; g.from = { ...s[0].color }; g.to = { ...s[s.length - 1].color }; };
     const colour = (label: string, get: () => RGB, set: (c: RGB) => void): void => {
       const input = el<HTMLInputElement>('<input class="cv-input" type="color">');
       input.addEventListener('input', () => { set(fromHex(input.value)); this.changed(); });
@@ -194,8 +202,7 @@ export class LayerStyleDialog extends Dialog {
     slider('Opacity (%)', 0, 100, () => Math.round(fx().stroke.opacity * 100), (v) => { fx().stroke.opacity = v / 100; });
     const sg = (): StrokeGradient => (fx().stroke.gradient ??= { from: { r: 0, g: 0, b: 0 }, to: { r: 255, g: 255, b: 255 }, angle: 90, style: 'linear', reverse: false });
     choice('Stroke fill', [['color', 'Color'], ['gradient', 'Gradient']], () => (fx().stroke.gradient ? 'gradient' : 'color'), (v) => { if (v === 'gradient') sg(); else delete fx().stroke.gradient; });
-    colour('Gradient from', () => fx().stroke.gradient?.from ?? fx().stroke.color, (c) => { sg().from = c; });
-    colour('Gradient to', () => fx().stroke.gradient?.to ?? { r: 255, g: 255, b: 255 }, (c) => { sg().to = c; });
+    gradient('Gradient', () => ends(fx().stroke.gradient ?? { from: fx().stroke.color, to: { r: 255, g: 255, b: 255 } }), (m) => keep(sg(), m));
     turn('Gradient angle (°)', -180, 180, () => fx().stroke.gradient?.angle ?? 90, (v) => { sg().angle = v; });
     check('Gradient radial', () => fx().stroke.gradient?.style === 'radial', (v) => { sg().style = v ? 'radial' : 'linear'; });
     check('Gradient reverse', () => !!fx().stroke.gradient?.reverse, (v) => { sg().reverse = v; });
@@ -234,9 +241,7 @@ export class LayerStyleDialog extends Dialog {
     page('gradientOverlay');
     check('Gradient Overlay', () => fx().gradientOverlay.enabled, (v) => { fx().gradientOverlay.enabled = v; });
     multi('gradientOverlay');
-    // Changing either end sets the first or last stop of a many-stop gradient (from PSD or .asl, 36.8) and keeps the rest.
-    colour('From', () => fx().gradientOverlay.from, (c) => { const g = fx().gradientOverlay; g.from = c; if (g.stops) g.stops[0] = { ...g.stops[0], color: c }; });
-    colour('To', () => fx().gradientOverlay.to, (c) => { const g = fx().gradientOverlay; g.to = c; if (g.stops) g.stops[g.stops.length - 1] = { ...g.stops[g.stops.length - 1], color: c }; });
+    gradient('Gradient', () => ends(fx().gradientOverlay), (m) => keep(fx().gradientOverlay, m));
     choice('Blend mode', blends, () => fx().gradientOverlay.blend, (v) => { fx().gradientOverlay.blend = v as BlendMode; });
     slider('Opacity (%)', 0, 100, () => Math.round(fx().gradientOverlay.opacity * 100), (v) => { fx().gradientOverlay.opacity = v / 100; });
     turn('Angle (\u00b0)', -180, 180, () => fx().gradientOverlay.angle, (v) => { fx().gradientOverlay.angle = v; });

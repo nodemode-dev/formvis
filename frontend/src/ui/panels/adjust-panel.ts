@@ -12,6 +12,7 @@ import { Dialog, promptName } from '../dialogs';
 import { el, setHidden, setText } from '../dom';
 import { toast } from '../toast';
 import { angleRow, checkRow, colorRow, isAngleParam, selectRow, sliderRow } from './controls';
+import { GradientStrip, modelOf, stopsOf } from './gradient-strip';
 
 type Json = Record<string, unknown>;
 type Pt = { x: number; y: number };
@@ -30,7 +31,6 @@ const readPresets = (): Record<string, Record<string, Json>> => { try { return o
 const writePresets = (all: Record<string, Record<string, Json>>): void => { try { localStorage.setItem(PRESET_STORE, JSON.stringify(all)); } catch { /* storage is off; the preset lasts for this session only */ } };
 const cssVar = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const hexToUnit = (hex: string): Json => ({ red: parseInt(hex.slice(1, 3), 16) / 255, green: parseInt(hex.slice(3, 5), 16) / 255, blue: parseInt(hex.slice(5, 7), 16) / 255 });
-const unitToHex = (c: unknown): string => { const o = obj(c); return hexOf({ r: Math.round(num(o.red, 0) * 255), g: Math.round(num(o.green, 0) * 255), b: Math.round(num(o.blue, 0) * 255) }); };
 
 function curveTable(ch: number, points: Pt[]): Uint8ClampedArray {
   const ident = [{ x: 0, y: 0 }, { x: 255, y: 255 }];
@@ -829,55 +829,23 @@ export class AdjustPanel extends Dialog {
   private buildGradientMap(): Section {
     const node = el('<div class="cv-panel-section"></div>');
     const gm = (): Json => this.data.gradientMapSettings as Json;
-    type Stop = { at: number; red: number; green: number; blue: number };
+    type Stop = { at: number; red: number; green: number; blue: number; mid?: number };
     const hasStops = (): boolean => Array.isArray(gm().stops) && (gm().stops as unknown[]).length >= 2;
     const stops = (): Stop[] => {
       if (!hasStops()) gm().stops = [{ at: 0, ...obj(gm().shadows) }, { at: 1, ...obj(gm().highlights) }];
       return gm().stops as Stop[];
     };
-    const ends = (): [Stop, Stop] => { const s = stops().slice().sort((a, b) => a.at - b.at); return [s[0], s[s.length - 1]]; };
     const custom = (): void => { delete gm().preset; preset.set('custom'); };
-    const strip = el<HTMLCanvasElement>('<canvas class="cv-stop-strip" width="256" height="18" aria-label="Gradient"></canvas>');
-    const list = el('<div class="cv-stop-list"></div>');
-    const rows: Array<{ node: HTMLElement; pos: HTMLInputElement; col: HTMLInputElement; out: HTMLElement; del: HTMLButtonElement }> = [];
-    const drawStrip = (): void => {
-      const c = strip.getContext('2d');
-      if (!c) return;
-      const ramp = new Uint8ClampedArray(256 * 4);
-      for (let i = 0; i < 256; i++) ramp.set([i, i, i, 255], i * 4);
-      gradientMapKernel({ ...gm(), dither: false })(ramp);
-      const img = new ImageData(256, 1);
-      img.data.set(ramp);
-      c.putImageData(img, 0, 0);
-      for (let y = 1; y < 18; y++) c.drawImage(strip, 0, 0, 256, 1, 0, y, 256, 1);
-    };
-    const touch = (): void => { custom(); drawStrip(); this.changed(); };
-    const addRow = (): (typeof rows)[number] => {
-      const n = el('<div class="cv-stop-row"><input type="range" min="0" max="100" step="1" aria-label="Stop position"><span class="cv-note"></span><input class="cv-input cv-color" type="color" aria-label="Stop color"><button class="cv-btn" type="button" aria-label="Remove stop">x</button></div>');
-      const r = { node: n, pos: n.querySelector('input[type="range"]') as HTMLInputElement, col: n.querySelector('input[type="color"]') as HTMLInputElement, out: n.querySelector('span') as HTMLElement, del: n.querySelector('button') as HTMLButtonElement };
-      const idx = rows.length;
-      r.pos.addEventListener('input', () => { const s = stops()[idx]; if (!s) return; s.at = r.pos.valueAsNumber / 100; setText(r.out, `${r.pos.valueAsNumber}%`); touch(); });
-      r.pos.addEventListener('change', () => { stops().sort((a, b) => a.at - b.at); this.sections.get('gradientMap')?.sync(); touch(); });
-      r.col.addEventListener('input', () => { const s = stops()[idx]; if (!s) return; Object.assign(s, hexToUnit(r.col.value)); touch(); });
-      r.del.addEventListener('click', () => { const s = stops(); if (s.length <= 2) return; s.splice(idx, 1); this.sections.get('gradientMap')?.sync(); touch(); });
-      rows.push(r);
-      list.appendChild(n);
-      return r;
-    };
-    const addStop = el<HTMLButtonElement>('<button class="cv-btn" type="button">Add stop</button>');
-    addStop.addEventListener('click', () => {
-      const s = stops().slice().sort((a, b) => a.at - b.at);
-      if (s.length >= 64) { toast('A gradient takes up to 64 stops.'); return; }
-      let k = 0, gap = -1;
-      for (let i = 0; i + 1 < s.length; i++) if (s[i + 1].at - s[i].at > gap) { gap = s[i + 1].at - s[i].at; k = i; }
-      const a = s[k], b = s[k + 1];
-      gm().stops = [...s, { at: (a.at + b.at) / 2, red: (a.red + b.red) / 2, green: (a.green + b.green) / 2, blue: (a.blue + b.blue) / 2 }].sort((x, y) => x.at - y.at);
-      this.sections.get('gradientMap')?.sync();
-      touch();
-    });
-    const shadows = colorRow('Shadows', (hex) => { if (hasStops()) Object.assign(ends()[0], hexToUnit(hex)); gm().shadows = hexToUnit(hex); this.sections.get('gradientMap')?.sync(); touch(); });
-    const highlights = colorRow('Highlights', (hex) => { if (hasStops()) Object.assign(ends()[1], hexToUnit(hex)); gm().highlights = hexToUnit(hex); this.sections.get('gradientMap')?.sync(); touch(); });
-    const reversed = checkRow('Reverse', (v) => { gm().reversed = v; drawStrip(); this.changed(); });
+    const u8 = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 255);
+    const strip = new GradientStrip((m) => {
+      gm().stops = stopsOf(m).slice(0, 64).map((s) => ({ at: s.at, red: s.color.r / 255, green: s.color.g / 255, blue: s.color.b / 255, ...(s.mid !== undefined ? { mid: s.mid } : {}) }));
+      const list = gm().stops as Stop[];
+      gm().shadows = { red: list[0].red, green: list[0].green, blue: list[0].blue };
+      gm().highlights = { red: list[list.length - 1].red, green: list[list.length - 1].green, blue: list[list.length - 1].blue };
+      custom();
+      this.changed();
+    }, { opacity: false, label: 'Gradient' });
+    const reversed = checkRow('Reverse', (v) => { gm().reversed = v; this.changed(); });
     const dither = checkRow('Dither', (v) => { gm().dither = v; this.changed(); });
     const preset = selectRow('Preset', [['custom', 'Custom'], ...GRADIENT_PRESETS.map((p) => [p.id, p.label] as const)], (v) => {
       const p = GRADIENT_PRESETS.find((x) => x.id === v);
@@ -889,25 +857,14 @@ export class AdjustPanel extends Dialog {
       this.sections.get('gradientMap')?.sync();
       this.changed();
     });
-    node.append(preset.el, strip, shadows.el, highlights.el, list, addStop, reversed.el, dither.el);
+    node.append(preset.el, strip.el, reversed.el, dither.el);
     const reset = (): void => { this.data.gradientMapSettings = { shadows: { red: 0, green: 0, blue: 0 }, highlights: { red: 1, green: 1, blue: 1 }, reversed: false, dither: false }; };
     return { node, reset, sync: () => {
-      const has = hasStops(), s = has ? (gm().stops as Stop[]) : [], [lo, hi] = has ? ends() : [null, null];
-      shadows.set(lo ? unitToHex(lo) : unitToHex(gm().shadows));
-      highlights.set(hi ? unitToHex(hi) : unitToHex(gm().highlights));
+      const has = hasStops(), s = stops();
       reversed.set(gm().reversed === true);
       dither.set(gm().dither === true);
       preset.set(has && typeof gm().preset === 'string' && gm().preset ? String(gm().preset) : 'custom');
-      while (rows.length < s.length) addRow();
-      rows.forEach((r, i) => {
-        setHidden(r.node, i >= s.length);
-        if (i >= s.length) return;
-        r.pos.value = String(Math.round(s[i].at * 100));
-        setText(r.out, `${Math.round(s[i].at * 100)}%`);
-        if (document.activeElement !== r.col) r.col.value = unitToHex(s[i]);
-        r.del.disabled = s.length <= 2;
-      });
-      drawStrip();
+      strip.set(modelOf(s.map((x) => ({ at: x.at, color: { r: u8(x.red), g: u8(x.green), b: u8(x.blue) }, ...(typeof x.mid === 'number' ? { mid: x.mid } : {}) }))));
     } };
   }
 

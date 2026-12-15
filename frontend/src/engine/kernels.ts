@@ -1,5 +1,6 @@
 import { clamp, type Adjustment } from './types';
 import { isParamKind, paramKernel } from './adjust-params';
+import { midCurve } from './gradients';
 import type { Chains, Stage } from './transfer-pow';
 import { wasmAntialias, wasmEnhanceEdge, wasmGradientRamp, wasmInvert, wasmLut, wasmSensitivity, wasmWand } from './wasm-kernels';
 
@@ -145,14 +146,14 @@ export function gradientMapKernel(settings: unknown): Kernel {
   const shadows = rgb(r.shadows, 0), highlights = rgb(r.highlights, 1);
   const [from, to] = r.reversed === true ? [highlights, shadows] : [shadows, highlights];
   const ramp = new Float32Array(256 * 3), dither = r.dither === true;
-  const stops = Array.isArray(r.stops) ? r.stops.map((s) => ({ at: clamp(finite(record(s).at, 0), 0, 1), c: rgb(s, 0) })).sort((a, b) => a.at - b.at) : [];
+  const stops = Array.isArray(r.stops) ? r.stops.map((s) => ({ at: clamp(finite(record(s).at, 0), 0, 1), c: rgb(s, 0), mid: typeof record(s).mid === 'number' ? (record(s).mid as number) : undefined })).sort((a, b) => a.at - b.at) : [];
   if (stops.length >= 2) {
-    const list = r.reversed === true ? stops.map((s) => ({ at: 1 - s.at, c: s.c })).reverse() : stops;
+    const list = r.reversed === true ? stops.map((s, i, all) => ({ at: 1 - s.at, c: s.c, mid: all[i - 1]?.mid === undefined ? undefined : 1 - (all[i - 1].mid as number) })).reverse() : stops;
     for (let level = 0; level < 256; level++) {
       const t = level / 255;
       let k = 1;
       while (k < list.length - 1 && list[k].at < t) k++;
-      const a = list[k - 1], b = list[k], f = b.at > a.at ? clamp((t - a.at) / (b.at - a.at), 0, 1) : 1;
+      const a = list[k - 1], b = list[k], f = b.at > a.at ? midCurve(clamp((t - a.at) / (b.at - a.at), 0, 1), a.mid) : 1;
       for (let c = 0; c < 3; c++) ramp[level * 3 + c] = dither ? 255 * clamp(a.c[c] + (b.c[c] - a.c[c]) * f, 0, 1) : Math.round(255 * clamp(a.c[c] + (b.c[c] - a.c[c]) * f, 0, 1));
     }
   } else for (let level = 0; level < 256; level++) {
