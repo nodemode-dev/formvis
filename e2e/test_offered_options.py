@@ -108,7 +108,7 @@ OUTSIDE = {"patterns-export", "panorama-apply-view", "video-restore-frame", "vid
            "clear-slices", "convert-point-text", "delete-hidden", "rasterize-fill", "smart-reveal-linked", "transform-again", "video-duplicate-frame", "video-rasterize",   # slices, point text, a hidden layer, a fill layer and a linked smart object are each made by their own dialog or tool; the rest follow a transform or a video
            "trap", "warp-split-cross",                       # CMYK reached through the Mode dialog and its engine round trip; a warp grid whose cross split depends on a drag (its siblings warp-split-h, -v and warp-remove-split do run)
            "recent-heading", *(f"recent-{i}" for i in range(40)), "clear-recent", "send-host", "update-linked", "relink", "embed-linked", "assemble-tiles",   # one row per recent file, up to the longest Recent list
-           "custom-title-bar", "menus-in-window", "check-for-updates",   # need the desktop window (its caption buttons, a Mac menu bar, the updater)
+           "custom-title-bar", "check-for-updates",   # need the desktop window (the desktop's title bar on Linux, the updater)
            "simulate-gpu-loss", "copy-frame-trace",                      # need a GPU display that has drawn frames; the software adapter here falls back to the CPU
            "save-history-log", "clear-history-log",                      # need Preferences > History Log on before the page loads, then steps made
            "delete-workspace",                                           # a custom workspace is named through the New Workspace dialog

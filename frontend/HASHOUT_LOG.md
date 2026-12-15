@@ -136,7 +136,8 @@ app.ts:
   const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => stored('formvis.customTitleBar') === '1');
 ```
 
-- Verified: `npx tsc --noEmit` and `npm run build` pass. Not run: the vitest, backend and browser suites (the sprint's brief forbids running or writing tests here), the throttled browser verification of `references/verification.md` (no display), `./formvis agents sync --check` with a window catalogue. The e2e desktop test `e2e/desktop/test_linux_desktop_shell.py` toggles `custom-title-bar` expecting the old opt-in meaning and will need its expectation turned round.
+- Verified: `npx tsc --noEmit` and `npm run build` pass. Not run: the browser suites (no display), the throttled browser verification of `references/verification.md`, `./formvis agents sync --check` with a window catalogue.
+- Updated test expectations (contract C4, round two): `e2e/desktop/test_linux_desktop_shell.py` now expects the caption buttons by default on Linux, hidden after `custom-title-bar` (Use the Desktop's Title Bar) and back after a second run, and starts its Close test with `formvis.desktopTitleBar` at 0 in place of `formvis.customTitleBar` at 1; `e2e/test_offered_options.py` no longer lists the removed `menus-in-window`.
 
 ## Release 2.14.0 · _v2.14.0 (version sites)
 
