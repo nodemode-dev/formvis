@@ -48,7 +48,7 @@
     <td width="25%" valign="top"><h3>Layered</h3>Stack photos in folders, mask and clip them, and blend with 27 blend modes. History keeps 100 steps.</td>
     <td width="25%" valign="top"><h3>Non-destructive</h3>Adjustment layers, layer styles and smart objects stay editable, and layered PSD and PSB files open and save.</td>
     <td width="25%" valign="top"><h3>Local AI</h3>Krea 2 Turbo, FLUX.2 klein, LaMa and Real-ESRGAN run on this computer, with no key and no cost.</td>
-    <td width="25%" valign="top"><h3>Agent-ready</h3>The same command catalogue drives the window, a command line and an MCP server for Claude Code, Codex, Cursor, Antigravity and Grok.</td>
+    <td width="25%" valign="top"><h3>Agent-ready</h3>The same command catalogue drives the window, a command line and an MCP server for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity.</td>
   </tr>
 </table>
 
@@ -90,10 +90,10 @@ The window, the command line and the MCP server call the same command catalogue,
 ```sh
 ./formvis cli list                     # every command of the open window
 ./formvis cli describe adjust.apply    # what a command takes, with its parameters
-./formvis mcp                          # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Grok
+./formvis mcp                          # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
 ```
 
-`.mcp.json` (read by Claude Code and Grok), `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. In the window, the terminal dock runs Claude Code, Codex, Cursor, Antigravity and Grok in tabs, and installs any that are missing with one click. See [`AGENTS.md`](AGENTS.md).
+`.mcp.json` (read by Claude Code and Grok Build), `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. In the window, the terminal dock runs Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama in tabs, installs any that are missing with one click, and has a Providers tab for the language model provider in use. See [`AGENTS.md`](AGENTS.md).
 
 ## Extensions
 

@@ -117,7 +117,7 @@ async def stop(body: StopBody, request: Request) -> dict:
 
 
 class InstallBody(BaseModel):
-    kind: Literal["claude", "codex", "cursor", "antigravity", "grok"]
+    kind: Literal["claude", "codex", "cursor", "antigravity", "grok", "opencode", "ollama"]
     cols: int = Field(100, ge=10, le=500)
     rows: int = Field(30, ge=4, le=200)
 

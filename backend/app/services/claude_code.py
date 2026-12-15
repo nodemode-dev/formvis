@@ -19,7 +19,16 @@ from app.services import agent_lookup, agents, terminal
 
 log = logging.getLogger("formvis.claude_code")
 KEEP_ENV = agent_lookup.KEEP_ENV
-OVERRIDES = {"claude": ("FORMVIS_CLAUDE_BIN",), "codex": ("FORMVIS_CODEX_BIN",), "cursor": ("FORMVIS_CURSOR_BIN",), "antigravity": ("FORMVIS_ANTIGRAVITY_BIN",), "grok": ("FORMVIS_GROK_BIN",)}
+OVERRIDES = {"claude": ("FORMVIS_CLAUDE_BIN",), "codex": ("FORMVIS_CODEX_BIN",), "cursor": ("FORMVIS_CURSOR_BIN",), "antigravity": ("FORMVIS_ANTIGRAVITY_BIN",), "grok": ("FORMVIS_GROK_BIN",),
+             "opencode": ("FORMVIS_OPENCODE_BIN",), "ollama": ("FORMVIS_OLLAMA_BIN",)}
+# Contract C3: OpenCode and Ollama join the family's finder, and Grok is shown as Grok Build, from here at run time, so the
+# shared finder (agent_lookup.py) stays as the family ships it.
+agent_lookup.register("grok", "Grok Build", **{k: v for k, v in agent_lookup.PROGRAMS["grok"].items() if k != "title"})
+agent_lookup.register("opencode", "OpenCode", ("opencode",), setting="opencodeBin", install="curl -fsSL https://opencode.ai/install | bash",
+                      install_windows="npm install -g opencode-ai", home=(".opencode/bin",), windows=("home:.opencode/bin", "roaming:npm"))
+agent_lookup.register("ollama", "Ollama", ("ollama",), setting="ollamaBin", install="curl -fsSL https://ollama.com/install.sh | sh",
+                      install_windows="irm https://ollama.com/install.ps1 | iex", windows=("local:Programs/Ollama",),
+                      mac_files=("Ollama.app/Contents/Resources/ollama",))
 SHELL_WAIT = 10.0
 CHECK_WAIT = 15.0
 OTHERWISE = ""

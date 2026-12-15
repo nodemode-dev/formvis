@@ -15,6 +15,20 @@ README.md:  <img alt="version 2.14.0" src="https://img.shields.io/badge/version-
 README.md:  <img alt="Status: Live - v2.14.0" src="https://img.shields.io/badge/status-Live%20--%20v2.14.0-2ea043?style=flat-square">
 ```
 
+## Contract C3: OpenCode, Ollama, Grok Build and the providers entry in the dock · _v2.15.0 (dock-adapter.ts Extra, EXTRA, NAMES, providersTab, ownWords, formvisDock strings, tabs, agentStatus; app.ts agent.install.*, ENGINE_ONLY; automation/command-meta.ts)
+
+- Kind: feature · logged 2026-12-15 · contract C3. The hash-locked dock module (frontend/src/dock, 2.3.1) is unchanged: the new programs are named from formvis's side. An unknown kind's label goes through `t(kind.id, ...)`, so `ownWords` answers `opencode` and `ollama` with OpenCode and Ollama; the module's `grok` string is overridden to Grok Build; the tour sentences that list the programs are overridden to name all six (English only until the language tables catch up).
+- `tabs().builtin` is chat, shell, claude, codex, opencode, grok, cursor, antigravity, ollama, and `own` holds the providers entry: a Providers tab that says which provider row is in use (from `/api/llm/status`) and opens Preferences on Plugins, where the Prompts group keeps the rows. Its pane is built once on mount and only its text changes.
+- `agentStatus` passes each extra program's finder sentence as its note in one loop over `EXTRA`. Removed, quoted in full:
+
+```ts
+    tabs: () => ({ builtin: ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
+      const more = now.agents as { antigravity?: DockProgramStatus & Told; grok?: DockProgramStatus & Told } | undefined;
+      return { ...(now.agents ?? {}), ...(more?.antigravity ? { antigravity: noted(more.antigravity) } : {}), ...(more?.grok ? { grok: noted(more.grok) } : {}), claude: { installed: now.installed === true, version: now.version ?? null, install: now.install ?? '', signedIn: now.signedIn ?? null } };
+```
+
+- The Window commands gain `agent.install.opencode` and `agent.install.ollama` (both engine-only), and Install Grok reads Install Grok Build. A missing program's "Not found" heading is not drawn: the module lists missing programs with their Install buttons in More agents and has no heading to show, which the round accepts.
+
 ## Shared controls: the angle wheel, the range bar, the gradient strip, thumbnails · _v2.15.0 (ui/panels/controls.ts angleControl, angleRow, isAngleParam, rangeControl, rangeRow, selectRow thumb; ui/panels/gradient-strip.ts; ui/panels/thumbs.ts; ui/dropdown.ts enhanceSelect thumb)
 
 - Kind: feature · logged 2026-12-15 · issue #59. One control per kind of value, so the reference's behaviour lands everywhere at once in formvis's own look (tokens, `.cv-field` rows, no copied styling).

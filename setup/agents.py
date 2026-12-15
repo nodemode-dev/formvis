@@ -170,7 +170,7 @@ def tool_map() -> str:
 
 MANIFEST = ROOT / "agents" / "manifest.json"
 APP = "formvis"   # the file name of formvis's entry in formcompiler apps/
-DOCK = {"present": True, "positions": ["bottom", "right"], "tabs": ["chat", "shell", "claude", "codex", "cursor", "antigravity", "grok", "agent"]}   # frontend/src/dock/dock.ts with dock-adapter.ts tabs: the bottom band or the right column, Chat, a tab per engine PTY by kind (codex, cursor, antigravity and grok when found), Claude's read-only commands
+DOCK = {"present": True, "positions": ["bottom", "right"], "tabs": ["chat", "shell", "claude", "codex", "opencode", "grok", "cursor", "antigravity", "ollama", "providers", "agent"]}   # frontend/src/dock/dock.ts with dock-adapter.ts tabs: the bottom band or the right column, Chat, a tab per engine PTY by kind (codex, opencode, grok as Grok Build, cursor, antigravity and ollama when found), the providers entry (C3), Claude's read-only commands
 DOCK_DIR = ROOT / "frontend" / "src" / "dock"
 DOCK_MANIFEST = DOCK_DIR / "MANIFEST.json"
 DOCK_VERSION = "2.3.1"

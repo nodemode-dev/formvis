@@ -18,12 +18,14 @@ The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and
 - FormVis for Android 14 and later (64-bit Arm): tablets, Samsung DeX and Chromebooks with the desktop layout on a wide window with a keyboard and mouse, touch sizes on a tablet, and a phone layout. It is the same window and engine as the desktop app; pictures open from other apps and exports go through Android's save sheet. The local models, OpenCV's panorama and raw development, camera raw, CMYK PSD, multi-part OpenEXR and HEIC say they are not available on Android.
 - Preferences > Plugins > Language model offers ready-made providers (OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio) beside your own OpenAI-compatible service. Your saved models move across as they are.
 - Windows and Linux: the window resizes from any edge or corner while formvis draws its own title bar.
+- The terminal dock runs OpenCode and Ollama too, with Install buttons and Window commands for both, and a Providers tab that shows the language model provider in use and opens it in Preferences. An OpenCode tab is connected to formvis over MCP like the others; an Ollama tab runs the model chosen for Ollama in Preferences, and with Ollama not installed the dock says when a server answers at its address.
 
 ### Changed
 
 - The Layer > New Adjustment Layer submenu reads Hue/Saturation..., Levels... and so on, and a new adjustment or fill layer opens Properties instead of a dialog.
 - Windows and Linux: formvis's own title bar with the menus is the default. On Linux, View > Use the Desktop's Title Bar gives the window back to your desktop, with the menus in a row under its title bar.
 - macOS: the menus are always in the macOS menu bar; the Menus in Window option is gone.
+- Grok is shown as Grok Build, xAI's name for the program, in the dock and its Install command.
 - A Stroke effect's gradient keeps every stop and its midpoints, and Gradient Overlay and fill midpoints are kept through PSD files.
 
 ## 2.14.0 · 2026-12-14
