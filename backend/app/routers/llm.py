@@ -32,13 +32,13 @@ def settings(base_url: str = Form(...), model: str = Form(...), key: str | None 
 
 
 @router.post("/rows")
-def add_row(name: str = Form(""), base_url: str = Form(...), model: str = Form(...), vision: bool = Form(False), key: str | None = Form(None)) -> dict:
-    return _run(llm.save_row, None, name, base_url, model, vision, key, False)
+def add_row(name: str = Form(""), base_url: str = Form(""), model: str = Form(...), vision: bool = Form(False), key: str | None = Form(None), preset: str = Form("")) -> dict:
+    return _run(llm.save_row, None, name, base_url, model, vision, key, False, preset)
 
 
 @router.put("/rows/{row_id}")
-def change_row(row_id: str, name: str = Form(""), base_url: str = Form(...), model: str = Form(...), vision: bool = Form(False), key: str | None = Form(None), forget_key: bool = Form(False)) -> dict:
-    return _run(llm.save_row, row_id, name, base_url, model, vision, key, forget_key)
+def change_row(row_id: str, name: str = Form(""), base_url: str = Form(""), model: str = Form(...), vision: bool = Form(False), key: str | None = Form(None), forget_key: bool = Form(False), preset: str = Form("")) -> dict:
+    return _run(llm.save_row, row_id, name, base_url, model, vision, key, forget_key, preset)
 
 
 @router.post("/rows/{row_id}/use")
