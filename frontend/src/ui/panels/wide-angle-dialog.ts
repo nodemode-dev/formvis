@@ -2,7 +2,7 @@ import type { Engine } from '../../engine';
 import { fitLens, levelRotation, wideAngle, wideIsIdentity, type Constraint, type LensModel, type Orientation, type WideSettings } from '../../engine/wide-angle';
 import { Dialog } from '../dialogs';
 import { el, setText } from '../dom';
-import { selectRow, sliderRow } from './controls';
+import { angleRow, selectRow, sliderRow } from './controls';
 
 const VIEW_W = 400, VIEW_H = 250;
 
@@ -24,7 +24,7 @@ export class WideAngleDialog extends Dialog {
   private readonly focalRow = sliderRow('Focal length (mm)', 4, 50, 0.5, (v) => { this.lensMm = v; this.fromLens(); });
   private readonly cropRow = sliderRow('Crop factor', 0.5, 6, 0.1, (v) => { this.crop = v; this.fromLens(); });
   private readonly scale = sliderRow('Scale (%)', 50, 200, 1, (v) => { this.s.scale = v / 100; this.schedule(); });
-  private readonly rotation = sliderRow('Rotation (degrees)', -45, 45, 0.1, (v) => { this.s.rotation = v; this.schedule(); });
+  private readonly rotation = angleRow('Rotation (degrees)', -45, 45, (v) => { this.s.rotation = v; this.schedule(); }, { step: 0.1 });
   private readonly model = selectRow('Correction', [['auto', 'Auto'], ['fisheye', 'Fisheye'], ['equisolid', 'Equisolid fisheye'], ['stereographic', 'Stereographic'], ['perspective', 'Perspective'], ['fullSpherical', 'Full Spherical']], (v) => { this.s = { ...this.s, model: v as LensModel, pick: undefined }; this.syncRows(); this.schedule(); });
   private readonly orient = selectRow('Constraint line', [['free', 'Free (straight)'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']], (v) => { const l = this.lines[this.lines.length - 1]; l.orient = v as Orientation; this.drawView(); });
   private readonly tiltX = sliderRow('Tilt up and down (degrees)', -60, 60, 0.1, (v) => { this.s.tiltX = v; this.schedule(); });

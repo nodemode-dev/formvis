@@ -169,6 +169,23 @@
 .cv-slider-ctl { display: grid; grid-template-columns: minmax(0, 1fr) 72px; align-items: center; gap: var(--space-2); }
 .cv-slider-ctl input[type="range"] { width: 100%; accent-color: var(--accent-color); margin: 0; }
 .cv-slider-ctl .cv-num { width: 100%; height: var(--ctl-md); }
+.cv-angle-ctl { display: flex; align-items: center; gap: var(--space-2); }
+.cv-angle-ctl .cv-num { width: 72px; height: var(--ctl-md); }
+.cv-angle-wheel { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-light); background: var(--bg-input); cursor: grab; touch-action: none; }
+.cv-angle-wheel:focus-visible { outline: 2px solid var(--accent-color-dim); outline-offset: 1px; }
+.cv-angle-wheel::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--text-primary); }
+.cv-angle-hand { position: absolute; left: 50%; top: 50%; width: 46%; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--accent-color); transform-origin: 0 50%; transform: rotate(var(--cv-angle, 0deg)); }
+.cv-range-ctl { display: grid; gap: 2px; min-width: 0; }
+.cv-range-bar { height: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--cv-ramp); }
+.cv-range-track { position: relative; height: 12px; margin: 0 1px; touch-action: none; cursor: ew-resize; }
+.cv-range-handle { position: absolute; top: 0; left: calc(var(--at, 0) * 100%); width: 12px; height: 11px; margin-left: -6px; background: var(--text-primary); clip-path: polygon(50% 0, 100% 100%, 0 100%); cursor: ew-resize; }
+.cv-range-handle.is-mid { background: var(--text-muted); }
+.cv-range-handle.is-split { width: 6px; margin-left: 0; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+.cv-range-handle.is-split.is-left { margin-left: -6px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.cv-range-handle:focus-visible { outline: none; background: var(--accent-color); }
+.cv-range-nums { display: flex; justify-content: space-between; gap: var(--space-2); }
+.cv-range-nums:empty { display: none; }
+.cv-range-nums .cv-num { width: 64px; height: var(--ctl-sm, var(--ctl-md)); }
 .cv-field > span.cv-scrub, span.cv-scrubnum { cursor: ew-resize; touch-action: none; user-select: none; }
 .cv-numpop { position: fixed; z-index: var(--z-context); height: 22px; padding: 0 var(--space-3); display: flex; align-items: center; border: 1px solid var(--border-color, var(--surface-2)); border-radius: var(--radius); background: var(--bg-secondary); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .cv-numpop[hidden] { display: none; }

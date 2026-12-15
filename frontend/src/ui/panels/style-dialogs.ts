@@ -1,14 +1,14 @@
 import { DEFAULT_GLOBAL_LIGHT, clamp, type Engine } from '../../engine';
 import { Dialog } from '../dialogs';
-import { numberRow } from './controls';
+import { angleRow, numberRow } from './controls';
 
 const enterTo = (input: HTMLInputElement, run: () => void): void => input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
 const read = (r: { input: HTMLInputElement }, lo: number, hi: number, d: number): number => { const n = Number(r.input.value); return Number.isFinite(n) ? clamp(Math.round(n), lo, hi) : d; };
 
 /** Layer > Layer Style > Global Light: the document's one light, for every effect that uses it. */
 export class GlobalLightDialog extends Dialog {
-  private readonly angle = numberRow('Angle (°)', -180, 180, 1, () => undefined);
-  private readonly altitude = numberRow('Altitude (°)', 0, 90, 1, () => undefined);
+  private readonly angle = angleRow('Angle (°)', -180, 180, () => undefined);
+  private readonly altitude = angleRow('Altitude (°)', 0, 90, () => undefined);
 
   constructor(private readonly engine: Engine) {
     super('Global Light', 320);

@@ -14,6 +14,7 @@ import { allBrushPresets, brushGroupOf, importedBrushPresets, type BrushPreset }
 import { importAbr, moveBrushPreset, renameBrushGroup, renameImportedBrush, saveBrushPreset, updateBrushPreset } from '../io/brush-library';
 import { promptName } from './dialogs';
 import { adjustSection } from './adjust-props';
+import { angleControl } from './panels/controls';
 
 /** The Properties column (Phase 21, UI_SPEC.md sections 5 and 6, the target's s20): Properties (the active layer's
  *  placement: W, X, H, Y, with a link that keeps the aspect), Brushes (the tip, Size and Hardness, a stroke preview, and
@@ -442,7 +443,11 @@ export class PropertiesColumn {
     const settings = el('<div class="cv-brushes cv-brush-shape"></div>');
     const shape = (patch: Partial<typeof e.brushShape>): void => { e.brushShape = { ...e.brushShape, ...patch }; e.emit('options', null); };
     sliderRow('Spacing', '%', 1, 1000, () => e.brushShape.spacing ?? 25, (v) => shape({ spacing: Math.round(v) }), (v) => (Math.log(v) / LOG) * 1000, (s) => Math.exp((s / 1000) * LOG), settings);
-    sliderRow('Angle', '°', -180, 180, () => e.brushShape.angle, (v) => shape({ angle: Math.round(v) }), (v) => ((v + 180) / 360) * 1000, (s) => (s / 1000) * 360 - 180, settings);
+    const turn = angleControl(-180, 180, (v) => shape({ angle: Math.round(v) }), 1, 'Angle');
+    const turnRow = el('<div class="cv-brush-row"><div class="cv-brush-row-head"><span>Angle:</span></div></div>');
+    turnRow.appendChild(turn.el);
+    settings.appendChild(turnRow);
+    setters.push(() => turn.set(e.brushShape.angle));
     sliderRow('Roundness', '%', 1, 100, () => e.brushShape.roundness, (v) => shape({ roundness: Math.round(v) }), (v) => v * 10, (s) => s / 10, settings);
     const more = el<HTMLButtonElement>(`<button class="cv-btn cv-brush-more" type="button">${icon('sliders', 14)}<span>All brush settings...</span></button>`);
     more.addEventListener('click', () => run('brush-settings'));

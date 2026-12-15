@@ -1,7 +1,7 @@
 import type { Engine } from '../../engine';
 import { Dialog } from '../dialogs';
 import { el, q, setText } from '../dom';
-import { checkRow, numberRow, selectRow } from './controls';
+import { angleRow, checkRow, selectRow } from './controls';
 
 const enterTo = (input: HTMLInputElement, run: () => void): void => input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
 
@@ -9,7 +9,7 @@ const enterTo = (input: HTMLInputElement, run: () => void): void => input.addEve
  *  the canvas by it as one step. The last angle and direction are offered again. */
 export class ArbitraryRotationDialog extends Dialog {
   private last = { angle: 0, dir: 'cw' };
-  private readonly angle = numberRow('Angle (degrees)', -359.99, 359.99, 0.01, () => undefined);
+  private readonly angle = angleRow('Angle (degrees)', -359.99, 359.99, () => undefined, { step: 0.01 });
   private readonly dir = selectRow('Direction', [['cw', 'Clockwise'], ['ccw', 'Counter Clockwise']], () => undefined);
   private readonly interp = selectRow('Interpolation', [['high', 'High quality'], ['smooth', 'Smooth'], ['nearest', 'Nearest']], () => undefined);
 

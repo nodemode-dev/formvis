@@ -3,7 +3,7 @@ import type { P2, Quad } from '../../engine/perspective';
 import { connectedQuad, estimateFocal, makePlane, pasteInPerspective, rectFor, stampInPerspective, toImage, toPlane, type PlaneMap, type PlaneRect } from '../../engine/vanishing';
 import { Dialog } from '../dialogs';
 import { el, setText } from '../dom';
-import { checkRow, selectRow, sliderRow } from './controls';
+import { angleRow, checkRow, selectRow, sliderRow } from './controls';
 
 const PW = 720, PH = 480;
 type Tool = 'create' | 'edit' | 'paste' | 'stamp';
@@ -25,7 +25,7 @@ export class VanishingPointDialog extends Dialog {
   private edgeNext = 0;
   private readonly planeRow = selectRow('Plane', [], (v) => { this.pick(Number(v)); });
   private readonly edgeRow = selectRow('Hinge edge for connected planes', [['0', 'Right'], ['1', 'Bottom'], ['2', 'Left'], ['3', 'Top']], (v) => { this.setEdge(Number(v)); });
-  private readonly angleRow = sliderRow('Child angle (degrees)',-90, 90, 1, (v) => { this.setAngle(v); });
+  private readonly angleRow = angleRow('Child angle (degrees)', -90, 90, (v) => { this.setAngle(v); });
   private readonly depthRow = sliderRow('Child depth (% of plane width)', -100, 100, 1, (v) => { this.setDepth(v); });
   /** The focal length in pixels set by hand for the connected planes; null follows what the plane implies. */
   private focalPx: number | null = null;

@@ -11,7 +11,7 @@ import { ADJUST_PRESET_STORE as PRESET_STORE, GRADIENT_PRESETS, GRAIN_PRESETS, P
 import { Dialog, promptName } from '../dialogs';
 import { el, setHidden, setText } from '../dom';
 import { toast } from '../toast';
-import { checkRow, colorRow, selectRow, sliderRow } from './controls';
+import { angleRow, checkRow, colorRow, isAngleParam, selectRow, sliderRow } from './controls';
 
 type Json = Record<string, unknown>;
 type Pt = { x: number; y: number };
@@ -974,6 +974,7 @@ export class AdjustPanel extends Dialog {
       : null;
     const toHex = (c: unknown): string => { const o = obj(c); return hexOf({ r: num(o.r, 0), g: num(o.g, 0), b: num(o.b, 0) }); };
     const rows = spec.params.map((s) => {
+      if (s.kind === 'range' && isAngleParam(s.key, s.label)) { const r = angleRow(s.label, s.min, s.max, (v) => put(s.key, v), { def: s.def, step: s.step }); return { s, el: r.el, set: () => r.set(num(pv()[s.key], s.def)) }; }
       if (s.kind === 'range') { const r = sliderRow(s.label, s.min, s.max, s.step, (v) => put(s.key, v), { def: s.def }); return { s, el: r.el, set: () => r.set(num(pv()[s.key], s.def)) }; }
       if (s.kind === 'check') { const r = checkRow(s.label, (v) => put(s.key, v)); return { s, el: r.el, set: () => r.set(pv()[s.key] === true) }; }
       if (s.kind === 'select') {
