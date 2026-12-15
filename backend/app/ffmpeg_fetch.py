@@ -23,8 +23,14 @@ DOCUMENTS = ("LGPL-2.1.txt", "THIRD-PARTY-NOTICES.txt", "ffmpeg-licence.json")
 log = logging.getLogger(__name__)
 
 
+ANDROID = sys.platform == "android" or os.environ.get("FORMVIS_PLATFORM") == "android"
+LINKER = "/system/bin/linker64"
+
+
 def host_triple() -> str:
     arch = "aarch64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+    if ANDROID:
+        return f"{arch}-linux-android"
     if sys.platform == "darwin":
         return f"{arch}-apple-darwin"
     if os.name == "nt":
@@ -66,6 +72,13 @@ def _plain_names(where: Path) -> None:
                     os.link(tripled, plain)
                 except OSError:
                     shutil.copy2(tripled, plain)
+
+
+def runner(program: str) -> list[str]:
+    """The command that starts `program` on Android, which refuses to exec a file an app downloaded: the system's
+    loader with the downloaded program (formai-binaries' Android notes). Empty when it is not installed."""
+    path = folder() / _names(program)[1]
+    return [LINKER, str(path)] if path.is_file() else []
 
 
 def prefer() -> Path | None:
