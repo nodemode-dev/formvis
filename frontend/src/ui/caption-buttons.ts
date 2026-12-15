@@ -17,6 +17,7 @@ type Win = ReturnType<typeof import('@tauri-apps/api/window').getCurrentWindow>;
 
 export class CaptionButtons {
   private readonly box = document.createElement('div');
+  private readonly edges = document.createElement('div');
   private win: Promise<Win> | null = null;
   private on = false;
   private maximized = false;
@@ -29,6 +30,16 @@ export class CaptionButtons {
       `<button class="cv-caption-btn" type="button" data-cap="max" title="Maximize" aria-label="Maximize">${icon('capMax', 16)}</button>` +
       `<button class="cv-caption-btn is-close" type="button" data-cap="close" title="Close" aria-label="Close">${icon('close', 16)}</button>`;
     header.append(this.box);
+    // Resize edges on every side and corner of the frameless window (contract C4), shown only while the frame is off.
+    this.edges.className = 'cv-resize-edges';
+    this.edges.hidden = true;
+    for (const dir of ['North', 'South', 'East', 'West', 'NorthEast', 'NorthWest', 'SouthEast', 'SouthWest'] as const) {
+      const edge = document.createElement('div');
+      edge.className = `cv-resize-edge is-${dir.toLowerCase()}`;
+      edge.addEventListener('pointerdown', (e) => { if (e.button === 0 && !this.maximized) { e.preventDefault(); void this.use((w) => w.startResizeDragging(dir)); } });
+      this.edges.appendChild(edge);
+    }
+    document.body.appendChild(this.edges);
     if (wantsOverlayTitleBar()) {
       document.documentElement.classList.add('has-overlay-titlebar');
       for (const n of [header, ...header.querySelectorAll('.cv-tb-doc, .cv-tb-app, .cv-zoom, .cv-title-tools')]) n.setAttribute('data-tauri-drag-region', '');
@@ -51,6 +62,7 @@ export class CaptionButtons {
     if (want === this.on) return;
     this.on = want;
     setHidden(this.box, !want);
+    setHidden(this.edges, !want);
     setClass(document.documentElement, 'has-caption-buttons', want);
     void this.use((w) => w.setDecorations(!want)).then(() => this.look());
   }

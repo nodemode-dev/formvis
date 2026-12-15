@@ -935,6 +935,10 @@ fn main() {
                         let builder = builder
                             .title_bar_style(tauri::TitleBarStyle::Overlay)
                             .hidden_title(true);
+                        // Windows and Linux (contract C4): the page draws the title bar with the menus, so the window
+                        // opens without the system frame; Linux's "Use the Desktop's Title Bar" puts it back from the page.
+                        #[cfg(not(target_os = "macos"))]
+                        let builder = builder.decorations(false);
                         let builder = builder.on_page_load(|window, payload| {
                             ui_scale::apply(window.as_ref());
                             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
