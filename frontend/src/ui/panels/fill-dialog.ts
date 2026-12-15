@@ -4,6 +4,7 @@ import { Dialog } from '../dialogs';
 import { setHidden } from '../dom';
 import { toast } from '../toast';
 import { angleRow, checkRow, colorRow, selectRow, sliderRow, type Row } from './controls';
+import { patternThumb } from './thumbs';
 
 type Contents = 'fg' | 'bg' | 'color' | 'black' | 'gray' | 'white' | 'pattern' | 'contentAware' | 'history';
 const CONTENTS: ReadonlyArray<readonly [Contents, string]> = [
@@ -51,7 +52,7 @@ export class FillDialog extends Dialog {
     super('Fill', 380);
     this.contentsRow = selectRow('Contents', CONTENTS, (v) => { this.contents = v as Contents; this.sync(); });
     this.colorRowEl = colorRow('Color', (hex) => { this.color = { r: parseInt(hex.slice(1, 3), 16), g: parseInt(hex.slice(3, 5), 16), b: parseInt(hex.slice(5, 7), 16) }; });
-    this.patternRow = selectRow('Pattern', allPatterns().map((p) => [p.id, p.name] as const), (v) => { this.patternId = v; });
+    this.patternRow = selectRow('Pattern', allPatterns().map((p) => [p.id, p.name] as const), (v) => { this.patternId = v; }, undefined, patternThumb);
     this.scaleRow = sliderRow('Pattern scale (%)', 10, 500, 5, (v) => { this.patternScale = v; });
     this.angleRow = angleRow('Pattern angle', -180, 180, (v) => { this.patternAngle = v; });
     this.modeRow = selectRow('Mode', BLEND_MODES.map((m) => [m.id, m.label] as const), (v) => { this.blend = v as BlendMode; });

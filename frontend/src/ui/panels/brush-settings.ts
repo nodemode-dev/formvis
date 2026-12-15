@@ -8,6 +8,7 @@ import { t, tn } from '../i18n';
 import { icon } from '../icons';
 import { recalled, remembered } from '../prefs';
 import { checkRow, selectRow, sliderRow } from './controls';
+import { patternThumb } from './thumbs';
 import { NewBrushPresetDialog } from './new-brush-preset-dialog';
 import { pressureCurveRow } from './pressure-curve';
 
@@ -245,7 +246,7 @@ export class BrushSettingsDialog extends Dialog {
 
     heading('Texture', 'texture', 'texture', { get: () => s().texture.on, set: (v) => put({ texture: { ...s().texture, on: v, pattern: s().texture.pattern || allPatterns()[0]?.id || '' } }) });
     check('Protect Texture (keep it when a preset is chosen)', () => !!s().protectTexture, (v) => put({ protectTexture: v }));
-    const patternRow = selectRow('Pattern', allPatterns().map((p) => [p.id, p.name] as const), (v) => put({ texture: { ...s().texture, pattern: v } }));
+    const patternRow = selectRow('Pattern', allPatterns().map((p) => [p.id, p.name] as const), (v) => put({ texture: { ...s().texture, pattern: v } }), undefined, patternThumb);
     page.append(patternRow.el);
     this.rows.push({ el: patternRow.el, sync: () => {
       const list = allPatterns(), sel = patternRow.el.querySelector('select') as HTMLSelectElement;

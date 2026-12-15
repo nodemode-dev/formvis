@@ -1,6 +1,8 @@
 import { BLEND_MODES, CONTOURS, DEFAULT_GLOBAL_LIGHT, contourCurve, customContourId, customContourPoints, type ContourPoint, MAX_EXTRA, MULTI_EFFECTS, defaultEffects, effectsActive, effectsFromData, instances, withGlobalLight, type BevelContour, type BevelTexture, type BlendMode, type ContourId, type EffectExtras, type Engine, type GlobalLight, type LayerEffects, type MultiEffect, type RGB, allPatterns } from '../../engine';
 import { BLEND_IF_IDENTITY, type BlendIf, type GradientOverlayStop, type StrokeGradient } from '../../engine/types';
 import { GradientStrip, modelOf, stopsOf, type StripModel } from './gradient-strip';
+import { enhanceSelect } from '../dropdown';
+import { contourThumb, patternThumb } from './thumbs';
 import { Dialog } from '../dialogs';
 import { el, q, setClass, setText } from '../dom';
 import { onLanguage, t } from '../i18n';
@@ -85,7 +87,7 @@ export class LayerStyleDialog extends Dialog {
     const choice = (label: string, options: Array<[string, string]>, get: () => string, set: (v: string) => void): void => {
       const select = el<HTMLSelectElement>(`<select class="cv-input">${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`);
       const curved = options === contours;
-      const editor = curved ? this.contourEditor(get, (id) => { set(id); this.changed(); }) : null;
+      const editor = curved ? this.contourEditor(get, (id) => { set(id); this.changed(); select.value = 'custom'; }) : null;
       if (curved) this.contourMenu(select);
       select.addEventListener('change', () => {
         const v = select.value, shown = (): string => { const c = get(); return c.startsWith('custom:') ? 'custom' : c; };
@@ -99,6 +101,7 @@ export class LayerStyleDialog extends Dialog {
         set(v === 'custom' ? customContourId([{ x: 0, y: 0 }, { x: 0.5, y: 0.5 }, { x: 1, y: 1 }]) : v); editor?.sync(); this.changed();
       });
       this.field(label, select);
+      if (curved) enhanceSelect(select, { thumb: (v, g, w, h) => contourThumb(v === 'custom' ? get() : v.startsWith('lib:') ? contourLibrary[Number(v.slice(4))]?.id ?? 'linear' : v, g, w, h) });
       if (editor) this.field(`${label} curve`, editor.el);
       this.syncs.push(() => { const v = get(); select.value = v.startsWith('custom:') ? 'custom' : v; editor?.sync(); });
     };
@@ -256,6 +259,7 @@ export class LayerStyleDialog extends Dialog {
     const patternPick = el<HTMLSelectElement>('<select class="cv-input"></select>');
     patternPick.addEventListener('change', () => { fx().patternOverlay.pattern = patternPick.value; this.changed(); });
     this.field('Pattern', patternPick);
+    enhanceSelect(patternPick, { thumb: patternThumb });
     this.syncs.push(() => {
       // The list refreshes each time the dialog opens, since patterns can be defined meanwhile; a pattern this style
       // names but that is not here shows as missing.
@@ -317,6 +321,7 @@ export class LayerStyleDialog extends Dialog {
     const texturePick = el<HTMLSelectElement>('<select class="cv-input"></select>');
     texturePick.addEventListener('change', () => { bt().pattern = texturePick.value; this.changed(); });
     this.field('Texture pattern', texturePick);
+    enhanceSelect(texturePick, { thumb: patternThumb });
     this.syncs.push(() => {
       const want = fx().bevel.texture?.pattern ?? 'builtin:checker', list = allPatterns().map((p) => [p.id, p.name] as [string, string]);
       if (!list.some(([id]) => id === want)) list.push([want, 'Missing pattern']);

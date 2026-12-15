@@ -4,6 +4,8 @@ import { el, q, setChecked, setClass, setHidden, setText, setValue } from './dom
 import { icon } from './icons';
 import { onLanguage, t as tr } from './i18n';
 import { previewFont, warmFonts } from './fonts';
+import { enhanceSelect } from './dropdown';
+import { patternThumb } from './panels/thumbs';
 
 /** An options-bar label in the current language, its English kept in data-en for language changes (35.5d). */
 const labelEn = (s: HTMLElement, en: string): void => { s.dataset.en = en; setText(s, tr(en)); };
@@ -182,6 +184,7 @@ export class OptionsBar {
         box.addEventListener('change', () => spec.set(box.value));
         box.addEventListener('keydown', (e) => e.stopPropagation());
         if (spec.preview) facePicker(box, spec);
+        else if (spec.label === 'Pattern') enhanceSelect(box, { thumb: patternThumb });
         sync.push(() => {
           // A live list (presets added while the tool is active) is patched in place: same values keep their nodes.
           const list = spec.live?.();
