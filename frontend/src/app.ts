@@ -68,6 +68,7 @@ import { SaveCopyDialog } from './ui/panels/save-copy-dialog';
 import { CommandPalette } from './ui/command-palette';
 import { NoticesDialog } from './ui/notices-dialog';
 import { newFillContent } from './ui/adjust-props';
+import { androidSave, listenAndroid, onAndroid } from './io/android';
 import { HistoryPanel } from './ui/history';
 import { LayerCompsPanel } from './ui/layer-comps';
 import { StylesPanel } from './ui/styles-panel';
@@ -778,6 +779,12 @@ export function startApp(): void {
         if (!path) return false;
         try { const written = await api.writePath(path, blob); noteOutput(written); if (isDiskPath(path)) store('formvis.exportFolder', folderOf(path)); toast(`Saved ${written}`); fireEvent('export'); return true; } catch (err) { toast(message(err), 'error'); return false; }
       }
+    }
+    if (caps?.desktop && onAndroid()) {
+      // Android (contract C5): the engine writes the file into its own folder, then the system's save panel puts it where the person picks.
+      const written = await api.exportFile(blob, name), kept = await androidSave(written, name, blob.type.split(';')[0]);
+      if (!kept) return false;
+      toast(`Saved ${kept}`); fireEvent('export'); return true;
     }
     if (caps?.desktop) { const written = await api.exportFile(blob, name); noteOutput(written); toast(`Saved to ${written}`); fireEvent('export'); return true; }
     const pick = (window as unknown as { showSaveFilePicker?: (o: object) => Promise<{ name: string; createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }> }).showSaveFilePicker;
@@ -6752,6 +6759,7 @@ export function startApp(): void {
   if (import.meta.env.DEV) Object.assign((window as unknown as { formvis: object }).formvis, { errorLog, comfyDot, keepModified, finalSave, offerRecovery, setRecoveryDelay: (ms: number) => { recoveryDelay = ms; } });
 
   // The desktop shell hands the page the files the system opened formvis with (double-clicked, or a second launch) and
+  listenAndroid((paths) => { void openPaths(paths); });
   // the window's close and quit requests; the app exits only after every unsaved document is saved or discarded.
   if (hasPanels()) {
     // A system file dialog that has not come back after a while may never come (a failing desktop file portal): the

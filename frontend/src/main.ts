@@ -1,4 +1,5 @@
 import { bootScale } from './ui/ui-scale';
+import { applyPlatform } from './io/android';
 import { windowKeyReady } from './io/window-key';
 import { startApp } from './app';
 import { carryOver } from './io/legacy';
@@ -7,6 +8,7 @@ import { useNativeFilePicker } from './io/native-file-picker';
 import { startLanguage, startPageTranslator } from './ui/i18n';
 import { carryUiZoom } from './ui/prefs';
 
+applyPlatform();
 bootScale();
 void carryUiZoom();
 
