@@ -400,6 +400,9 @@
 .cv-props-quick .cv-btn { flex: 1 1 auto; min-width: 0; height: auto; min-height: var(--ctl-md); padding: var(--space-1); font-size: var(--fs-12); white-space: normal; line-height: 1.25; text-align: center; }
 .cv-props-adj { display: grid; gap: var(--space-3); }
 .cv-props-adj[hidden] { display: none; }
+.cv-props-adj > .cv-adj-docked { padding: 0 2px var(--space-2); overflow: visible; }
+.cv-adj-docked .cv-curves { width: 100%; height: auto; aspect-ratio: 1; }
+.cv-props-strip { align-items: start; }
 .cv-props-type { margin: 0 2px 8px; }
 .cv-props-type[hidden] { display: none; }
 .cv-props-faux .cv-faux { font-weight: 600; font-size: var(--fs-12); }

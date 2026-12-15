@@ -67,7 +67,7 @@ import { StrokeDialog } from './ui/panels/stroke-dialog';
 import { SaveCopyDialog } from './ui/panels/save-copy-dialog';
 import { CommandPalette } from './ui/command-palette';
 import { NoticesDialog } from './ui/notices-dialog';
-import { FillLayerDialog } from './ui/panels/fill-layer-dialog';
+import { newFillContent } from './ui/adjust-props';
 import { HistoryPanel } from './ui/history';
 import { LayerCompsPanel } from './ui/layer-comps';
 import { StylesPanel } from './ui/styles-panel';
@@ -599,7 +599,8 @@ export function startApp(): void {
   const relight = new RelightSession(engine, props.root, q(root, '.cv-stage'));
   // Relight's controls live in the Properties column, as the reference's side panel: a session opens the column
   // (shown and out of its strip) so they are always in view (1.86.1).
-  relight.onBegin = () => { if (stored('formvis.propsCol') === 'hidden') { store('formvis.propsCol', 'shown'); syncPropsCol(); } props.reveal(); };
+  const showProps = (): void => { if (stored('formvis.propsCol') === 'hidden') { store('formvis.propsCol', 'shown'); syncPropsCol(); } props.reveal(); };
+  relight.onBegin = showProps;
   relight.onEnd = () => props.conceal();
   // The Relight tool in the toolbar starts a session as the menus do (editing the lights of a Relight layer when one is
   // active); when it cannot start, the tool before it comes back.
@@ -3553,7 +3554,6 @@ export function startApp(): void {
     saveCopy: new SaveCopyDialog(engine, (n, layers, format, quality) => void (format === 'fvd' ? saveCopy(n, layers) : exportImage(format, quality / 100, n.replace(/[/\\:*?"<>|]/g, '-')))),
     palette: new CommandPalette(commands, () => menus, engine),
     notices: new NoticesDialog(),
-    fillLayer: new FillLayerDialog(engine),
     amount: new AmountDialog(engine),
     matting: new MattingDialog(engine),
     findLayers: new FindLayersDialog(engine),
@@ -6041,8 +6041,13 @@ export function startApp(): void {
     ...(['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'] as const).map((k) => ({ id: `align-${k}`, label: `Align ${{ left: 'Left Edges', hcenter: 'Horizontal Centers', right: 'Right Edges', top: 'Top Edges', vcenter: 'Vertical Centers', bottom: 'Bottom Edges' }[k]}`, enabled: () => !!layer(), run: () => engine.alignLayers(k) })),
     ...(['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom', 'hspace', 'vspace'] as const).map((k) => ({ id: `distribute-${k}`, label: `Distribute ${{ left: 'Left Edges', hcenter: 'Horizontal Centers', right: 'Right Edges', top: 'Top Edges', vcenter: 'Vertical Centers', bottom: 'Bottom Edges', hspace: 'Horizontal Spacing', vspace: 'Vertical Spacing' }[k]}`, enabled: () => (engine.current?.selectedIds.size ?? 0) > (engine.alignTo === 'auto' ? 2 : 1), run: () => engine.distributeLayers(k) })),
     ...ADJUSTMENT_KINDS.map((kind) => ({ id: `adj-${kind}`, label: `${ADJUSTMENT_LABELS[kind]}...`, keys: ADJUST_KEYS[kind], enabled: hasTargetPixels, run: () => dialogs.adjust.openForImage(kind) })),
-    ...ADJUSTMENT_KINDS.map((kind) => ({ id: `new-adj-${kind}`, label: `${ADJUSTMENT_LABELS[kind]}...`, enabled: has, run: () => { const id = engine.addAdjustmentLayer(kind); if (id) dialogs.adjust.openForLayer(id, true); } })),
-    { id: 'edit-adjustment', label: 'Edit Adjustment...', enabled: () => !!layer()?.adjustment && layer()?.adjustment?.kind !== 'filter', run: () => { const l = layer(); if (l?.adjustment) dialogs.adjust.openForLayer(l.id); } },
+    ...ADJUSTMENT_KINDS.map((kind) => ({ id: `new-adj-${kind}`, label: `${ADJUSTMENT_LABELS[kind]}...`, enabled: has, run: () => {
+      const id = engine.addAdjustmentLayer(kind);
+      if (!id) return;
+      showProps();
+      actions.record({ kind: 'adjustment', adj: kind, label: `New ${ADJUSTMENT_LABELS[kind]} Layer`, data: structuredClone(engine.current?.layer(id)?.adjustment?.data ?? {}) as Record<string, unknown>, layer: true });
+    } })),
+    { id: 'edit-adjustment', label: 'Edit Adjustment...', enabled: () => !!layer()?.adjustment && layer()?.adjustment?.kind !== 'filter', run: () => { if (layer()?.adjustment) showProps(); } },
     { id: 'new-filter-layer', label: 'New Filter Layer', enabled: has, params: { filter: { type: 'string', required: true, description: 'The id of any filter, such as gaussianBlur, motionBlur, addNoise, unsharpMask or a library filter like emboss or oilPaint.' }, settings: { type: 'object', description: 'The filter settings by key, as the Filter dialog names them (radius, angle, distance, amount); left out keys take their defaults.' } },
       run: (a) => {
         const kind = typeof a?.filter === 'string' ? a.filter : '';
@@ -6052,15 +6057,13 @@ export function startApp(): void {
       } },
     { id: 'set-filter-layer', label: 'Set Filter Layer', enabled: () => layer()?.adjustment?.kind === 'filter', params: { settings: { type: 'object', required: true, description: 'The filter settings to change by key; the other keys stay as they were.' } },
       run: (a) => ({ applied: !!a?.settings && typeof a.settings === 'object' && engine.setFilterLayerSettings(a.settings as Record<string, unknown>) }) },
-    { id: 'new-fill-solid', label: 'Solid Color...', enabled: has, run: () => dialogs.fillLayer.showNew('solid') },
-    { id: 'new-fill-gradient', label: 'Gradient...', enabled: has, run: () => dialogs.fillLayer.showNew('gradient') },
-    { id: 'new-fill-pattern', label: 'Pattern...', enabled: has, run: () => dialogs.fillLayer.showNew('pattern') },
+    ...(['solid', 'gradient', 'pattern'] as const).map((kind) => ({ id: `new-fill-${kind}`, label: { solid: 'Solid Color...', gradient: 'Gradient...', pattern: 'Pattern...' }[kind], enabled: has, run: () => { if (engine.newFillLayer(newFillContent(engine, kind))) showProps(); } })),
     { id: 'new-fill-adjustment', label: 'New Fill or Adjustment Layer', enabled: has, run: () => { const b = root.querySelector<HTMLElement>('.cv-layers [data-cmd="new-fill-adjustment"]'), r = b?.getBoundingClientRect(); fillMenu.openAt(r ? r.left : 40, r ? r.bottom : 40); } },
     { id: 'new-relight-layer', label: 'Relight Layer...', icon: 'relight', enabled: () => has() && !relight.editing, run: () => { void relight.begin(); } },
     { id: 'filter-relight', label: 'Relight...', icon: 'relight', enabled: () => has() && !relight.editing, run: () => { void relight.begin(); } },
     { id: 'filter-relight-fal', label: 'Relight with fal...', icon: 'relight', enabled: has, run: () => { void dialogs.falTask.show('relight'); } },
     { id: 'edit-relight', label: 'Edit Lighting...', icon: 'relight', enabled: () => !!layer()?.relight && !relight.editing, run: () => { const l = layer(); if (l?.relight) void relight.begin(l.id); } },
-    { id: 'layer-content-options', label: 'Layer Content Options...', enabled: () => !!layer()?.adjustment || !!layer()?.fillContent || !!layer()?.relight || !!layer()?.vector || !!layer()?.text || !!layer()?.smart, run: () => { const l = layer(); if (l?.fillContent) dialogs.fillLayer.showEdit(l.id); else if (l?.adjustment) { if (l.adjustment.kind === 'filter') editFilterLayer(l.id); else dialogs.adjust.openForLayer(l.id); } else if (l?.relight) void relight.begin(l.id); else if (l?.vector) dialogs.shapeStyle.show(); else if (l?.text) document.dispatchEvent(new CustomEvent('cv:type', { detail: { layerId: l.id } })); else if (l?.smart) engine.editContents(); } },
+    { id: 'layer-content-options', label: 'Layer Content Options...', enabled: () => !!layer()?.adjustment || !!layer()?.fillContent || !!layer()?.relight || !!layer()?.vector || !!layer()?.text || !!layer()?.smart, run: () => { const l = layer(); if (l?.fillContent) showProps(); else if (l?.adjustment) { if (l.adjustment.kind === 'filter') editFilterLayer(l.id); else showProps(); } else if (l?.relight) void relight.begin(l.id); else if (l?.vector) dialogs.shapeStyle.show(); else if (l?.text) document.dispatchEvent(new CustomEvent('cv:type', { detail: { layerId: l.id } })); else if (l?.smart) engine.editContents(); } },
     { id: 'film-leak', label: 'Light Leak...', enabled: () => !!engine.current, run: () => filmLayer.show('leak') },   // 1.51.6
     { id: 'film-frame', label: 'Frame...', enabled: () => !!engine.current, run: () => filmLayer.show('frame') },
     { id: 'film-apply-look', label: 'Apply Film Look', enabled: () => !!engine.current, params: { look: { type: 'string', description: 'A film look id (portrait400, vivid100, slide50, slide200, mono400, monoFine100, monoPush1600, cineTungsten500, cineDaylight250, faded); Portrait Negative 400 when left out.' }, strength: { type: 'number', min: 0, max: 100, description: 'How much of the look is mixed in, percent (100).' }, grain: { type: 'number', min: 0, max: 100, description: 'Grain, percent (40).' } }, run: async (a) => { const r = await packTool(engine, 'film_apply_look', { look: typeof a?.look === 'string' && a.look ? a.look : 'portrait400', ...(typeof a?.strength === 'number' ? { strength: a.strength } : {}), ...(typeof a?.grain === 'number' ? { grain: a.grain } : {}) }); if (r.isError) throw new Error(r.content[0].type === 'text' ? r.content[0].text : 'failed'); return r.structuredContent; } },
@@ -6334,7 +6337,7 @@ export function startApp(): void {
   root.addEventListener('cv:edit-contents', () => { commands.run('edit-contents'); });
   root.addEventListener('cv:shape-style', () => dialogs.shapeStyle.show());
   document.addEventListener('cv:create-shape', (e) => { const d = (e as CustomEvent<{ x: number; y: number }>).detail; if (d) dialogs.createShape.show({ x: d.x, y: d.y }); });
-  root.addEventListener('cv:fill-options', (e) => dialogs.fillLayer.showEdit((e as CustomEvent<string>).detail));
+  root.addEventListener('cv:fill-options', (e) => { const id = (e as CustomEvent<string>).detail; if (id && engine.current?.layer(id)) { engine.selectLayer(id); showProps(); } });
   root.addEventListener('cv:relight-edit', (e) => { void relight.begin((e as CustomEvent<string>).detail); });
   watchLinked(engine, (names) => toast(`Updated from changed file${names.length > 1 ? 's' : ''}: ${names.join(', ')}.`));
   engine.smartFilterMargin = (kind, settings) => kind === 'liquify' || kind === 'wideangle' ? 0 : isWasmKind(kind) ? wasmPlugins.get(wasmIdOf(kind))?.manifest.reach ?? 0 : filterMargin(kind as FilterKind,{ ...defaultFilterSettings(), ...(settings as Partial<FilterPanelSettings>) });
@@ -6371,7 +6374,7 @@ export function startApp(): void {
     const id = (e as CustomEvent<string>).detail;
     if (typeof id !== 'string') return;
     if (engine.current?.doc.layers.find((x) => x.id === id)?.adjustment?.kind === 'filter') editFilterLayer(id);
-    else dialogs.adjust.openForLayer(id);
+    else { engine.selectLayer(id); showProps(); }
   });
   function editFilterLayer(id: string): void {
     const l = engine.current?.doc.layers.find((x) => x.id === id), data = l?.adjustment?.kind === 'filter' ? l.adjustment.data : null;

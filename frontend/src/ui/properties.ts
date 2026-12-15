@@ -14,7 +14,7 @@ import { PanelGroup } from './panel-group';
 import { allBrushPresets, brushGroupOf, importedBrushPresets, type BrushPreset } from '../engine/brush-dynamics';
 import { importAbr, moveBrushPreset, renameBrushGroup, renameImportedBrush, saveBrushPreset, updateBrushPreset } from '../io/brush-library';
 import { promptName } from './dialogs';
-import { adjustSection } from './adjust-props';
+import { adjustSection, fillSection } from './adjust-props';
 import { angleControl } from './panels/controls';
 
 /** The Properties column (Phase 21, UI_SPEC.md sections 5 and 6, the target's s20): Properties (the active layer's
@@ -279,8 +279,9 @@ export class PropertiesColumn {
     liveHead.addEventListener('click', () => { liveHead.setAttribute('aria-expanded', String(!liveOpen())); setHidden(liveList, !liveOpen()); setHidden(liveActs, !liveOpen()); this.refreshers.forEach((r) => r()); });
     const liveCell = (k: string): HTMLElement => liveList.querySelector(`[data-live="${k}"]`) as HTMLElement;
     const liveBtns = Array.from(liveActs.querySelectorAll<HTMLButtonElement>('[data-live-for]'));
-    const adj = adjustSection(e, run);
-    liveActs.after(adj.head, adj.body);
+    const adj = adjustSection(e);
+    const fill = fillSection(e);
+    liveActs.after(adj.head, adj.body, fill.head, fill.body);
     none.after(...this.typeLayer(run));
     const quickHead = body.querySelector('.cv-props-quick-head') as HTMLButtonElement, quickActs = body.querySelector('.cv-props-quick') as HTMLElement, quickBtns = Array.from(quickActs.querySelectorAll<HTMLButtonElement>('[data-quick-for]'));
     quickHead.addEventListener('click', () => { quickHead.setAttribute('aria-expanded', String(quickHead.getAttribute('aria-expanded') !== 'true')); this.refreshers.forEach((r) => r()); });
@@ -363,6 +364,7 @@ export class PropertiesColumn {
         if (b.disabled !== !a) b.disabled = !a;
       }
       adj.refresh();
+      fill.refresh();
       setHidden(quickHead, !quick.size);
       setHidden(quickActs, !quick.size || quickHead.getAttribute('aria-expanded') !== 'true');
       setHidden(roleHead, !!a && !l);

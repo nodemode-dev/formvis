@@ -65,6 +65,57 @@ export class AdjustPanel extends Dialog {
   private previewOn = true;
   private original: Json = {};
   private limitSection!: Section;
+  /** Docked (issue #59): this instance lives in the Properties column and edits the active adjustment layer live, with
+   *  no OK or Cancel; a run of edits is one undo step, committed after a short rest, on release or on a change event. */
+  private docked = false;
+  private session = false;
+  private rest = 0;
+
+  /** Makes this instance the Properties column's editor: its body, with a Reset row, for the caller to place once. */
+  dock(): HTMLElement {
+    this.docked = true;
+    const reset = el<HTMLButtonElement>('<button class="cv-btn" type="button" title="Reset the current channel or range; hold Shift to reset all">Reset</button>');
+    reset.addEventListener('click', (e) => this.reset(e.shiftKey));
+    const row = el('<div class="cv-row-actions cv-adj-actions"></div>');
+    row.append(reset);
+    this.body.append(row);
+    this.body.addEventListener('change', () => this.settleSoon(0));
+    this.body.addEventListener('pointerup', () => { if (this.session) this.settleSoon(120); });
+    this.body.classList.add('cv-adj-docked');
+    return this.body;
+  }
+
+  /** The docked editor follows the active layer: another adjustment layer, or new values in this one (undo, an agent),
+   *  are taken in; nothing is rebuilt, the sections are only shown, hidden and given their values. */
+  showLayer(id: ID | null): void {
+    if (!this.docked) return;
+    const l = id ? this.engine.current?.layer(id) : null, a = l?.adjustment && l.adjustment.kind !== 'filter' ? l.adjustment : null;
+    if (!a || !id) { if (this.layerId) { this.settle(); this.stopSampling(); this.layerId = null; this.seen = ''; } return; }
+    if (this.session && id === this.layerId) return;
+    const key = `${id}|${a.kind}|${JSON.stringify(a.data)}`;
+    if (key === this.seen) return;
+    if (id !== this.layerId) { this.settle(); this.stopSampling(); }
+    this.mode = 'layer';
+    this.layerId = id;
+    this.kind = a.kind;
+    this.data = structuredClone(a.data);
+    this.prepare();
+    this.seen = key;
+  }
+  private seen = '';
+
+  private settleSoon(ms: number): void {
+    window.clearTimeout(this.rest);
+    this.rest = window.setTimeout(() => this.settle(), ms);
+  }
+
+  private settle(): void {
+    window.clearTimeout(this.rest);
+    this.rest = 0;
+    if (!this.session) return;
+    this.session = false;
+    this.engine.commitLive();
+  }
 
   constructor(private readonly engine: Engine) {
     super('Adjustment', 480);
@@ -454,6 +505,15 @@ export class AdjustPanel extends Dialog {
   private changed(): void {
     if (this.kind === 'hsv') this.data.hsvSettings = hsvToData(this.hsv);
     if (!this.previewOn) { this.previewOn = true; this.previewBox.checked = true; }
+    if (this.docked) {
+      const id = this.layerId, kind = this.kind, data = structuredClone(this.data);
+      if (!id) return;
+      if (!this.session) { if (!this.engine.beginLive(`Edit ${ADJUSTMENT_LABELS[kind]}`)) return; this.session = true; }
+      this.engine.updateLive((p) => p.updateLayer(id, { adjustment: { kind, data } }));
+      this.seen = `${id}|${kind}|${JSON.stringify(data)}`;
+      this.settleSoon(600);
+      return;
+    }
     if (this.mode === 'layer') {
       const id = this.layerId, kind = this.kind, data = structuredClone(this.data);
       if (id) this.engine.updateLive((p) => p.updateLayer(id, { adjustment: { kind, data } }));
