@@ -30,6 +30,10 @@ Chaquopy publishes numpy 1.26.2 and Pillow 11.0.0 for Python 3.13 on arm64-v8a a
 
 Contract C5 (orchestrator decision 1): an app targeting API 29 or newer cannot run a program from its writable storage, so nothing is downloaded at run time. `setup/build_android` fetches formai-binaries' `aarch64-linux-android` FFmpeg at build time, checks every file against the engine's record, and puts `ffmpeg` and `ffprobe` in `staged/jniLibs/arm64-v8a` as `libffmpeg.so` and `libffprobe.so`, with `extractNativeLibs` and legacy packaging so they land as files in `nativeLibraryDir`, which `Engine.kt` hands to `formvis_android.start`. The engine never fetches FFmpeg on Android. While the record has no Android release the build stops, unless `FORMAI_ANDROID_ALLOW_MISSING_BINARIES=1`, and Video then says it is not in this build.
 
+## 6. Other Form apps find the engine · _v2.15.0 (EngineProvider.kt, shared; AndroidManifest permission and provider; Engine.whenReady publish)
+
+Contract C9: `EngineProvider.kt` and its manifest lines are the suite's shared files, copied unchanged but for the package line. Once the engine answers, `Engine` publishes its address, window key and `/mcp`; the provider is readable only by apps holding `ai.nodemode.form.permission.ENGINE`, a signature permission, so it answers only apps signed with the same release key (debug builds answer nothing).
+
 ## 5. Termux for command line agents · _v2.15.0 (Termux.kt, shared; MainActivity.Bridge termux, allowTermux, startAgent)
 
 Contract C3 and orchestrator decision 2: `Termux.kt` is the suite's one shared file, copied unchanged but for its package line. `termux(token)` answers with the state as JSON (installed, permitted, answered, the agents Termux found on its PATH among claude, codex, opencode and grok, and the two setup steps when something is missing); `startAgent` starts one. Cursor and Antigravity never appear on Android. The window's dock (the family's shared module, 2.3.1) does not read this yet; it needs the module's next version.
