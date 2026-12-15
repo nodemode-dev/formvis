@@ -2,6 +2,7 @@ import type { Engine } from '../engine';
 import { LAYER_ROLES, LAYER_ROLE_LABELS, layerRoleOf, type Layer, type ParaAttrs, type TextSpec } from '../engine/types';
 import { baseDirection, paraOf } from '../engine/text';
 import { TYPE_LANGUAGES, setType } from '../extensions/tools/type';
+import { TEXT_ANTIALIAS, dropParaKeys } from '../engine';
 import { axesOf, featuresFromText, featuresToText, variationsFromText, variationsToText } from '../engine/opentype';
 import { el, setHidden, setText } from './dom';
 import { evalExpr } from './number-fields';
@@ -280,6 +281,7 @@ export class PropertiesColumn {
     const liveBtns = Array.from(liveActs.querySelectorAll<HTMLButtonElement>('[data-live-for]'));
     const adj = adjustSection(e, run);
     liveActs.after(adj.head, adj.body);
+    none.after(...this.typeLayer(run));
     const quickHead = body.querySelector('.cv-props-quick-head') as HTMLButtonElement, quickActs = body.querySelector('.cv-props-quick') as HTMLElement, quickBtns = Array.from(quickActs.querySelectorAll<HTMLButtonElement>('[data-quick-for]'));
     quickHead.addEventListener('click', () => { quickHead.setAttribute('aria-expanded', String(quickHead.getAttribute('aria-expanded') !== 'true')); this.refreshers.forEach((r) => r()); });
     const roleHead = body.querySelector('.cv-props-role-head') as HTMLButtonElement, roleBody = body.querySelector('.cv-props-role') as HTMLElement, roleSel = body.querySelector('.cv-props-role-select') as HTMLSelectElement;
@@ -408,6 +410,113 @@ export class PropertiesColumn {
       setText(docCell('profile'), d ? d.profile?.name ?? 'None' : dash);
       setText(docCell('layers'), d ? String(d.layers.length) : dash);
     });
+  }
+
+  /** A type layer's own Character, Paragraph and Type Options sections (issue #59), shown under Transform while a type
+   *  layer is active and bound to that layer: a committed value is one undo step on it. While its text is being typed
+   *  the change goes to the editor, as the Character and Paragraph panels do. Built once; values are written in place. */
+  private typeLayer(run: (cmd: string) => void): HTMLElement[] {
+    const e = this.engine;
+    const head = (label: string): HTMLButtonElement => el<HTMLButtonElement>(`<button class="cv-props-section" type="button" aria-expanded="true" hidden>${icon('chevronDown', 12)}<span>${label}</span></button>`);
+    const ch = head('Character'), pa = head('Paragraph'), op = head('Type Options');
+    const cBody = el('<div class="cv-props-type cv-char" hidden></div>'), pBody = el('<div class="cv-props-type cv-char" hidden></div>'), oBody = el('<div class="cv-props-type cv-char" hidden></div>');
+    const text = (): TextSpec | null => { const l = e.activeLayer; return l?.text && !l.isGroup ? l.text : null; };
+    const typing = (): boolean => !!document.querySelector('.cv-type-editor:not([hidden])');
+    const put = (patch: Partial<TextSpec>): void => {
+      const l = e.activeLayer;
+      if (!l?.text) return;
+      if (typing()) { setType(e, patch); return; }
+      const keys = Object.keys(patch);
+      void e.updateTextLayer(l.id, { ...l.text, ...patch, ...(l.text.paras ? { paras: dropParaKeys(l.text.paras, keys) } : {}) });
+    };
+    const row = (host: HTMLElement, label: string, control: HTMLElement): void => { const r = el(`<label class="cv-char-row"><span>${label}</span></label>`); r.appendChild(control); host.appendChild(r); };
+    const font = el<HTMLSelectElement>('<select class="cv-select" aria-label="Font"></select>');
+    const style = el<HTMLSelectElement>('<select class="cv-select" aria-label="Style"><option value="00">Regular</option><option value="10">Bold</option><option value="01">Italic</option><option value="11">Bold Italic</option></select>');
+    const kern = el<HTMLSelectElement>('<select class="cv-select" aria-label="Kerning"><option value="metrics">Metrics</option><option value="optical">Optical</option><option value="none">None</option></select>');
+    font.addEventListener('change', () => put({ family: font.value }));
+    style.addEventListener('change', () => put({ bold: style.value[0] === '1', italic: style.value[1] === '1' }));
+    kern.addEventListener('change', () => put({ kerning: kern.value as TextSpec['kerning'] }));
+    const size = numField('pt', 'Size', 1, 1296, 1, (v) => put({ size: v }));
+    const leading = numField('pt', 'Leading', 1, 5000, 1, (v) => put({ lineHeight: v / Math.max(1, text()?.size ?? 1) }));
+    const tracking = numField('', 'Tracking', -1000, 10000, 10, (v) => put({ tracking: Math.round(v) }));
+    const vscale = numField('%', 'Vertical scale', 10, 500, 1, (v) => put({ scaleY: v === 100 ? undefined : v }));
+    const hscale = numField('%', 'Horizontal scale', 10, 500, 1, (v) => put({ scaleX: v === 100 ? undefined : v }));
+    const shift = numField('px', 'Baseline shift', -2000, 2000, 1, (v) => put({ baselineShift: v || undefined }));
+    const color = el<HTMLInputElement>('<input class="cv-input cv-color" type="color" aria-label="Color">');
+    color.addEventListener('change', () => { const m = /^#([0-9a-f]{6})$/i.exec(color.value); if (m) put({ color: { r: parseInt(m[1].slice(0, 2), 16), g: parseInt(m[1].slice(2, 4), 16), b: parseInt(m[1].slice(4, 6), 16) } }); });
+    row(cBody, 'Font', font); row(cBody, 'Style', style); row(cBody, 'Size', size.root); row(cBody, 'Leading', leading.root); row(cBody, 'Kerning', kern); row(cBody, 'Tracking', tracking.root);
+    row(cBody, 'V scale', vscale.root); row(cBody, 'H scale', hscale.root); row(cBody, 'Baseline', shift.root); row(cBody, 'Color', color);
+    // The faux styles as toggles: Faux Bold and Faux Italic, All Caps, Small Caps, Underline, Strikethrough.
+    const FAUX: Array<[string, string, (t: TextSpec) => boolean, (on: boolean) => Partial<TextSpec>]> = [
+      ['B', 'Faux Bold', (t) => t.bold, (on) => ({ bold: on })], ['I', 'Faux Italic', (t) => t.italic, (on) => ({ italic: on })],
+      ['TT', 'All Caps', (t) => t.caps === 'all', (on) => ({ caps: on ? 'all' : undefined })], ['Tt', 'Small Caps', (t) => t.caps === 'small', (on) => ({ caps: on ? 'small' : undefined })],
+      ['U', 'Underline', (t) => !!t.underline, (on) => ({ underline: on || undefined })], ['S', 'Strikethrough', (t) => !!t.strike, (on) => ({ strike: on || undefined })],
+    ];
+    const faux = el('<div class="cv-seg cv-props-faux" role="group" aria-label="Faux styles"></div>');
+    const fauxBtns = FAUX.map(([glyph, label, on, patch], i) => {
+      const b = el<HTMLButtonElement>(`<button type="button" title="${label}" aria-label="${label}" aria-pressed="false"><span class="cv-faux cv-faux-${i}">${glyph}</span></button>`);
+      b.addEventListener('click', () => { const t = text(); if (t) put(patch(!on(t))); });
+      faux.appendChild(b);
+      return { b, on };
+    });
+    cBody.appendChild(faux);
+    // Paragraph: the seven alignments (justify with its last line left, centred, right, or justified too), indents and spacing.
+    const ALIGNS: Array<[string, string, TextSpec['align'], TextSpec['lastLine']]> = [
+      ['alignLeft', 'Align left', 'left', undefined], ['alignCenter', 'Align center', 'center', undefined], ['alignRight', 'Align right', 'right', undefined],
+      ['alignJustify', 'Justify last left', 'justify', undefined], ['alignJustify', 'Justify last centered', 'justify', 'center'], ['alignJustify', 'Justify last right', 'justify', 'right'], ['alignJustify', 'Justify all', 'justify', 'all'],
+    ];
+    const aligns = el('<div class="cv-seg" role="group" aria-label="Alignment"></div>');
+    const alignBtns = ALIGNS.map(([ic, label, align, last]) => {
+      const b = el<HTMLButtonElement>(`<button type="button" title="${label}" aria-label="${label}" aria-pressed="false">${icon(ic, 16)}</button>`);
+      b.addEventListener('click', () => put({ align, lastLine: last, edge: undefined }));
+      aligns.appendChild(b);
+      return { b, align, last };
+    });
+    pBody.appendChild(aligns);
+    const paraFields = ([['Left indent', 'indentLeft', 0], ['Right indent', 'indentRight', 0], ['First line', 'indentFirst', -2000], ['Space before', 'spaceBefore', 0], ['Space after', 'spaceAfter', 0]] as const).map(([label, key, min]) => {
+      const f = numField('pt', label, min, 5000, 1, (v) => put({ [key]: v || undefined }));
+      row(pBody, label, f.root);
+      return { key, f };
+    });
+    // Type Options: anti-aliasing and the orientation.
+    const aa = el<HTMLSelectElement>(`<select class="cv-select" aria-label="Anti-aliasing">${TEXT_ANTIALIAS.map((m) => `<option value="${m}">${m === 'windows-lcd' ? 'Windows LCD' : m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select>`);
+    aa.addEventListener('change', () => put({ antialias: aa.value as TextSpec['antialias'] }));
+    row(oBody, 'Anti-alias', aa);
+    const orient = el('<div class="cv-seg cv-props-orient" role="group" aria-label="Orientation"><button type="button" data-dir="horizontal">Horizontal type</button><button type="button" data-dir="vertical">Vertical type</button></div>');
+    const dirBtns = Array.from(orient.querySelectorAll<HTMLButtonElement>('[data-dir]'));
+    for (const b of dirBtns) b.addEventListener('click', () => run(b.dataset.dir === 'vertical' ? 'type-vertical' : 'type-horizontal'));
+    oBody.appendChild(orient);
+    for (const [h, b] of [[ch, cBody], [pa, pBody], [op, oBody]] as const) h.addEventListener('click', () => { const open = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(open)); setHidden(b, !open); });
+    let fonts = '';
+    this.refreshers.push(() => {
+      const own = text(), shown = !!own;
+      for (const [h, b] of [[ch, cBody], [pa, pBody], [op, oBody]] as const) { setHidden(h, !shown); setHidden(b, !shown || h.getAttribute('aria-expanded') !== 'true'); }
+      if (!own) return;
+      const t: TextSpec = typing() ? { ...own, ...e.textSettings, content: own.content } : own;
+      const groups = fontGroups(), extra = groups.some((g) => g.families.includes(t.family)) ? '' : t.family;
+      const key = `${extra}\n${groups.map((g) => `${g.label}:${g.families.join('|')}`).join('\n')}`;
+      if (key !== fonts) {
+        fonts = key;
+        font.textContent = '';
+        const add = (parent: HTMLElement, f: string): void => { const o = document.createElement('option'); o.value = f; o.textContent = f; parent.appendChild(o); };
+        if (extra) add(font, extra);
+        for (const g of groups) { const og = document.createElement('optgroup'); og.label = tr(g.label); for (const f of g.families) add(og, f); font.appendChild(og); }
+      }
+      if (document.activeElement !== font) font.value = t.family;
+      if (document.activeElement !== style) style.value = `${t.bold ? 1 : 0}${t.italic ? 1 : 0}`;
+      if (document.activeElement !== kern) kern.value = t.kerning;
+      size.set(t.size); leading.set(Math.round(t.size * t.lineHeight * 10) / 10); tracking.set(t.tracking);
+      vscale.set(t.scaleY ?? 100); hscale.set(t.scaleX ?? 100); shift.set(t.baselineShift ?? 0);
+      const hex = `#${[t.color.r, t.color.g, t.color.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+      if (document.activeElement !== color && color.value !== hex) color.value = hex;
+      for (const f of fauxBtns) { const on = f.on(t); f.b.classList.toggle('is-on', on); f.b.setAttribute('aria-pressed', String(on)); }
+      const p0 = paraOf(t, 0);
+      for (const a of alignBtns) { const on = p0.align === a.align && (a.align !== 'justify' || (t.lastLine === 'left' ? undefined : t.lastLine) === a.last); a.b.classList.toggle('is-on', on); a.b.setAttribute('aria-pressed', String(on)); }
+      for (const { key, f } of paraFields) f.set(t[key] ?? 0);
+      if (document.activeElement !== aa) aa.value = t.antialias ?? 'smooth';
+      for (const b of dirBtns) { const on = (t.direction ?? 'horizontal') === b.dataset.dir; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }
+    });
+    return [ch, cBody, pa, pBody, op, oBody];
   }
 
   /** Brushes as the target's (s20): the tip and Size and Hardness; a search and a grid or list of the presets in

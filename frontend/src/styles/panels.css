@@ -400,6 +400,14 @@
 .cv-props-quick .cv-btn { flex: 1 1 auto; min-width: 0; height: auto; min-height: var(--ctl-md); padding: var(--space-1); font-size: var(--fs-12); white-space: normal; line-height: 1.25; text-align: center; }
 .cv-props-adj { display: grid; gap: var(--space-3); }
 .cv-props-adj[hidden] { display: none; }
+.cv-props-type { margin: 0 2px 8px; }
+.cv-props-type[hidden] { display: none; }
+.cv-props-faux .cv-faux { font-weight: 600; font-size: var(--fs-12); }
+.cv-props-faux .cv-faux-1 { font-style: italic; }
+.cv-props-faux .cv-faux-3 { font-variant: small-caps; }
+.cv-props-faux .cv-faux-4 { text-decoration: underline; }
+.cv-props-faux .cv-faux-5 { text-decoration: line-through; }
+.cv-props-orient button { font-size: var(--fs-12); }
 .cv-props-adj .cv-field { grid-template-columns: 84px minmax(0, 1fr); }
 .cv-props-role .cv-props-field { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
 .cv-props-role-select { flex: 1 1 auto; min-width: 0; }
