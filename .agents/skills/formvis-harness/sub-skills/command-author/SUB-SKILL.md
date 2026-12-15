@@ -47,6 +47,6 @@ interface Command {
 
 ## Native and plugin surfaces
 
-- `frontend/src/ui/native-menu.ts` (`NativeMenus`, `accelerator`) builds the macOS menu bar in the Tauri app from the same `menus` tree; `wantsNativeMenus()` is true only in Tauri on macOS.
+- `frontend/src/ui/native-menu.ts` (`NativeMenus`, `accelerator`) builds the macOS menu bar in the Tauri app from the same `menus` tree; `wantsNativeMenus()` is true only in Tauri on macOS, and there no menu bar is drawn in the window, ever (contract C4: the Menus in Window option is gone). On Windows and Linux the window has no system frame and its title bar holds the menus, the caption buttons and resize edges (`frontend/src/ui/caption-buttons.ts`); Linux's `custom-title-bar` command is Use the Desktop's Title Bar.
 - Plugins add commands through `frontend/src/plugins/host.ts`, which calls `commands.add` with ids derived from the plugin name and removes them with `commands.remove` when the plugin is turned off.
 - Rebinding is stored through `Preferences` (`Prefs.shortcuts`); never bake a user's overrides into the defaults.
