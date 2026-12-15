@@ -26,6 +26,10 @@ The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and
 - Windows and Linux: formvis's own title bar with the menus is the default. On Linux, View > Use the Desktop's Title Bar gives the window back to your desktop, with the menus in a row under its title bar.
 - macOS: the menus are always in the macOS menu bar; the Menus in Window option is gone.
 - Grok is shown as Grok Build, xAI's name for the program, in the dock and its Install command.
+
+### Security
+
+- API keys are never written in plain text. Where the system has no password store, a key is sealed with AES-GCM in a file only you can read; on Android its key is held by the Android Keystore. A key an earlier version kept in plain text is sealed at the next start and the plain copy deleted.
 - A Stroke effect's gradient keeps every stop and its midpoints, and Gradient Overlay and fill midpoints are kept through PSD files.
 
 ## 2.14.0 · 2026-12-14

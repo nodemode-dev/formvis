@@ -1,12 +1,16 @@
 """API keys (1.52.5, the capability plan): kept in the system's password store (macOS Keychain, Windows Credential
-Manager, the Secret Service on Linux) through keyring (MIT), or, where there is none, in a file readable only by the
-user, as before. A password store that fails leaves the key in the file: a key is never lost.
+Manager, the Secret Service on Linux) through keyring (MIT), or, where there is none or it fails, sealed with AES-GCM in
+secrets/[name].key (0600, in a 0700 folder) in the data folder. A key is never written in plain text and never in a
+settings file. The sealing key comes from the Android Keystore in the Android app (`use_key`, from SecretKey.kt);
+elsewhere it is a random 32 bytes in secrets/.store-key, readable only by the user.
 
 The password store is reached only when the person saves or removes a key, or runs a feature that needs a key
 (1.98.9). Opening the app and every status check answer from keys.json, which records which keys were saved there and
-their last four characters, never a key. A key found in a file is moved to the password store the first time a feature
-uses it, and the file copy removed."""
+their last four characters, never a key. A key an earlier version left in plain text in a settings file is sealed the
+first time a status check or a feature sees it (the engine runs every status check once at start), and the plain copy
+deleted; a sealed key moves to the password store the first time a feature uses it."""
 
+import base64
 import json
 import os
 import tempfile
@@ -70,6 +74,99 @@ def _last4(value: str | None) -> str:
     return value[-4:] if value and len(value) >= 8 else ""
 
 
+SEALED = "fvs1:"
+STORE_KEY = ".store-key"
+AAD = b"formvis-secret"
+_given: dict = {"key": None}
+
+
+def use_key(raw: bytes) -> None:
+    """The sealing key the Android app keeps wrapped by the Android Keystore; given once before the engine serves."""
+    if len(raw) != 32:
+        raise ValueError("the secrets key must be 32 bytes")
+    _given["key"] = bytes(raw)
+
+
+def _folder():
+    folder = config.data_dir() / "secrets"
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(folder, 0o700)
+    except OSError:
+        pass
+    return folder
+
+
+def _store_key() -> bytes:
+    if _given["key"]:
+        return _given["key"]
+    path = _folder() / STORE_KEY
+    try:
+        found = path.read_bytes()
+        if len(found) == 32:
+            return found
+    except OSError:
+        pass
+    made = os.urandom(32)
+    _private_write(path, made)
+    return made
+
+
+def _private_write(path, data: bytes) -> None:
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".seal-", suffix=".tmp")
+    try:
+        os.chmod(temp, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(temp, path)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
+
+
+def _sealed_path(name: str):
+    return config.data_dir() / "secrets" / f"{name}.key"
+
+
+def _sealed_read(name: str) -> str | None:
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    try:
+        text = _sealed_path(name).read_text(encoding="ascii")
+        if not text.startswith(SEALED):
+            return None
+        raw = base64.b64decode(text[len(SEALED):])
+        return AESGCM(_store_key()).decrypt(raw[:12], raw[12:], AAD).decode("utf-8") or None
+    except (OSError, ValueError, InvalidTag):
+        return None
+
+
+def _sealed_write(name: str, value: str) -> None:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    nonce = os.urandom(12)
+    sealed = SEALED + base64.b64encode(nonce + AESGCM(_store_key()).encrypt(nonce, value.encode("utf-8"), AAD)).decode("ascii")
+    _private_write(_folder() / f"{name}.key", sealed.encode("ascii"))
+
+
+def _sealed_clear(name: str) -> None:
+    try:
+        _sealed_path(name).unlink()
+    except OSError:
+        pass
+
+
+def _seal_plain(name: str, value: str, file_clear) -> None:
+    """A key found in plain text: sealed first, then the plain copy deleted."""
+    _sealed_write(name, value)
+    if file_clear:
+        file_clear()
+
+
 def _store():
     """The system's password store, or None where there is none (keyring's fail and null backends)."""
     try:
@@ -85,7 +182,8 @@ def _store():
 
 def where() -> dict:
     kr = _store()
-    return {"store": "system" if kr else "file", "backend": type(kr).__name__ if kr else "file readable only by you"}
+    sealed = "encrypted file readable only by you" + (", its key in the Android Keystore" if _given["key"] else "")
+    return {"store": "system" if kr else "file", "backend": type(kr).__name__ if kr else sealed}
 
 
 def _ask(kr, name: str) -> tuple[str | None, bool]:
@@ -137,44 +235,63 @@ def get(name: str, file_read, file_clear) -> str | None:
             return _held[name]
         kr = _store()
         if kr is None:
-            return file_read()
+            return _sealed_or_plain(name, file_read, file_clear)
         if _entry(name) is not None:
             value, answered = _ask(kr, name)
             if value:
                 _held[name] = value
                 return value
             if not answered:
-                return file_read()
+                return _sealed_or_plain(name, file_read, file_clear)
             _index_drop(name)
             _asked.add(name)
-        legacy = file_read()
+        legacy = _sealed_read(name) or file_read()
         if legacy:
-            _keep(kr, name, legacy, file_clear)
+            if not _keep(kr, name, legacy, lambda: (_sealed_clear(name), file_clear())):
+                _seal_plain(name, legacy, file_clear)
             return legacy
         return _ask_once(kr, name)
 
 
-def summary(name: str, file_read) -> tuple[bool, str, str | None]:
+def _sealed_or_plain(name: str, file_read, file_clear) -> str | None:
+    """The sealed key, or a plain one an earlier version wrote, sealed now and its plain copy deleted."""
+    value = _sealed_read(name)
+    if value:
+        return value
+    legacy = file_read()
+    if legacy:
+        _seal_plain(name, legacy, file_clear)
+    return legacy
+
+
+def summary(name: str, file_read, file_clear=None) -> tuple[bool, str, str | None]:
     """For a status check: whether a key called `name` is kept, its last four characters, and the key itself only when
-    it is at hand without the password store (held this session, or in a file). Never asks the password store."""
+    it is at hand without the password store (held this session, or sealed). Never asks the password store. A plain
+    key an earlier version wrote is sealed here and its plain copy deleted, when the caller says how (`file_clear`)."""
     entry = _entry(name)
     if entry is not None:
         value = _held.get(name)
         return True, _last4(value) if value else str(entry.get("last4", "")), value
-    value = file_read()
+    with _lock:
+        value = _sealed_read(name)
+        if not value:
+            value = file_read()
+            if value and file_clear:
+                _seal_plain(name, value, file_clear)
     return bool(value), _last4(value), value
 
 
 def put(name: str, value: str, file_write, file_clear) -> str:
-    """Keeps `value`; where it went: "system" or "file". The file copy goes only after keys.json names the key."""
+    """Keeps `value`; where it went: "system" or "file" (sealed). Any plain copy goes only after the key is kept.
+    `file_write` is the caller's old plain-text writer and is no longer called."""
     with _lock:
         _asked.discard(name)
         kr = _store()
-        if kr and _keep(kr, name, value, file_clear):
+        if kr and _keep(kr, name, value, lambda: (_sealed_clear(name), file_clear())):
             return "system"
         _held.pop(name, None)
         _index_drop(name)
-        file_write(value)
+        _seal_plain(name, value, file_clear)
         return "file"
 
 
@@ -191,4 +308,5 @@ def delete(name: str, file_clear) -> None:
         _index_drop(name)
         _held.pop(name, None)
         _asked.discard(name)
+        _sealed_clear(name)
         file_clear()

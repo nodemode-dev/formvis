@@ -139,8 +139,8 @@ def _print(row_id: str, key: str | None) -> str | None:
 
 def _row_state(row_id: str) -> tuple[bool, str, str | None]:
     """For status: whether a row has a key and its last four, without the password store (1.98.9)."""
-    read, _, _ = _file_funcs(row_id)
-    return secrets.summary(_secret_name(row_id), read)
+    read, clear, _ = _file_funcs(row_id)
+    return secrets.summary(_secret_name(row_id), read, clear)
 
 
 def _row_public(r: dict) -> dict:

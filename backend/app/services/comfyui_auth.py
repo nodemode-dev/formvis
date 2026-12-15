@@ -69,7 +69,7 @@ def _secret() -> str | None:
 def status() -> dict:
     s = _settings()
     mode = s.get("mode") if s.get("mode") in MODES else "none"
-    return {"mode": mode, "user": s.get("user", ""), "header": s.get("header", ""), "hasSecret": secrets.summary(NAME, _file_secret)[0], "store": secrets.where()["store"]}
+    return {"mode": mode, "user": s.get("user", ""), "header": s.get("header", ""), "hasSecret": secrets.summary(NAME, _file_secret, _file_clear)[0], "store": secrets.where()["store"]}
 
 
 def save(mode: str, user: str = "", header: str = "", secret: str | None = None, forget_secret: bool = False) -> dict:
@@ -94,7 +94,7 @@ def save(mode: str, user: str = "", header: str = "", secret: str | None = None,
 
 def needs_sign_in() -> bool:
     """A sign-in is set up and its secret saved, without asking the password store."""
-    return _settings().get("mode") in ("basic", "bearer", "header") and secrets.summary(NAME, _file_secret)[0]
+    return _settings().get("mode") in ("basic", "bearer", "header") and secrets.summary(NAME, _file_secret, _file_clear)[0]
 
 
 def headers(probe: bool = False) -> dict:

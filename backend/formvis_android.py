@@ -27,13 +27,18 @@ def _environment(home: str, dist: str, notices: str) -> Path:
     return data
 
 
-def start(home: str, dist: str, notices: str, native: str = "") -> str:
+def start(home: str, dist: str, notices: str, native: str = "", secret: bytes = b"") -> str:
+    """`secret` is the 32-byte key that seals API keys on the device, kept wrapped by the Android Keystore (SecretKey.kt)."""
     if _HELD.get("address"):
         return _HELD["address"]
     here = Path(__file__).resolve().parent
     data = _environment(home, dist or str(here / "formvis_dist"), notices or str(here / "THIRD-PARTY-NOTICES.txt"))
     if native:
         os.environ["FORMVIS_NATIVE_DIR"] = native
+    if secret:
+        from app.services import secrets
+
+        secrets.use_key(bytes(secret))
 
     from app.core import android_guard
 

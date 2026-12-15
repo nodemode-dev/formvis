@@ -690,7 +690,7 @@ class TokenBody(BaseModel):
 def _token_state() -> dict:
     from app.services import secrets
 
-    has, last4, _ = secrets.summary("huggingface", _hf_file_read)
+    has, last4, _ = secrets.summary("huggingface", _hf_file_read, _hf_file_clear)
     return {"hasKey": has, "last4": last4, "store": secrets.where()["store"]}
 
 

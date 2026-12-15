@@ -66,15 +66,16 @@ def test_the_fal_key_goes_to_the_store_and_is_forgotten_there(client, store):
     assert ("formvis", "fal") not in store.d and client.get("/api/generative/status").json()["configured"] is False
 
 
-def test_an_old_file_key_stays_in_its_file_and_the_store_is_not_asked(client, store):
+def test_an_old_plain_key_is_sealed_at_a_status_check_and_the_store_is_not_asked(client, store):
     path = config.data_dir() / "generative.json"
     path.write_text(json.dumps({"falKey": "old-key"}))
     assert client.get("/api/generative/status").json()["configured"] is True
-    assert ("formvis", "fal") not in store.d and path.exists()                           # a status check never reaches the store (1.98.9)
+    assert ("formvis", "fal") not in store.d and not path.exists()                       # a status check never reaches the store (1.98.9)
+    assert (config.data_dir() / "secrets" / "fal.key").read_text().startswith("fvs1:")   # sealed, the plain copy gone (2.15.0)
     (config.data_dir() / "llm.json").write_text(json.dumps({"baseUrl": "http://127.0.0.1:9/v1", "model": "m", "key": "sk-old"}))
     s = client.get("/api/llm/status").json()
     assert s["hasKey"] and s["store"] == "system" and ("formvis", "llm") not in store.d
-    assert json.loads((config.data_dir() / "llm.json").read_text())["key"] == "sk-old" and llm._key() == "sk-old"
+    assert "key" not in json.loads((config.data_dir() / "llm.json").read_text()) and llm._key() == "sk-old"
 
 
 def test_the_language_model_key_is_kept_and_forgotten_in_the_store(client, store):
@@ -85,15 +86,16 @@ def test_the_language_model_key_is_kept_and_forgotten_in_the_store(client, store
     assert ("formvis", "llm") not in store.d
 
 
-def test_with_no_store_or_a_failing_one_the_key_stays_in_the_file(client):
+def test_with_no_store_or_a_failing_one_the_key_is_sealed_in_a_file(client):
     old = keyring.get_keyring()
     try:
         for backend in (fail.Keyring(), make_memory(broken=True)):
             keyring.set_keyring(backend)
             r = client.put("/api/generative/key", json={"key": "fal-file"}).json()
-            path = config.data_dir() / "generative.json"
-            assert r["configured"] and json.loads(path.read_text())["falKey"] == "fal-file" and stat.S_IMODE(os.stat(path).st_mode) == 0o600
-            assert r["store"] == ("file" if isinstance(backend, fail.Keyring) else "system")    # a failing store is still a store; the key is safe in the file
+            path = config.data_dir() / "secrets" / "fal.key"
+            assert r["configured"] and path.read_text().startswith("fvs1:") and "fal-file" not in path.read_text() and stat.S_IMODE(os.stat(path).st_mode) == 0o600
+            assert not (config.data_dir() / "generative.json").exists() or "falKey" not in json.loads((config.data_dir() / "generative.json").read_text())
+            assert r["store"] == ("file" if isinstance(backend, fail.Keyring) else "system")    # a failing store is still a store; the key is safe, sealed
             client.delete("/api/generative/key")
     finally:
         keyring.set_keyring(old)

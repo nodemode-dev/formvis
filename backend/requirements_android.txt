@@ -8,6 +8,7 @@ python-multipart==0.0.32
 pillow==11.0.0
 numpy==1.26.2
 keyring==25.7.0
+cryptography==42.0.8
 httpx==0.28.1
 tifffile==2026.3.3
 pyspellchecker==0.9.1

@@ -34,6 +34,10 @@ Contract C5 (orchestrator decision 1): an app targeting API 29 or newer cannot r
 
 Contract C9: `EngineProvider.kt` and its manifest lines are the suite's shared files, copied unchanged but for the package line. Once the engine answers, `Engine` publishes its address, window key and `/mcp`; the provider itself answers only callers signed with the same key (debug builds answer nothing). A declared signature permission made the second Form app fail to install, so the round-two shared file checks the caller's signature instead and the manifest declares no permission. `Engine` clears the provider when the engine fails to start and, polling `formvis_android.alive()` every five seconds, when it stops serving; the process ending takes the provider with it.
 
+## 7. The key that seals API keys · _v2.15.0 (SecretKey.kt new; Engine.kt start call; backend/formvis_android.py start secret)
+
+`SecretKey.dataKey` makes 32 random bytes once, keeps them in noBackupFilesDir wrapped with AES-GCM by the Keystore key `formvis-secrets` (AndroidKeyStore, 256-bit, never exported), and hands them to `formvis_android.start`, which gives them to `secrets.use_key`. The engine seals every API key with them (backend/HASHOUT_LOG.md, "API keys are never written in plain text"); Android has no password store for keyring, so every key on the device is sealed.
+
 ## 5. Termux for command line agents · _v2.15.0 (Termux.kt, shared; MainActivity.Bridge termux, allowTermux, startAgent)
 
 Contract C3 and orchestrator decision 2: `Termux.kt` is the suite's one shared file, copied unchanged but for its package line. `termux(token)` answers with the state as JSON (installed, permitted, answered, the agents Termux found on its PATH among claude, codex, opencode and grok, and the two setup steps when something is missing); `startAgent` starts one. Cursor and Antigravity never appear on Android. The window's dock (the family's shared module, 2.3.1) does not read this yet; it needs the module's next version.
