@@ -1,7 +1,8 @@
 import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockChatEvent, DockProgramStatus, DockTerminal, StoredChoice, StoredChoiceState } from './dock/adapter';
 import { jsonLegacy } from './dock/state';
 import { api, ApiError, socketTo } from './io/api';
-import { el, isMac, q, setText } from './ui/dom';
+import { onAndroid, termuxAllow, termuxCheck, termuxRun, type TermuxState } from './io/android';
+import { el, isMac, patchList, q, setHidden, setText } from './ui/dom';
 import { t } from './ui/i18n';
 import { icon } from './ui/icons';
 import { loadPrefs, savePrefs } from './ui/prefs';
@@ -12,6 +13,45 @@ type Extra = 'antigravity' | 'grok' | 'opencode' | 'ollama';
 const EXTRA: readonly Extra[] = ['antigravity', 'grok', 'opencode', 'ollama'];
 const NAMES = new Map([['opencode', 'OpenCode'], ['ollama', 'Ollama']]);
 const PROGRAM_LIST = 'Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama';
+
+/** Android (contract C3): the agents run in Termux through the shell's shared bridge, so the dock lists those Termux has on
+ *  its PATH (Claude Code, Codex, OpenCode, Grok Build), each with a Start button, or the two setup steps. Built once; a
+ *  check changes only the sentence and the two keyed lists. */
+function termuxTab(): DockAppTab {
+  return {
+    id: 'termux', label: t('Termux Agents'), icon: icon('terminal', 13),
+    mount(host) {
+      const pane = el('<div class="cv-panel-section"><span class="cv-note" aria-live="polite"></span><ol class="cv-note"></ol><div></div><div><button type="button" class="cv-btn" data-t="allow"></button> <button type="button" class="cv-btn" data-t="check"></button></div></div>');
+      const say = q(pane, 'span'), steps = q<HTMLOListElement>(pane, 'ol'), agents = q(pane, 'div');
+      const allow = q<HTMLButtonElement>(pane, '[data-t="allow"]'), again = q<HTMLButtonElement>(pane, '[data-t="check"]');
+      setText(allow, t('Allow')); setText(again, t('Check Again'));
+      const show = (st: TermuxState): void => {
+        setHidden(allow, !st.installed || st.permitted);
+        setHidden(steps, !st.steps.length);
+        patchList(steps, st.steps, { key: (s) => s, create: (s) => { const li = document.createElement('li'); li.textContent = t(s); return li; }, update: () => undefined });
+        patchList(agents, st.agents, {
+          key: (a) => a.id,
+          create: (a) => { const b = el<HTMLButtonElement>('<button type="button" class="cv-btn"></button>'); b.dataset.agent = a.id; setText(b, t(`Start ${a.label}`)); return b; },
+          update: (node, a) => setText(node, t(`Start ${a.label}`)),
+        });
+        if (!st.installed) setText(say, t('Claude Code, Codex, OpenCode and Grok Build run on this device inside Termux. Install Termux from F-Droid or GitHub, then check again.'));
+        else if (!st.answered || !st.permitted) setText(say, st.note || t('Two steps let formvis start agents in Termux:'));
+        else if (!st.agents.length) setText(say, t('Termux has none of Claude Code, Codex, OpenCode or Grok Build yet. Install one in Termux, then check again.'));
+        else setText(say, t('Each agent starts in a new Termux session and asks you to sign in the first time.'));
+      };
+      const check = (): void => { setText(say, t('Asking Termux which agents it has.')); void termuxCheck().then(show); };
+      agents.addEventListener('click', (e) => {
+        const b = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-agent]') : null;
+        if (b?.dataset.agent) void termuxRun(b.dataset.agent).then((ok) => { if (!ok) setText(say, t('Termux did not start that agent. Check the two steps, then try again.')); });
+      });
+      allow.addEventListener('click', () => void termuxAllow().then(show));
+      again.addEventListener('click', check);
+      host.appendChild(pane);
+      check();
+      return () => pane.remove();
+    },
+  };
+}
 
 /** The providers entry (C3): the language model provider in use, from Preferences, with a button that opens it there. */
 function providersTab(openSettings: () => void): DockAppTab {
@@ -158,6 +198,7 @@ function socketChannel(socket: WebSocket): DockChannel {
 
 export function formvisDock(openSettings: () => void = () => undefined, layerOpen: () => boolean = () => false): DockAdapter<Extra> {
   const providers = providersTab(openSettings);
+  const android = onAndroid() ? termuxTab() : null;
   return {
     words: {
       app: 'formvis', noun: 'picture', example: 'make the sky bluer', start: './formvis boot',
@@ -177,7 +218,8 @@ export function formvisDock(openSettings: () => void = () => undefined, layerOpe
     isDockChord: (e) => (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyJ' && !(layerOpen() && !(e.target instanceof Element && e.target.closest('.ft-dock'))),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
     passKey: (e) => e.key === 'F1' || ((e.metaKey || e.ctrlKey) && (e.key === ',' || (e.altKey && e.code === 'KeyJ'))),
-    tabs: () => ({ builtin: ['chat', 'shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'], own: [providers] }),
+    // Android: no desktop programs (Cursor, Antigravity, Ollama, the shell and Claude's own tab); the Termux agents instead.
+    tabs: () => (android ? { builtin: [], own: [android, providers] } : { builtin: ['chat', 'shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'], own: [providers] }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-select', note: 'cv-note' },
     t: (key, english) => ownWords(key) ?? t(english.replace(/\{(app|noun|start)\}/g, (_m, name: string) => ({ app: 'formvis', noun: 'picture', start: './formvis boot' })[name] ?? '')),
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },

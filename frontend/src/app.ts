@@ -6665,7 +6665,10 @@ export function startApp(): void {
     if ((d.mode ?? 'rgb') !== 'rgb') return 'Relight works on RGB documents: Image > Mode > RGB Color first.';
     return (d.depth ?? 8) > 8 ? 'Relight works on 8-bit documents: Image > Mode > 8 Bits/Channel first.' : '';
   };
-  commands.blocked = (c) => serviceDown() && ENGINE_ONLY.has(c.id) ? 'Needs the engine service, which is not running (./formvis boot).' : c.id === 'new-relight-layer' || c.id === 'filter-relight' ? relightWhy() : c.id === 'layer-bits-8' || c.id === 'layer-bits-16' ? engine.precisionWhy() : '';
+  // Android (contract C3): the desktop agent programs and Claude's own tabs are not on the device; the dock's Termux
+  // Agents tab starts Claude Code, Codex, OpenCode and Grok Build in Termux instead.
+  const DESKTOP_AGENTS = /^(agent\.install\.|agent\.claude\.open$|agent\.chat$|terminal\.new$)/;
+  commands.blocked = (c) => onAndroid() && DESKTOP_AGENTS.test(c.id) ? 'Not on Android: open Window > Terminal for the agents in Termux.' : serviceDown() && ENGINE_ONLY.has(c.id) ?'Needs the engine service, which is not running (./formvis boot).' : c.id === 'new-relight-layer' || c.id === 'filter-relight' ? relightWhy() : c.id === 'layer-bits-8' || c.id === 'layer-bits-16' ? engine.precisionWhy() : '';
   commands.gate = (c) => engine.current?.doc.mode === 'cmyk' ? !CMYK_NOT.has(c.id) || passes(c)
     : engine.current?.doc.mode === 'lab' ? !LAB_NOT.has(c.id) || passes(c)
     : (engine.current?.doc.depth ?? 8) === 8 || (engine.current?.doc.depth === 16 && !DEEP16_NOT.has(c.id)) || (engine.current?.doc.depth === 32 && (!DEEP32_NOT.has(c.id) || passes(c)));

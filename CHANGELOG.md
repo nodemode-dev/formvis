@@ -26,6 +26,7 @@ The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and
 - Windows and Linux: formvis's own title bar with the menus is the default. On Linux, View > Use the Desktop's Title Bar gives the window back to your desktop, with the menus in a row under its title bar.
 - macOS: the menus are always in the macOS menu bar; the Menus in Window option is gone.
 - Grok is shown as Grok Build, xAI's name for the program, in the dock and its Install command.
+- Android: the terminal dock has a Termux Agents tab that starts Claude Code, Codex, OpenCode and Grok Build in Termux, or shows the two steps that let FormVis do so; desktop programs such as Cursor and Antigravity are not offered there.
 
 ### Security
 

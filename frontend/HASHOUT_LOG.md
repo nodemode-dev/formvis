@@ -15,6 +15,11 @@ README.md:  <img alt="version 2.14.0" src="https://img.shields.io/badge/version-
 README.md:  <img alt="Status: Live - v2.14.0" src="https://img.shields.io/badge/status-Live%20--%20v2.14.0-2ea043?style=flat-square">
 ```
 
+## Android's dock lists the Termux agents · _v2.15.0 (io/android.ts TermuxState, termuxCheck, termuxAllow, termuxRun; dock-adapter.ts termuxTab, formvisDock tabs; app.ts DESKTOP_AGENTS, commands.blocked)
+
+- Kind: fix · logged 2026-12-15 · contract C3, review round. MainActivity's `termux`, `allowTermux` and `startAgent` were not called by the page. Now, on Android, `tabs()` is `{ builtin: [], own: [termux, providers] }`: no shell, Chat, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity or Ollama desktop tab, and More agents lists none. The Termux Agents tab asks the bridge on mount and on Check Again, and shows a Start button per agent Termux found (keyed `patchList`), the two setup steps when Termux is not ready, and Allow while this app lacks the Run commands permission. The palette's Install commands, Claude Code, Chat with Claude and New Terminal are blocked on Android with a reason.
+- Verified: `npx tsc --noEmit`; dock-i18n vitest 29 pass. Not run: on a device.
+
 ## The title bar is chosen before the window exists, and macOS never draws the in-window menus · _v2.15.0 (src-tauri/src/titlebar.rs new; src-tauri/src/main.rs window builder, handlers; src-tauri/build.rs; capabilities/default.json; app.ts wantsDesktopTitleBar, keepDesktopTitleBar, custom-title-bar, CaptionButtons; ui/native-menu.ts markNativeMenus, build; main.ts)
 
 - Kind: fix · logged 2026-12-15 · contract C4, review round. Linux's Use the Desktop's Title Bar lived only in the page's storage, so the window always started frameless and the page put the frame back after load. The choice is now kept by the shell in titlebar.json (app config folder), read before `WebviewWindowBuilder` runs (`decorations(titlebar::decorated(&handle))`), and told to the page as `window.__FORMVIS_TITLEBAR`; the command calls `titlebar_set`. A choice kept only in the page moves to the shell on the first start. Removed, quoted in full:

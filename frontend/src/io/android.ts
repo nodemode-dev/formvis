@@ -4,7 +4,10 @@
  *  formvis from another app arrive through `window.__formvisOpen` or the `open` query of the first page. */
 
 export interface FormPlatform { os: string; form: 'desktop' | 'tablet' | 'phone' }
-interface Bridge { save(token: string, path: string, name: string, mime: string): void; share(token: string, path: string, name: string, mime: string): void }
+interface Bridge {
+  save(token: string, path: string, name: string, mime: string): void; share(token: string, path: string, name: string, mime: string): void;
+  termux?(token: string): void; allowTermux?(token: string): void; startAgent?(token: string, id: string): void;
+}
 type Host = Window & { __FORM_PLATFORM__?: Partial<FormPlatform>; FormvisAndroid?: Bridge; __formvisAndroidDone?: (token: string, label: string) => void; __formvisOpen?: (paths: string[]) => void };
 
 const host = window as Host;
@@ -40,6 +43,33 @@ export function androidSave(path: string, name: string, mime: string): Promise<s
   const token = `s${++serial}`;
   return new Promise((resolve) => { waiting.set(token, resolve); b.save(token, path, name, mime || 'application/octet-stream'); });
 }
+
+/** Termux as the shell's shared bridge reports it (contract C3, MainActivity.Bridge termux): installed, whether this app
+ *  may run commands there, whether Termux answered, the agents found on its PATH, and the setup steps still to do. */
+export interface TermuxAgent { id: string; program: string; label: string }
+export interface TermuxState { installed: boolean; permitted: boolean; answered: boolean; agents: TermuxAgent[]; steps: string[]; note: string }
+const NO_TERMUX: TermuxState = { installed: false, permitted: false, answered: false, agents: [], steps: [], note: '' };
+
+function ask(call: ((token: string) => void) | undefined): Promise<string> {
+  if (!call) return Promise.resolve('');
+  const token = `t${++serial}`;
+  return new Promise((resolve) => { waiting.set(token, resolve); call(token); });
+}
+
+function termuxState(text: string): TermuxState {
+  try {
+    const s = JSON.parse(text) as Partial<TermuxState>;
+    return {
+      installed: s.installed === true, permitted: s.permitted === true, answered: s.answered === true,
+      agents: Array.isArray(s.agents) ? s.agents.filter((a): a is TermuxAgent => !!a && typeof a.id === 'string' && typeof a.label === 'string') : [],
+      steps: Array.isArray(s.steps) ? s.steps.filter((x): x is string => typeof x === 'string') : [], note: typeof s.note === 'string' ? s.note : '',
+    };
+  } catch { return NO_TERMUX; }
+}
+
+export const termuxCheck = (): Promise<TermuxState> => { const b = host.FormvisAndroid; return ask(b?.termux?.bind(b)).then(termuxState); };
+export const termuxAllow = (): Promise<TermuxState> => { const b = host.FormvisAndroid; return ask(b?.allowTermux?.bind(b)).then(termuxState); };
+export const termuxRun = (id: string): Promise<boolean> => { const b = host.FormvisAndroid; return ask(b?.startAgent ? (token) => b.startAgent?.(token, id) : undefined).then((said) => said === 'started'); };
 
 /** Files handed to formvis by another app: those in the first page's address, then each one as it comes. */
 export function listenAndroid(open: (paths: string[]) => void): void {
