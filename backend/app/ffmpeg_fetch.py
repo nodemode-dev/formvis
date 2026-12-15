@@ -24,7 +24,6 @@ log = logging.getLogger(__name__)
 
 
 ANDROID = sys.platform == "android" or os.environ.get("FORMVIS_PLATFORM") == "android"
-LINKER = "/system/bin/linker64"
 
 
 def host_triple() -> str:
@@ -75,10 +74,11 @@ def _plain_names(where: Path) -> None:
 
 
 def runner(program: str) -> list[str]:
-    """The command that starts `program` on Android, which refuses to exec a file an app downloaded: the system's
-    loader with the downloaded program (formai-binaries' Android notes). Empty when it is not installed."""
-    path = folder() / _names(program)[1]
-    return [LINKER, str(path)] if path.is_file() else []
+    """The command that starts `program` on Android (contract C5): the APK carries it as lib[program].so in the app's
+    native library folder (FORMVIS_NATIVE_DIR), placed there at build time, since Android runs nothing an app
+    downloaded. Empty when this build does not carry it."""
+    path = Path(os.environ.get("FORMVIS_NATIVE_DIR", "")) / f"lib{program}.so"
+    return [str(path)] if os.environ.get("FORMVIS_NATIVE_DIR") and path.is_file() else []
 
 
 def prefer() -> Path | None:
@@ -177,7 +177,7 @@ def _run() -> None:
 
 
 def start() -> None:
-    if prefer() or shutil.which("ffmpeg"):
+    if ANDROID or prefer() or shutil.which("ffmpeg"):
         return
     if os.environ.get("FORM_FFMPEG_AUTO", "1" if getattr(sys, "frozen", False) else "0") == "0":
         return

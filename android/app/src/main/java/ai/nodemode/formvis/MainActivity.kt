@@ -3,7 +3,6 @@ package ai.nodemode.formvis
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.hardware.input.InputManager
@@ -26,7 +25,6 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -52,8 +50,8 @@ class MainActivity : AppCompatActivity() {
     private var platform: ScriptHandler? = null
     private var asking: String? = null
 
-    private val allow = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        asking?.let { done(it, if (granted) "ready" else "permission") }
+    private val allow = registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+        asking?.let { token -> Termux.probe(this) { done(token, it.json()) } }
         asking = null
     }
 
@@ -307,14 +305,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun termuxInstalled(): Boolean = runCatching { packageManager.getPackageInfo(TERMUX, 0); true }.getOrDefault(false)
-
-    private fun termuxState(): String = when {
-        !termuxInstalled() -> "missing"
-        ContextCompat.checkSelfPermission(this, RUN_COMMAND) != PackageManager.PERMISSION_GRANTED -> "permission"
-        else -> "ready"
-    }
-
     inner class Bridge {
         @JavascriptInterface
         fun save(token: String, path: String, name: String, mime: String) = onPage(token, path) { file ->
@@ -342,42 +332,23 @@ class MainActivity : AppCompatActivity() {
             done(token, name)
         }
 
-        /** The agent dock's Termux state (contract C3): missing, permission (the app lacks Run commands in Termux), or ready. */
+        /** The agent dock on Android (contract C3, the shared Termux bridge): Termux's state and the agents found on its PATH, as JSON. */
         @JavascriptInterface
-        fun termux(): String = termuxState()
+        fun termux(token: String) = runOnUiThread { Termux.probe(this@MainActivity) { done(token, it.json()) } }
 
-        /** Asks for Termux's Run commands permission; answers with the state after the person chose. */
+        /** Asks for Termux's Run commands permission, then answers with the state as termux() does. */
         @JavascriptInterface
         fun allowTermux(token: String) = runOnUiThread {
-            if (termuxState() != "permission") {
-                done(token, termuxState())
+            if (!Termux.installed(this@MainActivity) || Termux.permitted(this@MainActivity)) {
+                Termux.probe(this@MainActivity) { done(token, it.json()) }
                 return@runOnUiThread
             }
             asking = token
-            allow.launch(RUN_COMMAND)
+            allow.launch(Termux.PERMISSION)
         }
 
-        /** Starts `command` in a Termux session through its RUN_COMMAND service; Termux must also have
-         *  allow-external-apps=true in ~/.termux/termux.properties, which only Termux can check. */
+        /** Starts agent `id` (claude-code, codex, opencode or grok-build) in a Termux session. */
         @JavascriptInterface
-        fun runInTermux(token: String, command: String) = runOnUiThread {
-            if (termuxState() != "ready") {
-                done(token, termuxState())
-                return@runOnUiThread
-            }
-            val run = Intent().setClassName(TERMUX, "$TERMUX.app.RunCommandService")
-                .setAction("$TERMUX.RUN_COMMAND")
-                .putExtra("$TERMUX.RUN_COMMAND_PATH", "/data/data/$TERMUX/files/usr/bin/bash")
-                .putExtra("$TERMUX.RUN_COMMAND_ARGUMENTS", arrayOf("-lc", command))
-                .putExtra("$TERMUX.RUN_COMMAND_WORKDIR", "/data/data/$TERMUX/files/home")
-                .putExtra("$TERMUX.RUN_COMMAND_BACKGROUND", false)
-            val ok = runCatching { startService(run) }.isSuccess
-            done(token, if (ok) "started" else "refused")
-        }
-    }
-
-    companion object {
-        private const val TERMUX = "com.termux"
-        private const val RUN_COMMAND = "com.termux.permission.RUN_COMMAND"
+        fun startAgent(token: String, id: String) = runOnUiThread { done(token, if (Termux.start(this@MainActivity, id)) "started" else "refused") }
     }
 }

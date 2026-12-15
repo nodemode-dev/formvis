@@ -27,11 +27,13 @@ def _environment(home: str, dist: str, notices: str) -> Path:
     return data
 
 
-def start(home: str, dist: str, notices: str) -> str:
+def start(home: str, dist: str, notices: str, native: str = "") -> str:
     if _HELD.get("address"):
         return _HELD["address"]
     here = Path(__file__).resolve().parent
     data = _environment(home, dist or str(here / "formvis_dist"), notices or str(here / "THIRD-PARTY-NOTICES.txt"))
+    if native:
+        os.environ["FORMVIS_NATIVE_DIR"] = native
 
     from app.core import android_guard
 

@@ -27,7 +27,7 @@ def _ffmpeg() -> list[str]:
     if ffmpeg_fetch.ANDROID:
         run = ffmpeg_fetch.runner("ffmpeg")
         if not run:
-            raise HTTPException(status_code=503, detail="Video needs FFmpeg, which formvis downloads on first use; no Android build of it has arrived yet. Try again with the device online.")
+            raise HTTPException(status_code=503, detail="Video is not in this Android build: it was made before formai-binaries published FFmpeg for Android.")
         return run
     return [_desktop_ffmpeg()]
 

@@ -59,7 +59,13 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            useLegacyPackaging = true
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDir(File(rootDir, "staged/jniLibs"))
         }
     }
 }
