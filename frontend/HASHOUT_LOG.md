@@ -2,6 +2,13 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Zero npm audit findings again: Vite 8.3.8 · after _v2.16.1, no release (package.json devDependencies `vite`; package-lock.json)
+
+- Kind: dependency · logged 2026-12-16. Why: GHSA-p4f5-76q4-ffq7 (critical): Vite 8.3.0 to 8.3.6 lets a dev server exposed to the network run code sent to it, so `npm audit --audit-level=low` in CI failed with the pin at 8.3.5. formvis's dev server is never exposed (`server.host` is false) and Vite does not ship in the app, so no user was at risk; the move keeps the family rule of zero `npm audit` findings (see Vite 8.3.5, _v1.97.3).
+- Vite is pinned exactly at 8.3.8, the newest 8.3 release (the fix landed in 8.3.7), not 8.4.x, so the window stays on the minor it was built and checked with. The lock file is the output of `npm install --save-exact vite@8.3.8`; only Vite's own dependencies moved with it (rolldown 1.2.19 and its bindings, postcss, source-map-js, @oxc-project/types).
+- No removed code.
+- Verified: `npm ci` on a clean `node_modules`, `npm audit --audit-level=low` (0 vulnerabilities), `npm test` (55 files, 301 tests passed) and `npm run build`.
+
 ## Text in a shape keeps its outline in PSD files, both ways · _v2.16.0 (io/psd-text-frames.ts new: readTextFrame, textEngineData; io/psd.ts readPsdFile text block, writePsdFile toPsd text block, engineItems, shapedText, psd.engineData; docs/MANUAL.md; io-formats SUB-SKILL)
 
 - Kind: fix and feature · logged 2026-12-16. From the Discord: text in a shape (2.14.0) saved as a PSD opened in another editor as paragraph text in a rectangle over the shape's bounds, and editing it there lost the shape.
