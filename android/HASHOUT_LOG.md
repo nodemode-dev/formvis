@@ -41,3 +41,7 @@ Contract C9: `EngineProvider.kt` and its manifest lines are the suite's shared f
 ## 5. Termux for command line agents · _v2.15.0 (Termux.kt, shared; MainActivity.Bridge termux, allowTermux, startAgent)
 
 Contract C3 and orchestrator decision 2: `Termux.kt` is the suite's one shared file, copied unchanged but for its package line. `termux(token)` answers with the state as JSON (installed, permitted, answered, the agents Termux found on its PATH among claude, codex, opencode and grok, and the two setup steps when something is missing); `startAgent` starts one. Cursor and Antigravity never appear on Android. The window's dock reads it through `io/android.ts` (`termuxCheck`, `termuxAllow`, `termuxRun`) from a Termux Agents tab of formvis's own (dock-adapter.ts `termuxTab`), so the shared dock module 2.3.1 stays unchanged; on Android the dock offers no desktop program at all.
+
+## 8. The Chaquopy runtime has a second source and a pinned hash · _v2.16.1 (setup/android_wheels.py TARGET_URLS, TARGET_SHA256, target)
+
+The first suite release built every Android app at once, and Maven Central answered the shared download of Chaquopy's arm64-v8a runtime with 429 Too Many Requests, so the pydantic-core build stopped. `target()` now tries Maven Central and then Google's mirror of it, which serves the same file, and accepts the zip only when its SHA-256 matches the pin for CHAQUOPY_PYTHON 3.13.16-0, so a second source cannot bring in a different runtime.
