@@ -24,7 +24,7 @@ The engine's data lives in the app's private storage (`files/Formvis`), with the
 
 ## What stays on the desktop
 
-These need packages that have no Android build for Python 3.13, so they say "Not available on Android" when used: the local models (Select Subject, Remove Background, upscaling and the rest that run on ONNX Runtime), OpenCV's steps (panorama merge, raw development), camera raw files (rawpy), CMYK PSD through psd-tools, multi-part OpenEXR, and HEIC pictures. Video needs FFmpeg, which the APK carries once formai-binaries publishes its `aarch64-linux-android` build; `setup/build_android` puts it in at build time and stops without it unless `FORMAI_ANDROID_ALLOW_MISSING_BINARIES=1`. The native Rust renderer and the MCP server for outside agents are desktop only.
+These need packages that have no Android build for Python 3.13, so they say "Not available on Android" when used: the local models (Select Subject, Remove Background, upscaling and the rest that run on ONNX Runtime), OpenCV's steps (panorama merge, raw development), camera raw files (rawpy), CMYK PSD through psd-tools, multi-part OpenEXR, and HEIC pictures. Video needs FFmpeg, which the APK carries from formai-binaries' `aarch64-linux-android` build (published from release 7.1.5-3); `setup/build_android` puts it in at build time and stops without it unless `FORMAI_ANDROID_ALLOW_MISSING_BINARIES=1`. The native Rust renderer and the MCP server for outside agents are desktop only.
 
 ## Build
 
