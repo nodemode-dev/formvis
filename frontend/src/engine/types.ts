@@ -277,7 +277,8 @@ export interface DropShadowEffect { enabled: boolean; color: RGB; opacity: numbe
 export interface OuterGlowEffect { enabled: boolean; color: RGB; opacity: number; blend: BlendMode; size: number; contour?: ContourId; spread?: number; noise?: number; technique?: 'precise'; range?: number; antiAlias?: boolean }
 /** `position`: Outside (the default, drawn beneath), Inside or Center (drawn over the layer). */
 /** A stroke's gradient fill: `from` at the start to `to` along `angle` (linear) or from the centre (radial). */
-export interface StrokeGradient { from: RGB; to: RGB; angle: number; style: 'linear' | 'radial'; reverse: boolean }
+/** `stops` (issue #59), when present, is the whole gradient as Gradient Overlay's and wins over `from` and `to`, which stay its ends. */
+export interface StrokeGradient { from: RGB; to: RGB; angle: number; style: 'linear' | 'radial'; reverse: boolean; stops?: GradientOverlayStop[] }
 export interface StrokeEffect { enabled: boolean; color: RGB; opacity: number; size: number; position?: 'outside' | 'inside' | 'center'; gradient?: StrokeGradient }
 /** `choke` (0 to 100) contracts the shadow's matte by that share of `size` before it softens; `noise` (0 to 100) grains its opacity. */
 export interface InnerShadowEffect { enabled: boolean; color: RGB; opacity: number; blend: BlendMode; angle: number; distance: number; size: number; contour?: ContourId; useGlobal?: boolean; choke?: number; noise?: number; antiAlias?: boolean }
@@ -295,16 +296,16 @@ export interface GradientOverlayEffect { enabled: boolean; from: RGB; to: RGB; o
  *  between the two) or linear (in linear light, so mid tones run lighter). `smoothness` (1 to 100) eases each
  *  stretch between two stops with a smooth step by that share. */
 export type OverlayGradientMethod = 'classic' | 'perceptual' | 'linear';
-export interface GradientOverlayStop { at: number; color: RGB; alpha: number }
+export interface GradientOverlayStop { at: number; color: RGB; alpha: number; mid?: number }
 /** A Gradient Overlay's stops read back safely: two to 64, positions and alphas held to 0..1, sorted. */
 export function overlayStopsFrom(raw: unknown): GradientOverlayStop[] | undefined {
   if (!Array.isArray(raw) || raw.length < 2) return undefined;
   const out: GradientOverlayStop[] = [];
   for (const s of raw.slice(0, 64)) {
     if (!s || typeof s !== 'object') return undefined;
-    const o = s as { at?: unknown; color?: unknown; alpha?: unknown }, c = o.color as { r?: unknown; g?: unknown; b?: unknown } | null;
+    const o = s as { at?: unknown; color?: unknown; alpha?: unknown; mid?: unknown }, c = o.color as { r?: unknown; g?: unknown; b?: unknown } | null;
     if (typeof o.at !== 'number' || !c || typeof c.r !== 'number' || typeof c.g !== 'number' || typeof c.b !== 'number') return undefined;
-    out.push({ at: Math.min(1, Math.max(0, o.at)), color: { r: c.r, g: c.g, b: c.b }, alpha: typeof o.alpha === 'number' ? Math.min(1, Math.max(0, o.alpha)) : 1 });
+    out.push({ at: Math.min(1, Math.max(0, o.at)), color: { r: c.r, g: c.g, b: c.b }, alpha: typeof o.alpha === 'number' ? Math.min(1, Math.max(0, o.alpha)) : 1, ...(typeof o.mid === 'number' && o.mid !== 0.5 ? { mid: Math.min(0.95, Math.max(0.05, o.mid)) } : {}) });
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -400,7 +401,7 @@ export function effectsFromData(raw: unknown): LayerEffects | null {
   if (bt) fx.bevel.texture = { enabled: bt.enabled === true, pattern: typeof bt.pattern === 'string' && bt.pattern ? bt.pattern.slice(0, 120) : 'builtin:checker', scale: num(bt.scale, 1, 0.01, 10), depth: num(bt.depth, 1, -10, 10), invert: bt.invert === true, ...(bt.link === false ? { link: false } : {}) };
   if (k.position === 'inside' || k.position === 'center') fx.stroke.position = k.position;
   const kg = k.gradient && typeof k.gradient === 'object' ? (k.gradient as Record<string, unknown>) : null;
-  if (kg) fx.stroke.gradient = { from: rgb(kg.from, { r: 0, g: 0, b: 0 }), to: rgb(kg.to, { r: 255, g: 255, b: 255 }), angle: num(kg.angle, 90, -360, 360), style: kg.style === 'radial' ? 'radial' : 'linear', reverse: kg.reverse === true };
+  if (kg) fx.stroke.gradient = { from: rgb(kg.from, { r: 0, g: 0, b: 0 }), to: rgb(kg.to, { r: 255, g: 255, b: 255 }), angle: num(kg.angle, 90, -360, 360), style: kg.style === 'radial' ? 'radial' : 'linear', reverse: kg.reverse === true, ...(overlayStopsFrom(kg.stops) ? { stops: overlayStopsFrom(kg.stops) } : {}) };
   for (const [dst, src] of [[fx.innerShadow, is], [fx.innerGlow, ig]] as const) {
     if (typeof src.choke === 'number' && src.choke > 0) dst.choke = num(src.choke, 0, 0, 100);
     if (typeof src.noise === 'number' && src.noise > 0) dst.noise = num(src.noise, 0, 0, 100);

@@ -256,6 +256,12 @@
 .cv-style-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-styles-grid:not(.cv-notes-list) { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); height: 188px; padding: var(--space-2); }
 .cv-style-tile:not(.cv-notes-row) { height: auto; min-height: 62px; padding: var(--space-1) 0; }
+.cv-styles-grid.cv-styles-swatches { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
+.cv-styles-swatches .cv-style-tile { min-height: 52px; padding: var(--space-1); }
+.cv-styles-swatches .cv-style-swatch { width: 44px; height: 44px; }
+.cv-styles-swatches .cv-style-name { display: none; }
+.cv-styles-head { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); padding-top: var(--space-1); color: var(--text-secondary); font-size: var(--fs-12); }
+.cv-styles-head em { margin-left: auto; font-style: normal; color: var(--text-muted); font-size: var(--fs-11); }
 .cv-style-tile:not(.cv-notes-row) .cv-style-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: break-word; text-align: center; line-height: 1.2; }
 .cv-preset-swatch { width: 40px; height: 40px; border-radius: 2px; }
 .cv-styles-clear { width: auto; padding: 0 var(--space-2); }
@@ -400,6 +406,17 @@
 .cv-props-quick .cv-btn { flex: 1 1 auto; min-width: 0; height: auto; min-height: var(--ctl-md); padding: var(--space-1); font-size: var(--fs-12); white-space: normal; line-height: 1.25; text-align: center; }
 .cv-props-adj { display: grid; gap: var(--space-3); }
 .cv-props-adj[hidden] { display: none; }
+.cv-props-adj > .cv-adj-docked { padding: 0 2px var(--space-2); overflow: visible; }
+.cv-adj-docked .cv-curves { width: 100%; height: auto; aspect-ratio: 1; }
+.cv-props-strip { align-items: start; }
+.cv-props-type { margin: 0 2px 8px; }
+.cv-props-type[hidden] { display: none; }
+.cv-props-faux .cv-faux { font-weight: 600; font-size: var(--fs-12); }
+.cv-props-faux .cv-faux-1 { font-style: italic; }
+.cv-props-faux .cv-faux-3 { font-variant: small-caps; }
+.cv-props-faux .cv-faux-4 { text-decoration: underline; }
+.cv-props-faux .cv-faux-5 { text-decoration: line-through; }
+.cv-props-orient button { font-size: var(--fs-12); }
 .cv-props-adj .cv-field { grid-template-columns: 84px minmax(0, 1fr); }
 .cv-props-role .cv-props-field { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
 .cv-props-role-select { flex: 1 1 auto; min-width: 0; }

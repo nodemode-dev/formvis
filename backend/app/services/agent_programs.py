@@ -1,29 +1,36 @@
-"""Other agent programs in a terminal tab (DOCK_SPEC 2): Codex, Cursor's agent, Antigravity (agy) and Grok, offered as dock tabs only
-when found on this computer. Each tab gets its own in-app token in the child's environment (FORMVIS_INAPP_TOKEN, with
-FORMVIS_MCP_URL beside it), never on its command line, and the token dies with the tab. Antigravity and Grok read their MCP servers
-from a file, so their tabs also get the entry formvis_tab in their own working folder, taken out again when the tab closes."""
+"""Other agent programs in a terminal tab (DOCK_SPEC 2, contract C3): Codex, Cursor's agent, Antigravity (agy), Grok Build (grok),
+OpenCode (opencode) and Ollama (ollama), offered as dock tabs only when found on this computer. Each tab gets its own in-app token
+in the child's environment (FORMVIS_INAPP_TOKEN, with FORMVIS_MCP_URL beside it), never on its command line, and the token dies
+with the tab. Antigravity, Grok Build and OpenCode read their MCP servers from a file, so their tabs also get the entry formvis_tab
+in their own working folder, taken out again when the tab closes. An Ollama tab runs the model chosen for the Ollama provider in
+Preferences (or the first one Ollama has) and gets no tools; with the program missing but a server answering at the provider's
+address, the status says so."""
 
 from __future__ import annotations
 
 import json
 import os
+import subprocess
 import threading
 import time
 from pathlib import Path
 
 from app.core import config
-from app.services import agent_lookup, agents, claude_code, terminal
+from app.services import agent_lookup, agents, claude_code, llm, providers, terminal
 
 PROGRAMS = {
     "codex": {"bin": "codex", "title": "Codex", "install": agent_lookup.install("codex")},
     "cursor": {"bin": "cursor-agent", "title": "Cursor", "install": agent_lookup.install("cursor")},
     "antigravity": {"bin": "agy", "title": "Antigravity", "install": agent_lookup.install("antigravity")},
-    "grok": {"bin": "grok", "title": "Grok", "install": agent_lookup.install("grok")},
+    "grok": {"bin": "grok", "title": "Grok Build", "install": agent_lookup.install("grok")},
+    "opencode": {"bin": "opencode", "title": "OpenCode", "install": agent_lookup.install("opencode")},
+    "ollama": {"bin": "ollama", "title": "Ollama", "install": agent_lookup.install("ollama")},
 }
-TABS = ("codex", "cursor", "antigravity", "grok")
-FILE_KINDS = ("antigravity", "grok")
+TABS = ("codex", "cursor", "antigravity", "grok", "opencode", "ollama")
+FILE_KINDS = ("antigravity", "grok", "opencode")
 TAB_ENTRY = "formvis_tab"
 TAB_HEADER = "x-formvis-inapp"
+OPENCODE_SCHEMA = "https://opencode.ai/config.json"
 
 
 def find(kind: str) -> str | None:
@@ -39,12 +46,24 @@ def tab_folder(kind: str) -> Path:
 
 
 def _mcp_file(folder: Path, kind: str = "antigravity") -> Path:
+    if kind == "opencode":
+        return folder / "opencode.json"
     return folder / ".mcp.json" if kind == "grok" else folder / ".agents" / "mcp_config.json"
 
 
 def _entry(kind: str, port: int, token: str) -> dict:
     url = f"http://127.0.0.1:{port}/mcp"
+    if kind == "opencode":
+        return {"type": "remote", "url": url, "headers": {TAB_HEADER: token}, "enabled": True}
     return {"type": "http", "url": url, "headers": {TAB_HEADER: token}} if kind == "grok" else {"serverUrl": url, "headers": {TAB_HEADER: token}}
+
+
+def _table(data: dict, kind: str) -> dict:
+    """The servers table in the file: OpenCode keeps its MCP servers under "mcp", the others under "mcpServers"."""
+    if kind == "opencode":
+        data.setdefault("$schema", OPENCODE_SCHEMA)
+        return data.setdefault("mcp", {})
+    return data.setdefault("mcpServers", {})
 
 
 def _servers(path: Path) -> dict:
@@ -52,7 +71,8 @@ def _servers(path: Path) -> dict:
         data = json.loads(path.read_text(encoding="utf-8") or "{}") if path.exists() else {}
     except ValueError:
         data = None
-    if not isinstance(data, dict) or not isinstance(data.get("mcpServers", {}), dict):
+    table = "mcp" if path.name == "opencode.json" else "mcpServers"
+    if not isinstance(data, dict) or not isinstance(data.get(table, {}), dict):
         raise OSError(f"{path} is not an MCP servers file formvis can read, so it was left alone")
     return data
 
@@ -71,7 +91,7 @@ def write_tab_entry(folder: Path, port: int, token: str, kind: str = "antigravit
     and is the user's alone."""
     path = _mcp_file(folder, kind)
     data = _servers(path)
-    data.setdefault("mcpServers", {})[TAB_ENTRY] = _entry(kind, port, token)
+    _table(data, kind)[TAB_ENTRY] = _entry(kind, port, token)
     _replace(path, data)
 
 
@@ -80,10 +100,11 @@ def remove_tab_entry(folder: Path, token: str, kind: str = "antigravity") -> Non
     path = _mcp_file(folder, kind)
     try:
         data = _servers(path)
-        entry = data.get("mcpServers", {}).get(TAB_ENTRY)
+        table = _table(data, kind)
+        entry = table.get(TAB_ENTRY)
         if not isinstance(entry, dict) or (entry.get("headers") or {}).get(TAB_HEADER) != token:
             return
-        del data["mcpServers"][TAB_ENTRY]
+        del table[TAB_ENTRY]
         _replace(path, data)
     except (OSError, ValueError):
         return
@@ -93,8 +114,40 @@ def status(fresh: bool = False) -> dict:
     out = {}
     for kind, p in PROGRAMS.items():
         found = claude_code.located(kind, fresh)
-        out[kind] = agent_lookup.answer(found, p["install"], claude_code.OTHERWISE) | {"signedIn": None, "install": "" if found.state == "runs" else p["install"], "title": p["title"]}
+        out[kind] = agent_lookup.answer(found, p["install"], claude_code.OTHERWISE) | {"signedIn": None, "install": "" if found.state == "runs" else p["install"], "title": p["title"], "label": p["title"]}
+    server = _ollama()
+    if not out["ollama"].get("installed") and _answers(server):
+        out["ollama"]["server"] = server["baseUrl"]
+        out["ollama"]["said"] = f"An Ollama server answers at {server['baseUrl']}; choose Ollama in Preferences, Plugins, Prompts to use its models."
     return out
+
+
+def _ollama() -> dict:
+    """The Ollama provider row from Preferences, or Ollama's usual address when there is none."""
+    row = next((r for r in llm._rows() if r.get("preset") == "ollama" or (providers.matching(r.get("baseUrl", "")) or {}).get("id") == "ollama"), None)
+    return row or {"preset": "ollama", "baseUrl": providers.preset("ollama")["base_url"], "model": ""}
+
+
+def _answers(row: dict) -> bool:
+    try:
+        providers.models(row, None, timeout=1.5)
+        return True
+    except Exception:
+        return False
+
+
+def _ollama_argv(path: str) -> tuple[list[str], str]:
+    model = str(_ollama().get("model") or "")
+    if not model:
+        try:
+            listed = subprocess.run([path, "list"], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+            rows = [line.split()[0] for line in (listed.stdout or "").splitlines()[1:] if line.strip()]
+            model = rows[0] if rows else ""
+        except (OSError, subprocess.SubprocessError):
+            model = ""
+    if model:
+        return [path, "run", model], ""
+    return [path, "list"], "Ollama has no model on this computer yet: run ollama pull and a model name in a terminal, then open Ollama again.\r\n"
 
 
 def open_terminal(kind: str, port: int, cols: int, rows: int, document_folder: str | None = None) -> dict:
@@ -104,6 +157,10 @@ def open_terminal(kind: str, port: int, cols: int, rows: int, document_folder: s
     if found.state != "runs":
         raise LookupError(claude_code.said(found))
     path = found.path
+    if kind == "ollama":
+        line, first = _ollama_argv(path)
+        session = terminal.open_session(str(Path.home()), cols, rows, PROGRAMS[kind]["title"], agent_lookup.start_argv(line), terminal.base_env(), kind, banner=first)
+        return session.describe()
     argv = agent_lookup.start_argv([path])
     token = agents.issue_inapp()
     env = claude_code.terminal_env(token, path, {"FORMVIS_MCP_URL": f"http://127.0.0.1:{port}/mcp"})

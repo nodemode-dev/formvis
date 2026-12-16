@@ -722,13 +722,16 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   from there.
 - The first time the dock opens, a short guide points at its parts one step at a time (Back, Next, Done; the
   cross closes it). The menu button in the dock's head has Show me around to see it again, Outside agents to open
-  that setting, and Codex, Cursor, Antigravity and Grok when those programs are on this computer. A program that is
-  not there has an Install button (Claude Code's has one in the dock's note too, and the palette has Install Claude
-  Code, Install Codex, Install Cursor, Install Antigravity and Install Grok): one click opens a tab that shows and runs
+  that setting, and Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama when those programs are on this
+  computer. A program that is not there has an Install button (Claude Code's has one in the dock's note too, and the
+  palette has Install Claude Code, Install Codex, Install Cursor, Install Antigravity, Install Grok Build, Install
+  OpenCode and Install Ollama): one click opens a tab that shows and runs
   the maker's install command for this computer (PowerShell on Windows), and when it ends the dock looks for the program
-  again and opens it. Grok needs a SuperGrok or X Premium+ plan to sign in. A Grok tab, like an
-  Antigravity tab, starts in a folder of formvis's own whose MCP file (`.mcp.json` for Grok) holds that tab's entry, taken
-  out again when the tab closes.
+  again and opens it. Grok Build needs a SuperGrok or X Premium+ plan to sign in. A Grok Build or OpenCode tab, like an
+  Antigravity tab, starts in a folder of formvis's own whose MCP file (`.mcp.json` for Grok Build, `opencode.json` for
+  OpenCode) holds that tab's entry, taken out again when the tab closes. An Ollama tab runs the model chosen for Ollama
+  in Preferences > Plugins > Prompts (or the first one Ollama has) and has no formvis tools. The Providers tab says which
+  language model provider is in use and opens it in Preferences.
 - Each tab is a shell started in the formvis folder by the engine on this computer, with formvis's own command
   (`./formvis`) first on the path. The plus button (or Window > New Terminal) opens another tab, the restart button
   starts a tab's shell again, and the cross on a tab ends it.

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import mimetypes
 import os
 from contextlib import asynccontextmanager
@@ -22,11 +23,25 @@ mimetypes.add_type("text/css", ".css")
 ffmpeg_fetch.start()
 
 
+def _seal_plain_keys() -> None:
+    """Every key status check once at start: a key an earlier version kept in plain text in a settings file is sealed
+    (services/secrets.py) and the plain copy deleted. None of these asks the password store."""
+    from app.localgen import model_manager
+    from app.services import comfyui_auth, generative as generative_service, llm as llm_service
+
+    for check in (llm_service.status, generative_service.status, model_manager.get_token, comfyui_auth.status):
+        try:
+            check()
+        except Exception:
+            logging.getLogger("formvis.secrets").exception("sealing a plain-text key at start failed")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     data = config.data_dir()
     runtime.start_logging(data)
     cli_key.issue(data)
+    _seal_plain_keys()   # before serving, so no request sees a plain key and keyring settles its choice once, here
     asyncio.get_running_loop().run_in_executor(None, sessions.prune)
     _terminal_service.bind(asyncio.get_running_loop())
     yield

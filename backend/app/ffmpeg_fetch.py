@@ -23,8 +23,13 @@ DOCUMENTS = ("LGPL-2.1.txt", "THIRD-PARTY-NOTICES.txt", "ffmpeg-licence.json")
 log = logging.getLogger(__name__)
 
 
+ANDROID = sys.platform == "android" or os.environ.get("FORMVIS_PLATFORM") == "android"
+
+
 def host_triple() -> str:
     arch = "aarch64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+    if ANDROID:
+        return f"{arch}-linux-android"
     if sys.platform == "darwin":
         return f"{arch}-apple-darwin"
     if os.name == "nt":
@@ -66,6 +71,14 @@ def _plain_names(where: Path) -> None:
                     os.link(tripled, plain)
                 except OSError:
                     shutil.copy2(tripled, plain)
+
+
+def runner(program: str) -> list[str]:
+    """The command that starts `program` on Android (contract C5): the APK carries it as lib[program].so in the app's
+    native library folder (FORMVIS_NATIVE_DIR), placed there at build time, since Android runs nothing an app
+    downloaded. Empty when this build does not carry it."""
+    path = Path(os.environ.get("FORMVIS_NATIVE_DIR", "")) / f"lib{program}.so"
+    return [str(path)] if os.environ.get("FORMVIS_NATIVE_DIR") and path.is_file() else []
 
 
 def prefer() -> Path | None:
@@ -164,7 +177,7 @@ def _run() -> None:
 
 
 def start() -> None:
-    if prefer() or shutil.which("ffmpeg"):
+    if ANDROID or prefer() or shutil.which("ffmpeg"):
         return
     if os.environ.get("FORM_FFMPEG_AUTO", "1" if getattr(sys, "frozen", False) else "0") == "0":
         return

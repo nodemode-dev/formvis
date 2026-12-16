@@ -67,7 +67,8 @@ import { StrokeDialog } from './ui/panels/stroke-dialog';
 import { SaveCopyDialog } from './ui/panels/save-copy-dialog';
 import { CommandPalette } from './ui/command-palette';
 import { NoticesDialog } from './ui/notices-dialog';
-import { FillLayerDialog } from './ui/panels/fill-layer-dialog';
+import { newFillContent } from './ui/adjust-props';
+import { androidSave, listenAndroid, onAndroid } from './io/android';
 import { HistoryPanel } from './ui/history';
 import { LayerCompsPanel } from './ui/layer-comps';
 import { StylesPanel } from './ui/styles-panel';
@@ -259,7 +260,7 @@ import { Viewport } from './engine/viewport';
 import { enhanceAllSelects } from './ui/dropdown';
 import { PanelGroup } from './ui/panel-group';
 import { ChannelsPanel } from './ui/channels';
-import { NativeMenus, wantsNativeMenus, menusInWindow, MENUS_IN_WINDOW_KEY } from './ui/native-menu';
+import { NativeMenus, wantsNativeMenus } from './ui/native-menu';
 import { rendererFallback } from './gpu/fallback';
 import { HomeScreen } from './ui/home';
 import { DEMOS, buildDemo } from './demos';
@@ -315,6 +316,7 @@ const LOREM = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do e
 const LAYERS_W_KEY = 'formvis_layers_w';
 const SKIPPED_UPDATE_KEY = 'formvis_skipped_update';
 const TILE_ENGINE_KEY = 'formvis_tile_engine';
+const DESKTOP_TITLE_BAR = 'formvis.desktopTitleBar';
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 function stored(key: string): string | null {
@@ -323,6 +325,21 @@ function stored(key: string): string | null {
 
 function store(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { return; }
+}
+
+/** Linux's "Use the Desktop's Title Bar" (contract C4): the shell reads the kept choice before it builds the window and
+ *  says which frame it built (window.__FORMVIS_TITLEBAR, src-tauri/src/titlebar.rs), so that is the truth when present;
+ *  the page's own copy is only for a shell too old to say. */
+type TitleBarHost = Window & { __FORMVIS_TITLEBAR?: string };
+function wantsDesktopTitleBar(): boolean {
+  const said = (window as TitleBarHost).__FORMVIS_TITLEBAR;
+  return said ? said === 'desktop' : stored(DESKTOP_TITLE_BAR) === '1';
+}
+function keepDesktopTitleBar(on: boolean): void {
+  store(DESKTOP_TITLE_BAR, on ? '1' : '0');
+  if ((window as TitleBarHost).__FORMVIS_TITLEBAR === undefined) return;
+  (window as TitleBarHost).__FORMVIS_TITLEBAR = on ? 'desktop' : 'own';
+  void import('@tauri-apps/api/core').then((m) => m.invoke('titlebar_set', { desktop: on })).catch(() => undefined);
 }
 
 const SHELL = `<div class="cv-app">
@@ -503,8 +520,7 @@ export function startApp(): void {
     { id: 'interface-zoom-in', label: 'Interface Zoom In', keys: ['Alt+Mod+='], enabled: () => readScale() < UI_SCALE_MAX, run: () => void zoomIn() },
     { id: 'interface-zoom-out', label: 'Interface Zoom Out', keys: ['Alt+Mod+-'], enabled: () => readScale() > UI_SCALE_MIN, run: () => void zoomOut() },
     { id: 'interface-zoom-reset', label: 'Reset Interface Zoom', keys: ['Alt+Mod+0'], enabled: () => readScale() !== 1, run: () => void zoomReset() },
-    { id: 'custom-title-bar', label: 'Custom Title Bar', enabled: () => wantsCustomTitleBar(), checked: () => captionButtons.active, run: () => { store('formvis.customTitleBar', captionButtons.active ? '0' : '1'); captionButtons.sync(); } },
-    { id: 'menus-in-window', label: 'Menus in Window', enabled: () => '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform), checked: menusInWindow, run: () => { store(MENUS_IN_WINDOW_KEY, menusInWindow() ? '0' : '1'); toast(menusInWindow() ? 'The menus stay in the window from the next start.' : 'The menus go to the menu bar from the next start.', 'info'); } },
+    { id: 'custom-title-bar', label: "Use the Desktop's Title Bar", enabled: () => wantsCustomTitleBar() && /Linux/.test(navigator.platform), checked: () => !captionButtons.active, run: () => { keepDesktopTitleBar(captionButtons.active); captionButtons.sync(); } },
     pasteboardCmd('pasteboard-default', 'Pasteboard: Theme Default', 'default'),
     pasteboardCmd('pasteboard-black', 'Pasteboard: Black', 'black'),
     pasteboardCmd('pasteboard-dark', 'Pasteboard: Dark Gray', 'dark'),
@@ -599,7 +615,8 @@ export function startApp(): void {
   const relight = new RelightSession(engine, props.root, q(root, '.cv-stage'));
   // Relight's controls live in the Properties column, as the reference's side panel: a session opens the column
   // (shown and out of its strip) so they are always in view (1.86.1).
-  relight.onBegin = () => { if (stored('formvis.propsCol') === 'hidden') { store('formvis.propsCol', 'shown'); syncPropsCol(); } props.reveal(); };
+  const showProps = (): void => { if (stored('formvis.propsCol') === 'hidden') { store('formvis.propsCol', 'shown'); syncPropsCol(); } props.reveal(); };
+  relight.onBegin = showProps;
   relight.onEnd = () => props.conceal();
   // The Relight tool in the toolbar starts a session as the menus do (editing the lights of a Relight layer when one is
   // active); when it cannot start, the tool before it comes back.
@@ -737,7 +754,11 @@ export function startApp(): void {
     return group && dockId && dockId !== id ? { group, dockId } : null;
   };
   const panelGroupId = (v: unknown): string | null => (typeof v !== 'string' ? null : ALL_PANELS.some((p) => p.id === v) ? v : dockIdOfGroup(PanelGroup.ofTab(v)?.id ?? ''));
-  const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => stored('formvis.customTitleBar') === '1');
+  // Contract C4: Windows and Linux draw formvis's own title bar with the menus in it; on Linux the desktop's title bar
+  // can be chosen instead (the menus then sit in their own row under it). macOS keeps its frame and the system menu bar.
+  // A choice kept only in the page by 2.15.0's first builds moves to the shell once, so the next start builds that frame.
+  if (/Linux/.test(navigator.platform) && (window as TitleBarHost).__FORMVIS_TITLEBAR === 'own' && stored(DESKTOP_TITLE_BAR) === '1') keepDesktopTitleBar(true);
+  const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => !/Linux/.test(navigator.platform) || !wantsDesktopTitleBar());
   fitTitlebar(q(root, '.cv-titlebar'));   // the title row narrows step by step rather than running over (2.11.1)
   const comfyDot = new ComfyDot(q(root, '.cv-brand'),() => loadPrefs().comfyuiUrl, () => (stored('formvis.comfyDot') ?? (loadPrefs().comfyuiUrl !== DEFAULT_PREFS.comfyuiUrl ? '1' : '0')) === '1');
   new Rail(q(root, '.cv-rail'), engine);
@@ -777,6 +798,12 @@ export function startApp(): void {
         if (!path) return false;
         try { const written = await api.writePath(path, blob); noteOutput(written); if (isDiskPath(path)) store('formvis.exportFolder', folderOf(path)); toast(`Saved ${written}`); fireEvent('export'); return true; } catch (err) { toast(message(err), 'error'); return false; }
       }
+    }
+    if (caps?.desktop && onAndroid()) {
+      // Android (contract C5): the engine writes the file into its own folder, then the system's save panel puts it where the person picks.
+      const written = await api.exportFile(blob, name), kept = await androidSave(written, name, blob.type.split(';')[0]);
+      if (!kept) return false;
+      toast(`Saved ${kept}`); fireEvent('export'); return true;
     }
     if (caps?.desktop) { const written = await api.exportFile(blob, name); noteOutput(written); toast(`Saved to ${written}`); fireEvent('export'); return true; }
     const pick = (window as unknown as { showSaveFilePicker?: (o: object) => Promise<{ name: string; createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }> }).showSaveFilePicker;
@@ -3553,7 +3580,6 @@ export function startApp(): void {
     saveCopy: new SaveCopyDialog(engine, (n, layers, format, quality) => void (format === 'fvd' ? saveCopy(n, layers) : exportImage(format, quality / 100, n.replace(/[/\\:*?"<>|]/g, '-')))),
     palette: new CommandPalette(commands, () => menus, engine),
     notices: new NoticesDialog(),
-    fillLayer: new FillLayerDialog(engine),
     amount: new AmountDialog(engine),
     matting: new MattingDialog(engine),
     findLayers: new FindLayersDialog(engine),
@@ -4123,7 +4149,7 @@ export function startApp(): void {
     { id: 'terminal.new', label: 'New Terminal', run: () => void termDock.newTerminal() },
     { id: 'agent.claude.open', label: 'Claude Code', checked: () => termDock.isShowing('claude'), run: () => void termDock.toggleKind('claude') },
     { id: 'agent.chat', label: 'Chat with Claude', checked: () => termDock.isShowing('chat'), run: () => void termDock.toggleKind('chat') },
-    ...([['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok']] as const).map(([kind, name]) => ({ id: `agent.install.${kind}`, label: `Install ${name}`, run: () => void termDock.install(kind) })),
+    ...([['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['antigravity', 'Antigravity'], ['grok', 'Grok Build'], ['opencode', 'OpenCode'], ['ollama', 'Ollama']] as const).map(([kind, name]) => ({ id: `agent.install.${kind}`, label: `Install ${name}`, run: () => void termDock.install(kind) })),
     { id: 'help', label: 'formvis Help', keys: ['F1'], run: () => help.show() },   // 1.52.3
     { id: 'whats-new', label: 'What\'s New...', run: () => whatsNew.show() },
     ...DEMOS.map((d) => ({ id: `demo-${d.id}`, label: d.title, enabled: () => demoOpening === null, run: () => openDemo(d.id) })),
@@ -6041,8 +6067,13 @@ export function startApp(): void {
     ...(['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'] as const).map((k) => ({ id: `align-${k}`, label: `Align ${{ left: 'Left Edges', hcenter: 'Horizontal Centers', right: 'Right Edges', top: 'Top Edges', vcenter: 'Vertical Centers', bottom: 'Bottom Edges' }[k]}`, enabled: () => !!layer(), run: () => engine.alignLayers(k) })),
     ...(['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom', 'hspace', 'vspace'] as const).map((k) => ({ id: `distribute-${k}`, label: `Distribute ${{ left: 'Left Edges', hcenter: 'Horizontal Centers', right: 'Right Edges', top: 'Top Edges', vcenter: 'Vertical Centers', bottom: 'Bottom Edges', hspace: 'Horizontal Spacing', vspace: 'Vertical Spacing' }[k]}`, enabled: () => (engine.current?.selectedIds.size ?? 0) > (engine.alignTo === 'auto' ? 2 : 1), run: () => engine.distributeLayers(k) })),
     ...ADJUSTMENT_KINDS.map((kind) => ({ id: `adj-${kind}`, label: `${ADJUSTMENT_LABELS[kind]}...`, keys: ADJUST_KEYS[kind], enabled: hasTargetPixels, run: () => dialogs.adjust.openForImage(kind) })),
-    ...ADJUSTMENT_KINDS.map((kind) => ({ id: `new-adj-${kind}`, label: `New ${ADJUSTMENT_LABELS[kind]} Layer...`, enabled: has, run: () => { const id = engine.addAdjustmentLayer(kind); if (id) dialogs.adjust.openForLayer(id, true); } })),
-    { id: 'edit-adjustment', label: 'Edit Adjustment...', enabled: () => !!layer()?.adjustment && layer()?.adjustment?.kind !== 'filter', run: () => { const l = layer(); if (l?.adjustment) dialogs.adjust.openForLayer(l.id); } },
+    ...ADJUSTMENT_KINDS.map((kind) => ({ id: `new-adj-${kind}`, label: `${ADJUSTMENT_LABELS[kind]}...`, enabled: has, run: () => {
+      const id = engine.addAdjustmentLayer(kind);
+      if (!id) return;
+      showProps();
+      actions.record({ kind: 'adjustment', adj: kind, label: `New ${ADJUSTMENT_LABELS[kind]} Layer`, data: structuredClone(engine.current?.layer(id)?.adjustment?.data ?? {}) as Record<string, unknown>, layer: true });
+    } })),
+    { id: 'edit-adjustment', label: 'Edit Adjustment...', enabled: () => !!layer()?.adjustment && layer()?.adjustment?.kind !== 'filter', run: () => { if (layer()?.adjustment) showProps(); } },
     { id: 'new-filter-layer', label: 'New Filter Layer', enabled: has, params: { filter: { type: 'string', required: true, description: 'The id of any filter, such as gaussianBlur, motionBlur, addNoise, unsharpMask or a library filter like emboss or oilPaint.' }, settings: { type: 'object', description: 'The filter settings by key, as the Filter dialog names them (radius, angle, distance, amount); left out keys take their defaults.' } },
       run: (a) => {
         const kind = typeof a?.filter === 'string' ? a.filter : '';
@@ -6052,15 +6083,13 @@ export function startApp(): void {
       } },
     { id: 'set-filter-layer', label: 'Set Filter Layer', enabled: () => layer()?.adjustment?.kind === 'filter', params: { settings: { type: 'object', required: true, description: 'The filter settings to change by key; the other keys stay as they were.' } },
       run: (a) => ({ applied: !!a?.settings && typeof a.settings === 'object' && engine.setFilterLayerSettings(a.settings as Record<string, unknown>) }) },
-    { id: 'new-fill-solid', label: 'Solid Color...', enabled: has, run: () => dialogs.fillLayer.showNew('solid') },
-    { id: 'new-fill-gradient', label: 'Gradient...', enabled: has, run: () => dialogs.fillLayer.showNew('gradient') },
-    { id: 'new-fill-pattern', label: 'Pattern...', enabled: has, run: () => dialogs.fillLayer.showNew('pattern') },
+    ...(['solid', 'gradient', 'pattern'] as const).map((kind) => ({ id: `new-fill-${kind}`, label: { solid: 'Solid Color...', gradient: 'Gradient...', pattern: 'Pattern...' }[kind], enabled: has, run: () => { if (engine.newFillLayer(newFillContent(engine, kind))) showProps(); } })),
     { id: 'new-fill-adjustment', label: 'New Fill or Adjustment Layer', enabled: has, run: () => { const b = root.querySelector<HTMLElement>('.cv-layers [data-cmd="new-fill-adjustment"]'), r = b?.getBoundingClientRect(); fillMenu.openAt(r ? r.left : 40, r ? r.bottom : 40); } },
     { id: 'new-relight-layer', label: 'Relight Layer...', icon: 'relight', enabled: () => has() && !relight.editing, run: () => { void relight.begin(); } },
     { id: 'filter-relight', label: 'Relight...', icon: 'relight', enabled: () => has() && !relight.editing, run: () => { void relight.begin(); } },
     { id: 'filter-relight-fal', label: 'Relight with fal...', icon: 'relight', enabled: has, run: () => { void dialogs.falTask.show('relight'); } },
     { id: 'edit-relight', label: 'Edit Lighting...', icon: 'relight', enabled: () => !!layer()?.relight && !relight.editing, run: () => { const l = layer(); if (l?.relight) void relight.begin(l.id); } },
-    { id: 'layer-content-options', label: 'Layer Content Options...', enabled: () => !!layer()?.adjustment || !!layer()?.fillContent || !!layer()?.relight || !!layer()?.vector || !!layer()?.text || !!layer()?.smart, run: () => { const l = layer(); if (l?.fillContent) dialogs.fillLayer.showEdit(l.id); else if (l?.adjustment) { if (l.adjustment.kind === 'filter') editFilterLayer(l.id); else dialogs.adjust.openForLayer(l.id); } else if (l?.relight) void relight.begin(l.id); else if (l?.vector) dialogs.shapeStyle.show(); else if (l?.text) document.dispatchEvent(new CustomEvent('cv:type', { detail: { layerId: l.id } })); else if (l?.smart) engine.editContents(); } },
+    { id: 'layer-content-options', label: 'Layer Content Options...', enabled: () => !!layer()?.adjustment || !!layer()?.fillContent || !!layer()?.relight || !!layer()?.vector || !!layer()?.text || !!layer()?.smart, run: () => { const l = layer(); if (l?.fillContent) showProps(); else if (l?.adjustment) { if (l.adjustment.kind === 'filter') editFilterLayer(l.id); else showProps(); } else if (l?.relight) void relight.begin(l.id); else if (l?.vector) dialogs.shapeStyle.show(); else if (l?.text) document.dispatchEvent(new CustomEvent('cv:type', { detail: { layerId: l.id } })); else if (l?.smart) engine.editContents(); } },
     { id: 'film-leak', label: 'Light Leak...', enabled: () => !!engine.current, run: () => filmLayer.show('leak') },   // 1.51.6
     { id: 'film-frame', label: 'Frame...', enabled: () => !!engine.current, run: () => filmLayer.show('frame') },
     { id: 'film-apply-look', label: 'Apply Film Look', enabled: () => !!engine.current, params: { look: { type: 'string', description: 'A film look id (portrait400, vivid100, slide50, slide200, mono400, monoFine100, monoPush1600, cineTungsten500, cineDaylight250, faded); Portrait Negative 400 when left out.' }, strength: { type: 'number', min: 0, max: 100, description: 'How much of the look is mixed in, percent (100).' }, grain: { type: 'number', min: 0, max: 100, description: 'Grain, percent (40).' } }, run: async (a) => { const r = await packTool(engine, 'film_apply_look', { look: typeof a?.look === 'string' && a.look ? a.look : 'portrait400', ...(typeof a?.strength === 'number' ? { strength: a.strength } : {}), ...(typeof a?.grain === 'number' ? { grain: a.grain } : {}) }); if (r.isError) throw new Error(r.content[0].type === 'text' ? r.content[0].text : 'failed'); return r.structuredContent; } },
@@ -6261,7 +6290,7 @@ export function startApp(): void {
     { label: 'Generate', items: ['generate-panel', '-', 'generate-image', 'new-canvas-model-preset', 'generative-fill', 'generative-expand', '-', 'boxes-tool', 'boxes-from-selection', 'boxes-copy', 'boxes-clear', '-', 'generate-remove', 'content-fill-workspace', 'content-fill', 'remove-wires', '-', 'remove-bg', 'remove-bg-lite', '-', 'upscale-2x', 'upscale-4x', 'compute-depth-map', 'compute-depth-map-16', { label: 'Depth Map', items: ['depth-map-from-layer', 'depth-map-recompute', 'depth-map-show', '-', 'depth-map-flatten', 'depth-map-nearer', 'depth-map-farther', 'depth-map-smooth', 'depth-map-snap', 'depth-map-detail'] }, 'new-relight-layer', '-', 'comfyui-run', 'bridge-run', 'bridge-status', 'send-comfyui', ...(hostLink.embedded ? ['send-host'] : ['send-nodemode'])] },
     { label: 'View', items: [{ label: 'Proof Setup', items: ['proof-setup', '-', 'proof-preset-monitor', 'proof-preset-macrgb', 'proof-preset-internet', 'proof-preset-cmyk', 'proof-preset-cyan', 'proof-preset-magenta', 'proof-preset-yellow', 'proof-preset-black', 'proof-preset-cmy', '-', 'proof-preset-protanopia', 'proof-preset-deuteranopia'] }, 'proof-colors', 'gamut-warning', 'preview-32', '-', 'zoom-in', 'zoom-out', 'fit', 'fit-layers', 'fit-artboard', 'actual', 'print-size', 'flip-view-h', 'canvas-scrollbars', 'no-tool', '-', 'toggle-extras', 'toggle-rulers', 'toggle-grid', 'grid-settings', 'pixel-grid', 'pattern-preview', 'pixel-art-preview', 'par-correction', 'transform-controls', 'toggle-task-bar', 'performance-hud', '-',
       { label: 'Guides', items: ['toggle-guides', 'lock-guides', 'new-guide', 'guide-layout', 'guides-from-shape', 'guides-from-shape-centre', 'edit-selected-guides', 'clear-guides', 'clear-artboard-guides'] }, 'snap', { label: 'Snap To', items: ['snap-all', '-', 'snap-guides', 'snap-grid', 'snap-layers', 'snap-bounds', 'snap-slices', 'snap-selection'] }, { label: 'Show', items: ['show-all-extras', 'show-no-extras', '-', 'show-selection-edges', 'selection-display-tint', 'show-layer-edges', 'show-artboard-guides', 'show-target-path','show-smart-guides', 'show-comfy-dot', 'show-notes', 'show-counts', 'show-brush-preview', 'show-mesh', 'show-edit-pins', '-', 'show-extras-options', '-', 'toggle-show-slices', 'toggle-auto-slices', 'lock-slices', 'layer-based-slice', 'slices-from-guides', 'slice-options', 'divide-slice', 'delete-slice', 'clear-slices'] }, '-',
-      { label: 'Screen Mode', items: ['screen-standard', 'screen-menu', 'screen-full'] }, 'os-full-screen', 'toggle-panels', 'rail-columns', 'interface-rtl', 'next-favourite-theme', 'interface-zoom-in', 'interface-zoom-out', 'interface-zoom-reset', 'custom-title-bar', 'menus-in-window', { label: 'Pasteboard', items: ['pasteboard-default', 'pasteboard-black', 'pasteboard-dark', 'pasteboard-mid', 'pasteboard-light'] }] },
+      { label: 'Screen Mode', items: ['screen-standard', 'screen-menu', 'screen-full'] }, 'os-full-screen', 'toggle-panels', 'rail-columns', 'interface-rtl', 'next-favourite-theme', 'interface-zoom-in', 'interface-zoom-out', 'interface-zoom-reset', 'custom-title-bar', { label: 'Pasteboard', items: ['pasteboard-default', 'pasteboard-black', 'pasteboard-dark', 'pasteboard-mid', 'pasteboard-light'] }] },
     { label: 'Plugins', items: () => { const ids = [...pluginHost.commandIds(), ...folderPlugins.commandIds()]; return ['manage-plugins', 'reload-plugins', 'open-plugins-folder', ...(ids.length && loadPrefs().showExtPanels ? ['-', ...ids] : [])]; } },
     { label: 'Extensions', items: () => formExt.menuItems() },
     { label: 'Window', items: [{ label: 'Arrange', items: ['new-window', 'float-window', 'float-all-windows', 'arrange-cascade', '-', 'arrange-tabs','arrange-2up-v', 'arrange-2up-h', 'arrange-3up', 'arrange-3up-v', 'arrange-3up-h', 'arrange-4up', 'arrange-6up', 'arrange-tile-v', 'arrange-tile-h', 'arrange-tile', '-', 'match-zoom', 'match-location', 'match-rotation', 'match-all'] }, 'assistant', 'agent.claude.open', 'agent.chat', 'agent.connect.open', 'agent.connect.copy-claude-code', 'agent.connect.copy-claude-desktop', 'terminal.toggle', 'terminal.new', 'script-console', 'brush-settings', { label: 'Brush Size', items: ['brush-size-up', 'brush-size-down', 'brush-harder', 'brush-softer'] }, { label: 'Brush Presets', items: ['save-brush-preset', 'rename-brush-preset', 'delete-brush-preset', 'move-brush-preset', 'rename-brush-group', '-', 'set-brush', 'get-brush'] }, 'paragraph-styles', 'character-styles', 'glyphs', 'tool-presets', '-', ...ALL_PANELS.map((pn) => `panel-${pn.id}`), 'panel-paths', 'panel-channels', 'panel-color', 'panel-tools', 'panel-options', 'panel-properties-col', 'merge-columns', 'toggle-dock-panels', '-', 'panel-float', 'panel-dock', 'panel-activate', 'panel-group', 'panel-close-group', '-', { label: 'Workspace', items: ['workspace-pixelart', '-', 'new-workspace', 'delete-workspace'] }, 'reset-panels', '-', 'next-document', 'previous-document', 'notices', 'jobs-list', '-', { label: 'Theme', items: OFFERED.map((tid) => `theme-${tid}`) }, 'theme-sync-system', 'next-appearance', 'interface-darken', 'interface-lighten', '-', 'reload-window', 'developer-tools'] },
@@ -6334,7 +6363,7 @@ export function startApp(): void {
   root.addEventListener('cv:edit-contents', () => { commands.run('edit-contents'); });
   root.addEventListener('cv:shape-style', () => dialogs.shapeStyle.show());
   document.addEventListener('cv:create-shape', (e) => { const d = (e as CustomEvent<{ x: number; y: number }>).detail; if (d) dialogs.createShape.show({ x: d.x, y: d.y }); });
-  root.addEventListener('cv:fill-options', (e) => dialogs.fillLayer.showEdit((e as CustomEvent<string>).detail));
+  root.addEventListener('cv:fill-options', (e) => { const id = (e as CustomEvent<string>).detail; if (id && engine.current?.layer(id)) { engine.selectLayer(id); showProps(); } });
   root.addEventListener('cv:relight-edit', (e) => { void relight.begin((e as CustomEvent<string>).detail); });
   watchLinked(engine, (names) => toast(`Updated from changed file${names.length > 1 ? 's' : ''}: ${names.join(', ')}.`));
   engine.smartFilterMargin = (kind, settings) => kind === 'liquify' || kind === 'wideangle' ? 0 : isWasmKind(kind) ? wasmPlugins.get(wasmIdOf(kind))?.manifest.reach ?? 0 : filterMargin(kind as FilterKind,{ ...defaultFilterSettings(), ...(settings as Partial<FilterPanelSettings>) });
@@ -6371,7 +6400,7 @@ export function startApp(): void {
     const id = (e as CustomEvent<string>).detail;
     if (typeof id !== 'string') return;
     if (engine.current?.doc.layers.find((x) => x.id === id)?.adjustment?.kind === 'filter') editFilterLayer(id);
-    else dialogs.adjust.openForLayer(id);
+    else { engine.selectLayer(id); showProps(); }
   });
   function editFilterLayer(id: string): void {
     const l = engine.current?.doc.layers.find((x) => x.id === id), data = l?.adjustment?.kind === 'filter' ? l.adjustment.data : null;
@@ -6627,7 +6656,7 @@ export function startApp(): void {
   // agents, ComfyUI and NodeMode, LittleCMS conversions). With it not running they are off, with a title saying why.
   const ENGINE_ONLY = new Set<string>(['save', 'save-as', 'save-as-history', 'save-copy', 'open', 'revert', 'export-tiff', 'export-pdf', 'export-avif', 'convert-profile', 'mode-cmyk', 'mode-convert',
     'remove-bg', 'remove-bg-lite', 'select-subject', 'select-object', 'generative-fill', 'generate-image', 'generative-expand', 'upscale-2x', 'upscale-4x', 'assistant',
-    'terminal.toggle', 'terminal.new', 'agent.claude.open', 'agent.chat', 'agent.install.claude', 'agent.install.codex', 'agent.install.cursor', 'agent.install.antigravity', 'agent.install.grok', 'send-nodemode', 'send-comfyui', 'comfyui-run', 'photomerge', 'merge-hdr', 'manage-plugins', 'reload-plugins', 'open-plugins-folder',
+    'terminal.toggle', 'terminal.new', 'agent.claude.open', 'agent.chat', 'agent.install.claude', 'agent.install.codex', 'agent.install.cursor', 'agent.install.antigravity', 'agent.install.grok', 'agent.install.opencode', 'agent.install.ollama', 'send-nodemode', 'send-comfyui', 'comfyui-run', 'photomerge', 'merge-hdr', 'manage-plugins', 'reload-plugins', 'open-plugins-folder',
     'import-video', 'video-layer-from-file', 'video-replace-footage', 'video-reload-frame', 'export-mp4', 'render-video']);
   // Relight lights the 8-bit RGB picture beneath it (its shader reads and writes 8-bit RGBA), so other modes and depths say why it waits.
   const relightWhy = (): string => {
@@ -6636,7 +6665,10 @@ export function startApp(): void {
     if ((d.mode ?? 'rgb') !== 'rgb') return 'Relight works on RGB documents: Image > Mode > RGB Color first.';
     return (d.depth ?? 8) > 8 ? 'Relight works on 8-bit documents: Image > Mode > 8 Bits/Channel first.' : '';
   };
-  commands.blocked = (c) => serviceDown() && ENGINE_ONLY.has(c.id) ? 'Needs the engine service, which is not running (./formvis boot).' : c.id === 'new-relight-layer' || c.id === 'filter-relight' ? relightWhy() : c.id === 'layer-bits-8' || c.id === 'layer-bits-16' ? engine.precisionWhy() : '';
+  // Android (contract C3): the desktop agent programs and Claude's own tabs are not on the device; the dock's Termux
+  // Agents tab starts Claude Code, Codex, OpenCode and Grok Build in Termux instead.
+  const DESKTOP_AGENTS = /^(agent\.install\.|agent\.claude\.open$|agent\.chat$|terminal\.new$)/;
+  commands.blocked = (c) => onAndroid() && DESKTOP_AGENTS.test(c.id) ? 'Not on Android: open Window > Terminal for the agents in Termux.' : serviceDown() && ENGINE_ONLY.has(c.id) ?'Needs the engine service, which is not running (./formvis boot).' : c.id === 'new-relight-layer' || c.id === 'filter-relight' ? relightWhy() : c.id === 'layer-bits-8' || c.id === 'layer-bits-16' ? engine.precisionWhy() : '';
   commands.gate = (c) => engine.current?.doc.mode === 'cmyk' ? !CMYK_NOT.has(c.id) || passes(c)
     : engine.current?.doc.mode === 'lab' ? !LAB_NOT.has(c.id) || passes(c)
     : (engine.current?.doc.depth ?? 8) === 8 || (engine.current?.doc.depth === 16 && !DEEP16_NOT.has(c.id)) || (engine.current?.doc.depth === 32 && (!DEEP32_NOT.has(c.id) || passes(c)));
@@ -6749,6 +6781,7 @@ export function startApp(): void {
   if (import.meta.env.DEV) Object.assign((window as unknown as { formvis: object }).formvis, { errorLog, comfyDot, keepModified, finalSave, offerRecovery, setRecoveryDelay: (ms: number) => { recoveryDelay = ms; } });
 
   // The desktop shell hands the page the files the system opened formvis with (double-clicked, or a second launch) and
+  listenAndroid((paths) => { void openPaths(paths); });
   // the window's close and quit requests; the app exits only after every unsaved document is saved or discarded.
   if (hasPanels()) {
     // A system file dialog that has not come back after a while may never come (a failing desktop file portal): the

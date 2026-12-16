@@ -59,7 +59,7 @@ def _key_state() -> tuple[str | None, str | None, str]:
         value = os.environ.get(name, "").strip()
         if value:
             return value, "environment", value[-4:] if len(value) >= 8 else ""
-    has, last4, value = secrets.summary("fal", _file_key)
+    has, last4, value = secrets.summary("fal", _file_key, _file_clear)
     return value, "settings" if has else None, last4
 
 

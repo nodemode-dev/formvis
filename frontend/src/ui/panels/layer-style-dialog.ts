@@ -1,9 +1,12 @@
 import { BLEND_MODES, CONTOURS, DEFAULT_GLOBAL_LIGHT, contourCurve, customContourId, customContourPoints, type ContourPoint, MAX_EXTRA, MULTI_EFFECTS, defaultEffects, effectsActive, effectsFromData, instances, withGlobalLight, type BevelContour, type BevelTexture, type BlendMode, type ContourId, type EffectExtras, type Engine, type GlobalLight, type LayerEffects, type MultiEffect, type RGB, allPatterns } from '../../engine';
-import { BLEND_IF_IDENTITY, type BlendIf, type StrokeGradient } from '../../engine/types';
+import { BLEND_IF_IDENTITY, type BlendIf, type GradientOverlayStop, type StrokeGradient } from '../../engine/types';
+import { GradientStrip, modelOf, stopsOf, type StripModel } from './gradient-strip';
+import { enhanceSelect } from '../dropdown';
+import { contourThumb, patternThumb } from './thumbs';
 import { Dialog } from '../dialogs';
-import { el, q, setClass, setText } from '../dom';
+import { el, q, setClass, setStyleVar, setText } from '../dom';
 import { onLanguage, t } from '../i18n';
-import { checkRow, sliderRow } from './controls';
+import { angleRow, checkRow, rangeRow, sliderRow } from './controls';
 import { readShc, writeShc, type ShcContour } from '../../io/shc';
 import { toast } from '../toast';
 
@@ -63,6 +66,18 @@ export class LayerStyleDialog extends Dialog {
       this.body.appendChild(row.el);
       this.syncs.push(() => row.set(get()));
     };
+    const turn = (label: string, min: number, max: number, get: () => number, set: (v: number) => void): void => {
+      const row = angleRow(label, min, max, (v) => { set(v); this.changed(); });
+      this.body.appendChild(row.el);
+      this.syncs.push(() => row.set(get()));
+    };
+    const gradient = (label: string, get: () => StripModel, set: (m: StripModel) => void): void => {
+      const strip = new GradientStrip((m) => { set(m); this.changed(); }, { label });
+      this.field(label, strip.el);
+      this.syncs.push(() => strip.set(get()));
+    };
+    const ends = (g: { from: RGB; to: RGB; stops?: GradientOverlayStop[] }): StripModel => modelOf(g.stops && g.stops.length >= 2 ? g.stops : [{ at: 0, color: g.from, alpha: 1 }, { at: 1, color: g.to, alpha: 1 }]);
+    const keep = (g: { from: RGB; to: RGB; stops?: GradientOverlayStop[] }, m: StripModel): void => { const s = stopsOf(m); g.stops = s; g.from = { ...s[0].color }; g.to = { ...s[s.length - 1].color }; };
     const colour = (label: string, get: () => RGB, set: (c: RGB) => void): void => {
       const input = el<HTMLInputElement>('<input class="cv-input" type="color">');
       input.addEventListener('input', () => { set(fromHex(input.value)); this.changed(); });
@@ -72,7 +87,7 @@ export class LayerStyleDialog extends Dialog {
     const choice = (label: string, options: Array<[string, string]>, get: () => string, set: (v: string) => void): void => {
       const select = el<HTMLSelectElement>(`<select class="cv-input">${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`);
       const curved = options === contours;
-      const editor = curved ? this.contourEditor(get, (id) => { set(id); this.changed(); }) : null;
+      const editor = curved ? this.contourEditor(get, (id) => { set(id); this.changed(); select.value = 'custom'; }) : null;
       if (curved) this.contourMenu(select);
       select.addEventListener('change', () => {
         const v = select.value, shown = (): string => { const c = get(); return c.startsWith('custom:') ? 'custom' : c; };
@@ -86,6 +101,7 @@ export class LayerStyleDialog extends Dialog {
         set(v === 'custom' ? customContourId([{ x: 0, y: 0 }, { x: 0.5, y: 0.5 }, { x: 1, y: 1 }]) : v); editor?.sync(); this.changed();
       });
       this.field(label, select);
+      if (curved) enhanceSelect(select, { thumb: (v, g, w, h) => contourThumb(v === 'custom' ? get() : v.startsWith('lib:') ? contourLibrary[Number(v.slice(4))]?.id ?? 'linear' : v, g, w, h) });
       if (editor) this.field(`${label} curve`, editor.el);
       this.syncs.push(() => { const v = get(); select.value = v.startsWith('custom:') ? 'custom' : v; editor?.sync(); });
     };
@@ -112,13 +128,14 @@ export class LayerStyleDialog extends Dialog {
       });
     };
     page('styles');
-    const lightRowA = sliderRow('Global light angle (\u00b0)', -180, 180, 1, (v) => { this.light = { ...this.light, angle: v }; this.changed(); });
-    const lightRowB = sliderRow('Global light altitude (\u00b0)', 0, 90, 1, (v) => { this.light = { ...this.light, altitude: v }; this.changed(); });
+    const lightRowA = angleRow('Global light angle (\u00b0)', -180, 180, (v) => { this.light = { ...this.light, angle: v }; this.changed(); });
+    const lightRowB = angleRow('Global light altitude (\u00b0)', 0, 90, (v) => { this.light = { ...this.light, altitude: v }; this.changed(); });
     this.body.append(lightRowA.el, lightRowB.el);
     this.syncs.push(() => { lightRowA.set(this.light.angle); lightRowB.set(this.light.altitude); });
     // Styles saved in the Styles panel, applied to the style being edited.
     const presetPick = el<HTMLSelectElement>('<select class="cv-input"></select>');
     this.field('Style preset', presetPick);
+    enhanceSelect(presetPick, { thumb: (v, g, w) => { const fx = v ? effectsFromData(this.savedStyles().find((s) => s.id === v)?.effects) : null; if (fx) g.drawImage(this.engine.stylePreview(fx, w), 0, 0); } });
     presetPick.addEventListener('change', () => {
       const next = effectsFromData(this.savedStyles().find((s) => s.id === presetPick.value)?.effects);
       presetPick.value = '';
@@ -145,9 +162,15 @@ export class LayerStyleDialog extends Dialog {
     slider('Fill opacity (%)', 0, 100, () => Math.round(bl().fill * 100), (v) => { bl().fill = v / 100; });
     choice('Knockout', [['none', 'None'], ['shallow', 'Shallow'], ['deep', 'Deep']], () => bl().knockout, (v) => { bl().knockout = v as 'none' | 'shallow' | 'deep'; });
     for (const [i, name] of ['Red', 'Green', 'Blue'].entries()) check(`Channel ${name}`, () => bl().channels[i], (v) => { bl().channels[i] = v; });
-    choice('Blend If', [['gray', 'Gray'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']], () => bl().blendIf.channel, (v) => { bl().blendIf.channel = v as BlendIf['channel']; });
-    for (const [side, label] of [['thisLayer', 'This Layer'], ['underlying', 'Underlying Layer']] as const) for (const [k, name] of [[0, 'black start'], [1, 'black end'], [2, 'white start'], [3, 'white end']] as const) {
-      slider(t(`${label}: ${name}`), 0, 255, () => bl().blendIf[side][k], (v) => { const r = bl().blendIf[side]; r[k] = v; if (k === 0 && r[1] < v) r[1] = v; if (k === 1 && r[0] > v) r[0] = v; if (k === 2 && r[3] < v) r[3] = v; if (k === 3 && r[2] > v) r[2] = v; });
+    choice('Blend If', [['gray', 'Gray'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']], () => bl().blendIf.channel, (v) => { bl().blendIf.channel = v as BlendIf['channel']; for (const s of this.syncs) s(); });
+    // Blend If (issue #59): each side one gradient bar in the channel's colour, a handle at each end that Alt splits in two
+    // to feather the range between its halves.
+    const INK: Record<string, string> = { gray: '#fff', r: '#f00', g: '#0f0', b: '#00f' };
+    for (const [side, label] of [['thisLayer', 'This Layer'], ['underlying', 'Underlying Layer']] as const) {
+      const row = rangeRow(t(label), 0, 255, 4, (v) => { const r = bl().blendIf[side]; for (let k = 0; k < 4; k++) r[k] = v[k]; this.changed(); }, { pairs: [[0, 1], [2, 3]] });
+      row.el.title = t('Drag a handle; hold Alt to split it and feather the range');
+      this.body.appendChild(row.el);
+      this.syncs.push(() => { row.set([...bl().blendIf[side]]); setStyleVar(row.bar, '--cv-ramp', `linear-gradient(to right, #000, ${INK[bl().blendIf.channel] ?? '#fff'})`); });
     }
     check('Blend Interior Effects as Group', () => bl().interior, (v) => { bl().interior = v; if (v) fx().blendInterior = true; else delete fx().blendInterior; });
     check('Blend Clipped Layers as Group', () => bl().clipGroup, (v) => { bl().clipGroup = v; });
@@ -159,7 +182,7 @@ export class LayerStyleDialog extends Dialog {
     choice('Blend mode', blends, () => fx().dropShadow.blend, (v) => { fx().dropShadow.blend = v as BlendMode; });
     colour('Color', () => fx().dropShadow.color, (c) => { fx().dropShadow.color = c; });
     slider('Opacity (%)', 0, 100, () => Math.round(fx().dropShadow.opacity * 100), (v) => { fx().dropShadow.opacity = v / 100; });
-    slider('Angle (\u00b0)', -180, 180, () => fx().dropShadow.angle, (v) => { fx().dropShadow.angle = v; });
+    turn('Angle (\u00b0)', -180, 180, () => fx().dropShadow.angle, (v) => { fx().dropShadow.angle = v; });
     check('Use Global Light', () => !!fx().dropShadow.useGlobal, (v) => { fx().dropShadow.useGlobal = v; });
     slider('Distance (px)', 0, 200, () => fx().dropShadow.distance, (v) => { fx().dropShadow.distance = v; });
     slider('Spread (%)', 0, 100, () => fx().dropShadow.spread ?? 0, (v) => { if (v > 0) fx().dropShadow.spread = v; else delete fx().dropShadow.spread; });
@@ -189,9 +212,8 @@ export class LayerStyleDialog extends Dialog {
     slider('Opacity (%)', 0, 100, () => Math.round(fx().stroke.opacity * 100), (v) => { fx().stroke.opacity = v / 100; });
     const sg = (): StrokeGradient => (fx().stroke.gradient ??= { from: { r: 0, g: 0, b: 0 }, to: { r: 255, g: 255, b: 255 }, angle: 90, style: 'linear', reverse: false });
     choice('Stroke fill', [['color', 'Color'], ['gradient', 'Gradient']], () => (fx().stroke.gradient ? 'gradient' : 'color'), (v) => { if (v === 'gradient') sg(); else delete fx().stroke.gradient; });
-    colour('Gradient from', () => fx().stroke.gradient?.from ?? fx().stroke.color, (c) => { sg().from = c; });
-    colour('Gradient to', () => fx().stroke.gradient?.to ?? { r: 255, g: 255, b: 255 }, (c) => { sg().to = c; });
-    slider('Gradient angle (°)', -180, 180, () => fx().stroke.gradient?.angle ?? 90, (v) => { sg().angle = v; });
+    gradient('Gradient', () => ends(fx().stroke.gradient ?? { from: fx().stroke.color, to: { r: 255, g: 255, b: 255 } }), (m) => keep(sg(), m));
+    turn('Gradient angle (°)', -180, 180, () => fx().stroke.gradient?.angle ?? 90, (v) => { sg().angle = v; });
     check('Gradient radial', () => fx().stroke.gradient?.style === 'radial', (v) => { sg().style = v ? 'radial' : 'linear'; });
     check('Gradient reverse', () => !!fx().stroke.gradient?.reverse, (v) => { sg().reverse = v; });
     page('innerShadow');
@@ -200,7 +222,7 @@ export class LayerStyleDialog extends Dialog {
     choice('Blend mode', blends, () => fx().innerShadow.blend, (v) => { fx().innerShadow.blend = v as BlendMode; });
     colour('Color', () => fx().innerShadow.color, (c) => { fx().innerShadow.color = c; });
     slider('Opacity (%)', 0, 100, () => Math.round(fx().innerShadow.opacity * 100), (v) => { fx().innerShadow.opacity = v / 100; });
-    slider('Angle (\u00b0)', -180, 180, () => fx().innerShadow.angle, (v) => { fx().innerShadow.angle = v; });
+    turn('Angle (\u00b0)', -180, 180, () => fx().innerShadow.angle, (v) => { fx().innerShadow.angle = v; });
     check('Use Global Light', () => !!fx().innerShadow.useGlobal, (v) => { fx().innerShadow.useGlobal = v; });
     slider('Distance (px)', 0, 200, () => fx().innerShadow.distance, (v) => { fx().innerShadow.distance = v; });
     slider('Choke (%)', 0, 100, () => fx().innerShadow.choke ?? 0, (v) => { if (v > 0) fx().innerShadow.choke = v; else delete fx().innerShadow.choke; });
@@ -229,12 +251,10 @@ export class LayerStyleDialog extends Dialog {
     page('gradientOverlay');
     check('Gradient Overlay', () => fx().gradientOverlay.enabled, (v) => { fx().gradientOverlay.enabled = v; });
     multi('gradientOverlay');
-    // Changing either end sets the first or last stop of a many-stop gradient (from PSD or .asl, 36.8) and keeps the rest.
-    colour('From', () => fx().gradientOverlay.from, (c) => { const g = fx().gradientOverlay; g.from = c; if (g.stops) g.stops[0] = { ...g.stops[0], color: c }; });
-    colour('To', () => fx().gradientOverlay.to, (c) => { const g = fx().gradientOverlay; g.to = c; if (g.stops) g.stops[g.stops.length - 1] = { ...g.stops[g.stops.length - 1], color: c }; });
+    gradient('Gradient', () => ends(fx().gradientOverlay), (m) => keep(fx().gradientOverlay, m));
     choice('Blend mode', blends, () => fx().gradientOverlay.blend, (v) => { fx().gradientOverlay.blend = v as BlendMode; });
     slider('Opacity (%)', 0, 100, () => Math.round(fx().gradientOverlay.opacity * 100), (v) => { fx().gradientOverlay.opacity = v / 100; });
-    slider('Angle (\u00b0)', -180, 180, () => fx().gradientOverlay.angle, (v) => { fx().gradientOverlay.angle = v; });
+    turn('Angle (\u00b0)', -180, 180, () => fx().gradientOverlay.angle, (v) => { fx().gradientOverlay.angle = v; });
     slider('Scale (%)', 10, 150, () => Math.round(fx().gradientOverlay.scale * 100), (v) => { fx().gradientOverlay.scale = v / 100; });
     choice('Style', [['linear', 'Linear'], ['radial', 'Radial'], ['angle', 'Angle'], ['reflected', 'Reflected'], ['diamond', 'Diamond']], () => fx().gradientOverlay.style, (v) => { fx().gradientOverlay.style = v === 'radial' || v === 'angle' || v === 'reflected' || v === 'diamond' ? v : 'linear'; });
     check('Reverse', () => fx().gradientOverlay.reverse, (v) => { fx().gradientOverlay.reverse = v; });
@@ -246,6 +266,7 @@ export class LayerStyleDialog extends Dialog {
     const patternPick = el<HTMLSelectElement>('<select class="cv-input"></select>');
     patternPick.addEventListener('change', () => { fx().patternOverlay.pattern = patternPick.value; this.changed(); });
     this.field('Pattern', patternPick);
+    enhanceSelect(patternPick, { thumb: patternThumb });
     this.syncs.push(() => {
       // The list refreshes each time the dialog opens, since patterns can be defined meanwhile; a pattern this style
       // names but that is not here shows as missing.
@@ -263,7 +284,7 @@ export class LayerStyleDialog extends Dialog {
     choice('Blend mode', blends, () => fx().patternOverlay.blend, (v) => { fx().patternOverlay.blend = v as BlendMode; });
     slider('Opacity (%)', 0, 100, () => Math.round(fx().patternOverlay.opacity * 100), (v) => { fx().patternOverlay.opacity = v / 100; });
     slider('Scale (%)', 10, 1000, () => Math.round(fx().patternOverlay.scale * 100), (v) => { fx().patternOverlay.scale = v / 100; });
-    slider('Angle (°)', -180, 180, () => fx().patternOverlay.angle ?? 0, (v) => { if (v !== 0) fx().patternOverlay.angle = v; else delete fx().patternOverlay.angle; });
+    turn('Angle (°)', -180, 180, () => fx().patternOverlay.angle ?? 0, (v) => { if (v !== 0) fx().patternOverlay.angle = v; else delete fx().patternOverlay.angle; });
     check('Link with Layer', () => fx().patternOverlay.link !== false, (v) => { if (v) delete fx().patternOverlay.link; else fx().patternOverlay.link = false; });
     slider('Phase X (px)', -500, 500, () => fx().patternOverlay.phaseX ?? 0, (v) => { if (v !== 0) fx().patternOverlay.phaseX = v; else delete fx().patternOverlay.phaseX; });
     slider('Phase Y (px)', -500, 500, () => fx().patternOverlay.phaseY ?? 0, (v) => { if (v !== 0) fx().patternOverlay.phaseY = v; else delete fx().patternOverlay.phaseY; });
@@ -272,7 +293,7 @@ export class LayerStyleDialog extends Dialog {
     choice('Blend mode', blends, () => fx().satin.blend, (v) => { fx().satin.blend = v as BlendMode; });
     colour('Color', () => fx().satin.color, (c) => { fx().satin.color = c; });
     slider('Opacity (%)', 0, 100, () => Math.round(fx().satin.opacity * 100), (v) => { fx().satin.opacity = v / 100; });
-    slider('Angle (\u00b0)', -180, 180, () => fx().satin.angle, (v) => { fx().satin.angle = v; });
+    turn('Angle (\u00b0)', -180, 180, () => fx().satin.angle, (v) => { fx().satin.angle = v; });
     slider('Distance (px)', 0, 250, () => fx().satin.distance, (v) => { fx().satin.distance = v; });
     slider('Size (px)', 0, 250, () => fx().satin.size, (v) => { fx().satin.size = v; });
     check('Invert', () => fx().satin.invert, (v) => { fx().satin.invert = v; });
@@ -286,8 +307,8 @@ export class LayerStyleDialog extends Dialog {
     check('Direction down', () => fx().bevel.down, (v) => { fx().bevel.down = v; });
     slider('Size (px)', 0, 250, () => fx().bevel.size, (v) => { fx().bevel.size = v; });
     slider('Soften (px)', 0, 16, () => fx().bevel.soften, (v) => { fx().bevel.soften = v; });
-    slider('Angle (\u00b0)', -180, 180, () => fx().bevel.angle, (v) => { fx().bevel.angle = v; });
-    slider('Altitude (\u00b0)', 0, 90, () => fx().bevel.altitude, (v) => { fx().bevel.altitude = v; });
+    turn('Angle (\u00b0)', -180, 180, () => fx().bevel.angle, (v) => { fx().bevel.angle = v; });
+    turn('Altitude (\u00b0)', 0, 90, () => fx().bevel.altitude, (v) => { fx().bevel.altitude = v; });
     check('Use Global Light', () => !!fx().bevel.useGlobal, (v) => { fx().bevel.useGlobal = v; });
     choice('Gloss Contour', contours, () => fx().bevel.gloss ?? 'linear', (v) => { fx().bevel.gloss = v as ContourId; });
     check('Gloss anti-aliased', () => !!fx().bevel.antiAlias, (v) => { if (v) fx().bevel.antiAlias = true; else delete fx().bevel.antiAlias; });
@@ -307,6 +328,7 @@ export class LayerStyleDialog extends Dialog {
     const texturePick = el<HTMLSelectElement>('<select class="cv-input"></select>');
     texturePick.addEventListener('change', () => { bt().pattern = texturePick.value; this.changed(); });
     this.field('Texture pattern', texturePick);
+    enhanceSelect(texturePick, { thumb: patternThumb });
     this.syncs.push(() => {
       const want = fx().bevel.texture?.pattern ?? 'builtin:checker', list = allPatterns().map((p) => [p.id, p.name] as [string, string]);
       if (!list.some(([id]) => id === want)) list.push([want, 'Missing pattern']);

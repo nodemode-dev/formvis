@@ -27,6 +27,14 @@ Render once, then patch. Never clear and refill a live container.
 - Icons: `icon(name, size)` and `ICONS` in `frontend/src/ui/icons.ts`, inline SVG with `currentColor`; `hasIcon(name)` checks. Copy a missing icon verbatim from the NodeMode icon module; no icon libraries, no emoji.
 - The style audit must read 0 FAIL and 0 WARN when the stylized-nodemode audit script is available: `python3 /mnt/skills/user/stylized-nodemode/scripts/audit_style.py frontend --tokens-file src/styles/tokens.css --strict`.
 
+## Shared controls (issue #59)
+
+- Every angle is `angleRow` or `angleControl` (`frontend/src/ui/panels/controls.ts`): a wheel with its number beside it; `isAngleParam(key, label)` picks it in spec-built rows.
+- A range (Levels, Threshold, Limit to, Blend If, depth limits) is `rangeRow` or `rangeControl`: one gradient bar (`ramp`) with handles beneath, pairs that Alt splits, `mid` for a dependent handle.
+- Every gradient is edited with `GradientStrip` (`frontend/src/ui/panels/gradient-strip.ts`): colour stops below the bar, opacity stops above, midpoints, Color, Opacity, Location. `modelOf` reads stops with alpha, `stopsOf` writes them with midpoints, `plainStops` bakes midpoints for renderers without them.
+- Pickers with previews pass `thumb` to `enhanceSelect` (or `selectRow`'s fifth argument): `contourThumb` and `patternThumb` in `frontend/src/ui/panels/thumbs.ts`.
+- Adjustment and fill layers are edited live in Properties (`frontend/src/ui/adjust-props.ts`): the Adjustment editor's `dock()` and `showLayer(id)`; the dialog is only for Image > Adjustments.
+
 ## Dialogs, panels, menus
 
 - A dialog extends `Dialog` (`frontend/src/ui/dialogs.ts`): `super(title, width)`, fill `body` and `foot` once in the constructor, `open(focus?)`, `close()`, `onClose`. The scrim mounts in `#overlay-root`; `open()` re-appends it so the newest dialog is on top and moves focus inside. Helpers: `confirmAction`, `promptName`, `askSaveChanges`, `askSaveChangesAll`, and `anyDialogOpen()`. Feedback uses `toast(text, 'info' | 'error')`.

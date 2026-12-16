@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 2.14.0" src="https://img.shields.io/badge/version-2.14.0-eef0f4?style=flat-square">
+  <img alt="version 2.15.0" src="https://img.shields.io/badge/version-2.15.0-eef0f4?style=flat-square">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python" src="https://img.shields.io/badge/Python-FastAPI-3776ab?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v2.14.0" src="https://img.shields.io/badge/status-Live%20--%20v2.14.0-2ea043?style=flat-square">
+  <img alt="Status: Live - v2.15.0" src="https://img.shields.io/badge/status-Live%20--%20v2.15.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@
     <td width="25%" valign="top"><h3>Layered</h3>Stack photos in folders, mask and clip them, and blend with 27 blend modes. History keeps 100 steps.</td>
     <td width="25%" valign="top"><h3>Non-destructive</h3>Adjustment layers, layer styles and smart objects stay editable, and layered PSD and PSB files open and save.</td>
     <td width="25%" valign="top"><h3>Local AI</h3>Krea 2 Turbo, FLUX.2 klein, LaMa and Real-ESRGAN run on this computer, with no key and no cost.</td>
-    <td width="25%" valign="top"><h3>Agent-ready</h3>The same command catalogue drives the window, a command line and an MCP server for Claude Code, Codex, Cursor, Antigravity and Grok.</td>
+    <td width="25%" valign="top"><h3>Agent-ready</h3>The same command catalogue drives the window, a command line and an MCP server for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity.</td>
   </tr>
 </table>
 
@@ -90,10 +90,10 @@ The window, the command line and the MCP server call the same command catalogue,
 ```sh
 ./formvis cli list                     # every command of the open window
 ./formvis cli describe adjust.apply    # what a command takes, with its parameters
-./formvis mcp                          # MCP server on stdio for Claude Code, Codex, Cursor, Antigravity and Grok
+./formvis mcp                          # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
 ```
 
-`.mcp.json` (read by Claude Code and Grok), `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. In the window, the terminal dock runs Claude Code, Codex, Cursor, Antigravity and Grok in tabs, and installs any that are missing with one click. See [`AGENTS.md`](AGENTS.md).
+`.mcp.json` (read by Claude Code and Grok Build), `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. In the window, the terminal dock runs Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama in tabs, installs any that are missing with one click, and has a Providers tab for the language model provider in use. See [`AGENTS.md`](AGENTS.md).
 
 ## Extensions
 
@@ -104,7 +104,7 @@ formvis hosts Form extensions (the Form Extension Contract, API 1): FormPortal i
 - **Engine:** a FastAPI service for decoding, colour, PSD and the local models on ONNX Runtime.
 - **Editor:** vanilla TypeScript and Vite, with a DOM-free document engine; a Tauri 2 shell starts the engine as a sidecar.
 - **Drawing:** WebGPU or WebGL2, falling back to the CPU per document.
-- **Size:** about 176,300 lines of TypeScript, 2,600 of CSS, 25,900 of Python and 6,900 of Rust (product code, tests excluded; `./formvis counts --check` verifies it).
+- **Size:** about 178,100 lines of TypeScript, 2,800 of CSS, 26,400 of Python and 6,900 of Rust (product code, tests excluded; `./formvis counts --check` verifies it).
 - **Tested:** unit, backend and browser suites, run with `./formvis test`.
 
 ## Download
@@ -116,6 +116,18 @@ formvis hosts Form extensions (the Form Extension Contract, API 1): FormPortal i
 | Linux | [Download FormVis for Linux](https://formai.tools/get/formvis/linux) | [FormVis releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formvis-v&expanded=true) |
 
 All FormVis builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
+
+## Android
+
+FormVis runs on Android 14 and later (64-bit Arm): tablets, Samsung DeX and Chromebooks first, with the desktop layout on a wide window with a keyboard and mouse, the same layout at touch sizes on a tablet, and the canvas with the side column as icons on a phone. It is the same window and the same engine as the desktop app, run inside the app; pictures open from any app, and exports go through Android's own save sheet. The local models, panorama and raw development (OpenCV), camera raw, CMYK PSD, multi-part OpenEXR and HEIC need packages that have no Android build yet and say so when used. Build it with `setup/build_android <version>` (`release-dist/formvis-<version>-android-arm64.apk`); [`android/README.md`](android/README.md) has the details.
+
+## Language models
+
+Improve Prompt and the assistant use a language model you choose in Preferences > Plugins: a ready-made provider (OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama or LM Studio, each address editable) or your own OpenAI-compatible service with its address, key and model. Keys stay in your system's password store and go only to that provider. Images are generated through fal alone.
+
+## Menus and title bar
+
+On Windows and Linux FormVis draws its own title bar with the menus in it, Minimize, Maximize and Close at the right, and resize edges on every side; on Linux, View > Use the Desktop's Title Bar gives the window back to your desktop and puts the menus in a row under its title bar. On macOS the menus are in the macOS menu bar only.
 
 ## Demo
 

@@ -25,6 +25,7 @@ Each sub-skill lives in `sub-skills/[name]/SUB-SKILL.md` next to this file.
 | `native/formvis-render`, the wgpu compositor, GPU brush, the Tauri native commands | `native-render-builder` |
 | PSD and PSB, OpenRaster, TIFF, EXR and HDR, camera raw, the `.fvd` project format (and the older `.fmv` it still reads), the library endpoints | `io-formats` |
 | Version bump, CHANGELOG, HASHOUT logs, `./formvis counts --check`, commits, tags, the two zips, desktop builds | `release-keeper` |
+| The Android app: `android/`, `setup/build_android`, the engine inside the app, packages Android lacks, the form factor, Termux | `android-shell` |
 
 Longer reference material that the sub-skills point to sits in `references/`:
 

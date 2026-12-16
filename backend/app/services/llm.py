@@ -13,7 +13,7 @@ import uuid
 from pathlib import Path
 
 from app.core import config
-from app.services import outbound, secrets
+from app.services import outbound, providers, secrets
 
 RULE = "Reply with the rewritten prompt only: no preamble, no quotes, no explanation."
 
@@ -29,19 +29,43 @@ def _path() -> Path:
 
 
 def _settings() -> dict:
+    """The settings as the rest of this module reads them (rows, active, baseUrl, model, the file keys), from the file's
+    `providers` (contract C2). A file from before C2 is moved into that shape the first time it is read."""
     try:
-        s = json.loads(_path().read_text())
-        return s if isinstance(s, dict) else {}
+        raw = json.loads(_path().read_text())
     except (OSError, ValueError):
         return {}
+    if not isinstance(raw, dict):
+        return {}
+    prov = raw.get("providers")
+    if not isinstance(prov, dict) or not isinstance(prov.get("list"), list):
+        if raw.get("rows") or raw.get("baseUrl"):
+            _write({**raw, "rows": _rows(raw), "active": raw.get("active") or (_rows(raw)[0]["id"] if _rows(raw) else "")})
+        return raw
+    rows = [{"id": str(e["id"]), "name": str(e.get("name") or e.get("model") or ""), "baseUrl": str(e.get("base_url") or ""), "model": str(e.get("model") or ""),
+             "vision": bool(e.get("vision")), **({"preset": e["preset"]} if e.get("preset") else {})}
+            for e in prov["list"] if isinstance(e, dict) and e.get("id")]
+    s = {k: v for k, v in raw.items() if k != "providers"}
+    act = next((r for r in rows if r["id"] == prov.get("active")), rows[0] if rows else {})
+    return {**s, "rows": rows, "active": prov.get("active") or act.get("id", ""), "baseUrl": act.get("baseUrl", ""), "model": act.get("model", "")}
+
+
+def _entry(r: dict) -> dict:
+    """A row as contract C2 keeps it: a preset (with its id) or your own, its address, model and the name of its key."""
+    p = providers.preset(r.get("preset")) or providers.matching(r.get("baseUrl", ""))
+    return {"id": r["id"], "kind": "preset" if p else "custom", **({"preset": p["id"]} if p else {}), "name": r.get("name") or r["model"],
+            "base_url": r["baseUrl"], "model": r["model"], "key_ref": f"provider:{r['id']}", "vision": bool(r.get("vision"))}
 
 
 def _write(s: dict) -> None:
+    rows = [r for r in s.get("rows") or [] if isinstance(r, dict) and r.get("id") and r.get("baseUrl") and r.get("model")]
+    out = {k: v for k, v in s.items() if k not in ("rows", "active", "baseUrl", "model")}
+    out["providers"] = {"active": s.get("active") or (rows[0]["id"] if rows else ""), "list": [_entry(r) for r in rows]}
     path = _path()
     temp = path.with_suffix(".tmp")
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-        json.dump(s, f)
+        json.dump(out, f)
     os.replace(temp, path)
     os.chmod(path, 0o600)
 
@@ -115,15 +139,15 @@ def _print(row_id: str, key: str | None) -> str | None:
 
 def _row_state(row_id: str) -> tuple[bool, str, str | None]:
     """For status: whether a row has a key and its last four, without the password store (1.98.9)."""
-    read, _, _ = _file_funcs(row_id)
-    return secrets.summary(_secret_name(row_id), read)
+    read, clear, _ = _file_funcs(row_id)
+    return secrets.summary(_secret_name(row_id), read, clear)
 
 
 def _row_public(r: dict) -> dict:
     has, last4, key = _row_state(r["id"])
     mark = _print(r["id"], key)
     return {"id": r["id"], "name": r.get("name") or r["model"], "baseUrl": r["baseUrl"], "model": r["model"], "vision": bool(r.get("vision")), "hasKey": has,
-            "last4": last4, "refusedAt": _refused.get(mark, 0) if mark else 0}
+            "last4": last4, "refusedAt": _refused.get(mark, 0) if mark else 0, "preset": _entry(r).get("preset", "")}
 
 
 def status() -> dict:
@@ -132,6 +156,7 @@ def status() -> dict:
     act = _active(s)
     return {"configured": bool(act), "baseUrl": act.get("baseUrl", ""), "model": act.get("model", ""), "vision": bool(act.get("vision")), "active": act.get("id", ""), "hasKey": bool(act and _row_state(act["id"])[0]),
             "rows": [_row_public(r) for r in rows],
+            "presets": [{"id": p["id"], "name": p["name"], "baseUrl": p["base_url"]} for p in providers.PRESETS],
             "store": secrets.where()["store"]}
 
 
@@ -170,9 +195,11 @@ def save(base_url: str, model: str, key: str | None = None, forget_key: bool = F
     return status()
 
 
-def save_row(row_id: str | None, name: str, base_url: str, model: str, vision: bool, key: str | None = None, forget_key: bool = False) -> dict:
-    """Adds a row (no id) or changes one; it becomes the one in use when it is the first."""
-    base_url, model = _check(base_url, model, key, forget_key)
+def save_row(row_id: str | None, name: str, base_url: str, model: str, vision: bool, key: str | None = None, forget_key: bool = False, preset: str = "") -> dict:
+    """Adds a row (no id) or changes one; it becomes the one in use when it is the first. `preset` names one of
+    providers.PRESETS (contract C2), whose address is used when none is given; empty is your own provider."""
+    p = providers.preset(preset)
+    base_url, model = _check(base_url or (p["base_url"] if p else ""), model, key, forget_key)
     s = _settings()
     rows = _rows(s)
     if row_id is None:
@@ -181,7 +208,7 @@ def save_row(row_id: str | None, name: str, base_url: str, model: str, vision: b
         row_id = uuid.uuid4().hex[:10]
     elif not any(r["id"] == row_id for r in rows):
         raise LlmError("That language model is not in the list.", 404)
-    row = {"id": row_id, "name": name.strip()[:80] or model, "baseUrl": base_url, "model": model, "vision": bool(vision)}
+    row = {"id": row_id, "name": name.strip()[:80] or model, "baseUrl": base_url, "model": model, "vision": bool(vision), **({"preset": p["id"]} if p else {})}
     s["rows"] = [row if r["id"] == row_id else r for r in rows] if any(r["id"] == row_id for r in rows) else rows + [row]
     if not s.get("active") or not any(r["id"] == s["active"] for r in s["rows"]):
         s["active"] = row_id
@@ -231,21 +258,20 @@ def _call(path: str, body: dict | None = None, timeout: float = 120) -> dict:
         raise LlmError("Set a language model first, in Preferences > Plugins.", 428)
     key = _key()
     mark = _print(s.get("id", ""), key)
-    headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {})}
-    req = urllib.request.Request(s["baseUrl"] + path, data=json.dumps(body).encode() if body is not None else None, headers=headers, method="POST" if body is not None else "GET")
     try:
-        with outbound.opener.open(req, timeout=timeout) as r:
-            if mark:
-                _refused.pop(mark, None)
-            return json.loads(r.read() or b"{}")
-    except urllib.error.HTTPError as exc:
+        # The provider's own request shape (contract C2): chat completions, Responses or Messages, answered as chat completions.
+        out = {"data": [{"id": m} for m in providers.models(s, key, timeout)]} if path == "/models" else providers.complete(s, key, body or {}, timeout)
+        if mark:
+            _refused.pop(mark, None)
+        return out
+    except providers.ProviderError as exc:
         if exc.code in (401, 403):
             if mark:
                 _refused[mark] = time.time()
             raise LlmError("The model's service refused the key.", 502)
         if exc.code == 404:
             raise LlmError(f"The service at {s['baseUrl']} has no such model or path.", 502)
-        raise LlmError(f"The model's service answered with an error ({exc.code}).", 502)
+        raise LlmError(str(exc), 502)
     except (urllib.error.URLError, OSError) as exc:
         raise LlmError(f"Nothing answers at {s['baseUrl']}. Start the service, or check its address. ({exc.__class__.__name__})", 502)
     except ValueError:
@@ -286,6 +312,9 @@ def chat_stream(messages: list, tools: list):
             raise LlmError("Set a language model first, in Preferences > Plugins.", 428)
         body = {"model": s.get("model"), "messages": _budget_pictures(messages, MAX_PICTURES if s.get("vision") else 0), "temperature": 0.3, "max_tokens": 1200,
                 **({"tools": tools, "tool_choice": "auto"} if tools else {})}
+        if providers.endpoint(s) != "chat":
+            yield {"done": _shape(_call("/chat/completions", body, timeout=180), body)}
+            return
         key = _key()
         req = urllib.request.Request(s["baseUrl"] + "/chat/completions", data=json.dumps({**body, "stream": True, "stream_options": {"include_usage": True}}).encode(), method="POST",
                                      headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {})})

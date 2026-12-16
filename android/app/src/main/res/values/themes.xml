@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="formvis_background">#111111</color>
+
+    <style name="Theme.Formvis" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/formvis_background</item>
+        <item name="android:statusBarColor">@color/formvis_background</item>
+        <item name="android:navigationBarColor">@color/formvis_background</item>
+        <item name="colorPrimary">@color/formvis_background</item>
+        <item name="colorAccent">#F97316</item>
+    </style>
+</resources>

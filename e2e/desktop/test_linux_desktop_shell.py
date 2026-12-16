@@ -47,19 +47,18 @@ def test_linux_keeps_the_menu_bar_in_the_page(desktop):
         assert label in names, f"the menu bar has no {label}"
 
 
-def test_the_title_bar_has_no_caption_buttons_until_the_option_is_on(desktop):
-    buttons = inspect(desktop, ".cv-caption")
-    assert not buttons or not buttons[0]["visible"], "the system frame is the default on Linux"
-    ran = desktop.ok("run_command", {"id": "custom-title-bar"})
-    assert ran["result"]["recorded"] >= 0
+def test_the_title_bar_has_caption_buttons_until_the_desktop_title_bar_is_chosen(desktop):
     shown = desktop.wait_for(lambda: [b for b in inspect(desktop, ".cv-caption") if b["visible"]], timeout=20, what="the caption buttons")
-    assert len(shown) == 1
+    assert len(shown) == 1, "formvis's own title bar is the default on Linux"
     caps = inspect(desktop, ".cv-caption-btn")
     assert len(caps) == 3 and all(c["visible"] for c in caps)
     right = desktop.ok("ui_window", {"action": "size"})["width"]
     assert caps[-1]["x"] + caps[-1]["width"] <= right + 1 and caps[-1]["x"] > right / 2, "the buttons sit at the title bar's right end"
+    ran = desktop.ok("run_command", {"id": "custom-title-bar"})
+    assert ran["result"]["recorded"] >= 0
+    desktop.wait_for(lambda: not [b for b in inspect(desktop, ".cv-caption") if b["visible"]], timeout=20, what="the caption buttons to hide under the desktop's title bar")
     desktop.ok("run_command", {"id": "custom-title-bar"})
-    desktop.wait_for(lambda: not [b for b in inspect(desktop, ".cv-caption") if b["visible"]], timeout=20, what="the caption buttons to hide again")
+    desktop.wait_for(lambda: [b for b in inspect(desktop, ".cv-caption") if b["visible"]], timeout=20, what="the caption buttons to show again")
 
 
 @pytest.fixture()
@@ -74,7 +73,7 @@ def alone(xserver, tmp_path):
 
 def test_the_close_caption_button_ends_the_app(alone):
     fresh = alone
-    fresh.launch(extra_env={"FORMVIS_STUB_STORAGE": json.dumps({"formvis.customTitleBar": "1"})})
+    fresh.launch(extra_env={"FORMVIS_STUB_STORAGE": json.dumps({"formvis.desktopTitleBar": "0"})})
     caps = fresh.wait_for(lambda: [c for c in inspect(fresh, ".cv-caption-btn") if c["visible"]], timeout=30, what="the caption buttons")
     assert len(caps) == 3
     fresh.ok("ui_key", {"keys": ["Escape"]})

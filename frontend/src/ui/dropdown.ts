@@ -7,8 +7,17 @@ import { icon } from './icons';
  *  value and fires its change event, so the code that owns it is unchanged; values it is given show on the button.
  *  `onHover`, when given, hears the value under the pointer or the arrow keys as a live preview, and null when the menu
  *  closes or the pointer leaves it without a choice; a choice fires change as ever, and onHover(null) follows it. */
-export function enhanceSelect(select: HTMLSelectElement, opts: { search?: string; onHover?: (value: string | null) => void } = {}): void {
-  const btn = el<HTMLButtonElement>(`<button class="cv-dd-btn" type="button" aria-haspopup="listbox"><span class="cv-dd-label"></span>${icon('chevronDown', 12)}</button>`);
+export function enhanceSelect(select: HTMLSelectElement, opts: { search?: string; onHover?: (value: string | null) => void; thumb?: (value: string, c: CanvasRenderingContext2D, w: number, h: number) => void } = {}): void {
+  const btn = el<HTMLButtonElement>(`<button class="cv-dd-btn" type="button" aria-haspopup="listbox">${opts.thumb ? '<canvas class="cv-dd-thumb"></canvas>' : ''}<span class="cv-dd-label"></span>${icon('chevronDown', 12)}</button>`);
+  // A thumbnail (issue #59: contours and patterns) drawn at the device's scale into its reserved box, beside the label.
+  const paintThumb = (c: HTMLCanvasElement | null, value: string): void => {
+    const draw = opts.thumb, g = c?.getContext('2d');
+    if (!c || !draw || !g) return;
+    const dpr = window.devicePixelRatio || 1, w = Math.round(22 * dpr), h = Math.round(22 * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    g.clearRect(0, 0, w, h);
+    draw(value, g, w, h);
+  };
   const pop = el(`<div class="cv-dd-pop" role="listbox" hidden>${opts.search ? '<input class="cv-dd-search" type="search">' : ''}<div class="cv-dd-list"></div></div>`);
   const list = pop.querySelector('.cv-dd-list') as HTMLElement, search = pop.querySelector('.cv-dd-search') as HTMLInputElement | null;
   if (search) { search.placeholder = opts.search as string; search.setAttribute('aria-label', opts.search as string); }
@@ -23,7 +32,7 @@ export function enhanceSelect(select: HTMLSelectElement, opts: { search?: string
   const host = document.getElementById('overlay-root');
   if (host) host.appendChild(pop); else document.body.appendChild(pop);
   let picked = 0;
-  const label = (): void => { setText(btn.querySelector('.cv-dd-label') as HTMLElement, select.selectedOptions[0]?.textContent ?? ''); btn.disabled = select.disabled; };
+  const label = (): void => { setText(btn.querySelector('.cv-dd-label') as HTMLElement, select.selectedOptions[0]?.textContent ?? ''); btn.disabled = select.disabled; paintThumb(btn.querySelector('canvas'), select.value); };
   // Values set in code (not only by the user) show on the button.
   const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value') as PropertyDescriptor;
   Object.defineProperty(select, 'value', { configurable: true, get() { return proto.get?.call(select); }, set(v) { proto.set?.call(select, v); label(); } });
@@ -41,6 +50,7 @@ export function enhanceSelect(select: HTMLSelectElement, opts: { search?: string
       for (const o of shown) {
         const item = el<HTMLButtonElement>(`<button class="cv-dd-item" type="button" role="option"><span></span>${icon('check', 14)}</button>`);
         setText(item.querySelector('span') as HTMLElement, o.textContent ?? '');
+        if (opts.thumb && !o.value.startsWith('act:')) { const c = el<HTMLCanvasElement>('<canvas class="cv-dd-thumb"></canvas>'); item.prepend(c); paintThumb(c, o.value); }
         item.dataset.value = o.value;
         item.classList.toggle('is-chosen', o.value === select.value);
         item.setAttribute('aria-selected', String(o.value === select.value));

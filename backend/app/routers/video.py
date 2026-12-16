@@ -21,7 +21,18 @@ router = APIRouter(prefix="/api/video", tags=["video"])
 MAX_FRAMES = 300
 
 
-def _ffmpeg() -> str:
+def _ffmpeg() -> list[str]:
+    from app import ffmpeg_fetch
+
+    if ffmpeg_fetch.ANDROID:
+        run = ffmpeg_fetch.runner("ffmpeg")
+        if not run:
+            raise HTTPException(status_code=503, detail="Video is not in this Android build: it was made before formai-binaries published FFmpeg for Android.")
+        return run
+    return [_desktop_ffmpeg()]
+
+
+def _desktop_ffmpeg() -> str:
     exe = os.environ.get("FORMVIS_FFMPEG", "").strip() or shutil.which("ffmpeg")
     if not exe:
         try:
@@ -36,7 +47,7 @@ def _ffmpeg() -> str:
 
 def _probe(path: Path) -> dict:
     """Size, frame rate and duration from ffmpeg's own report of the file (no ffprobe needed)."""
-    r = subprocess.run([_ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    r = subprocess.run([*_ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     text = r.stderr
     video = next((ln for ln in text.splitlines() if "Video:" in ln), "")
     if not video:
@@ -74,7 +85,7 @@ def _frames(path: Path, out: Path, start: float, end: float, every: int, max_fra
         filters.append(f"select=not(mod(n\\,{every}))")
     if (tw, th) != (w, h):
         filters.append(f"scale={tw}:{th}:flags=lanczos")
-    cmd = [_ffmpeg(), "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, start):.3f}", "-i", str(path)]
+    cmd = [*_ffmpeg(), "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, start):.3f}", "-i", str(path)]
     if end > start:
         cmd += ["-t", f"{end - max(0.0, start):.3f}"]
     if filters:
@@ -137,7 +148,7 @@ def _encode(folder: Path, names: list[str], delays: list[int], fps_in: float = 0
             n += 1
             os.link(folder / name, folder / f"s{n:06d}.png")
     out = folder / "out.mp4"
-    cmd = [_ffmpeg(), "-hide_banner", "-loglevel", "error", "-framerate", _rate(fps), "-i", str(folder / "s%06d.png"),
+    cmd = [*_ffmpeg(), "-hide_banner", "-loglevel", "error", "-framerate", _rate(fps), "-i", str(folder / "s%06d.png"),
            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-r", _rate(fps), "-movflags", "+faststart", str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
     if r.returncode != 0 or not out.is_file():

@@ -43,8 +43,9 @@ export interface OutputItem { name: string; path: string; modified: number; size
 /** Marks the calls that read or write files by path (1.87.0): the engine answers them only for formvis's own window. */
 const LOCAL = { 'X-Formvis': '1' };
 export interface GenerativeStatus { configured: boolean; source: 'environment' | 'settings' | null; last4?: string; refused?: boolean; /** Seconds since 1970 when the service refused the key, 0 when it has not. */ refusedAt?: number; fillModel: string; eraseModel: string; upscaleModel: string; store?: 'system' | 'file' }
-export interface LlmRow { id: string; name: string; baseUrl: string; model: string; vision: boolean; hasKey: boolean; last4?: string; refusedAt?: number }
-export interface LlmStatus { configured: boolean; baseUrl: string; model: string; vision: boolean; active: string; hasKey: boolean; rows: LlmRow[]; store: 'system' | 'file' }
+export interface LlmRow { id: string; name: string; baseUrl: string; model: string; vision: boolean; hasKey: boolean; last4?: string; refusedAt?: number; preset?: string }
+export interface LlmPreset { id: string; name: string; baseUrl: string }
+export interface LlmStatus { configured: boolean; baseUrl: string; model: string; vision: boolean; active: string; hasKey: boolean; rows: LlmRow[]; presets?: LlmPreset[]; store: 'system' | 'file' }
 export interface HfToken { hasKey: boolean; last4: string; store: 'system' | 'file' }
 export interface ModelsScan { scanned: number; linked: string[]; ready: string[] }
 export interface LocalFiles { dataDir: string; folders: Array<{ id: string; label: string; path: string; files: number; bytes: number }>; unreferenced: { files: number; bytes: number } }
@@ -229,8 +230,8 @@ export const api = {
     try { return (await (await request('/llm/status')).json()) as LlmStatus; } catch { return null; }
   },
   /** Custom language model rows: add (no id) or change one, make one the model in use, remove one. */
-  async llmSaveRow(id: string | null, row: { name: string; baseUrl: string; model: string; vision: boolean }, key: string | null, forgetKey = false): Promise<LlmStatus> {
-    const body = form({ name: row.name, base_url: row.baseUrl, model: row.model, vision: row.vision ? 'true' : 'false', ...(key ? { key } : {}), ...(id && forgetKey ? { forget_key: 'true' } : {}) });
+  async llmSaveRow(id: string | null, row: { name: string; baseUrl: string; model: string; vision: boolean; preset?: string }, key: string | null, forgetKey = false): Promise<LlmStatus> {
+    const body = form({ name: row.name, base_url: row.baseUrl, model: row.model, vision: row.vision ? 'true' : 'false', ...(row.preset ? { preset: row.preset } : {}), ...(key ? { key } : {}), ...(id && forgetKey ? { forget_key: 'true' } : {}) });
     return (await (await request(id ? `/llm/rows/${encodeURIComponent(id)}` : '/llm/rows', { method: id ? 'PUT' : 'POST', body })).json()) as LlmStatus;
   },
   async llmUseRow(id: string): Promise<LlmStatus> { return (await (await request(`/llm/rows/${encodeURIComponent(id)}/use`, { method: 'POST' })).json()) as LlmStatus; },

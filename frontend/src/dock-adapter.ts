@@ -1,9 +1,77 @@
-import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockChannel, DockChatEvent, DockProgramStatus, DockTerminal, StoredChoice, StoredChoiceState } from './dock/adapter';
+import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockAppTab, DockChannel, DockChatEvent, DockProgramStatus, DockTerminal, StoredChoice, StoredChoiceState } from './dock/adapter';
 import { jsonLegacy } from './dock/state';
 import { api, ApiError, socketTo } from './io/api';
-import { isMac } from './ui/dom';
+import { onAndroid, termuxAllow, termuxCheck, termuxRun, type TermuxState } from './io/android';
+import { el, isMac, patchList, q, setHidden, setText } from './ui/dom';
 import { t } from './ui/i18n';
+import { icon } from './ui/icons';
 import { loadPrefs, savePrefs } from './ui/prefs';
+
+/** Contract C3: the dock's programs beyond the shared module's own, registered here so the hash-locked module stays as shipped.
+ *  The module names an unknown kind by the status's label, so OpenCode and Ollama carry theirs, and Grok's string reads Grok Build. */
+type Extra = 'antigravity' | 'grok' | 'opencode' | 'ollama';
+const EXTRA: readonly Extra[] = ['antigravity', 'grok', 'opencode', 'ollama'];
+const NAMES = new Map([['opencode', 'OpenCode'], ['ollama', 'Ollama']]);
+const PROGRAM_LIST = 'Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama';
+
+/** Android (contract C3): the agents run in Termux through the shell's shared bridge, so the dock lists those Termux has on
+ *  its PATH (Claude Code, Codex, OpenCode, Grok Build), each with a Start button, or the two setup steps. Built once; a
+ *  check changes only the sentence and the two keyed lists. */
+function termuxTab(): DockAppTab {
+  return {
+    id: 'termux', label: t('Termux Agents'), icon: icon('terminal', 13),
+    mount(host) {
+      const pane = el('<div class="cv-panel-section"><span class="cv-note" aria-live="polite"></span><ol class="cv-note"></ol><div></div><div><button type="button" class="cv-btn" data-t="allow"></button> <button type="button" class="cv-btn" data-t="check"></button></div></div>');
+      const say = q(pane, 'span'), steps = q<HTMLOListElement>(pane, 'ol'), agents = q(pane, 'div');
+      const allow = q<HTMLButtonElement>(pane, '[data-t="allow"]'), again = q<HTMLButtonElement>(pane, '[data-t="check"]');
+      setText(allow, t('Allow')); setText(again, t('Check Again'));
+      const show = (st: TermuxState): void => {
+        setHidden(allow, !st.installed || st.permitted);
+        setHidden(steps, !st.steps.length);
+        patchList(steps, st.steps, { key: (s) => s, create: (s) => { const li = document.createElement('li'); li.textContent = t(s); return li; }, update: () => undefined });
+        patchList(agents, st.agents, {
+          key: (a) => a.id,
+          create: (a) => { const b = el<HTMLButtonElement>('<button type="button" class="cv-btn"></button>'); b.dataset.agent = a.id; setText(b, t(`Start ${a.label}`)); return b; },
+          update: (node, a) => setText(node, t(`Start ${a.label}`)),
+        });
+        if (!st.installed) setText(say, t('Claude Code, Codex, OpenCode and Grok Build run on this device inside Termux. Install Termux from F-Droid or GitHub, then check again.'));
+        else if (!st.answered || !st.permitted) setText(say, st.note || t('Two steps let formvis start agents in Termux:'));
+        else if (!st.agents.length) setText(say, t('Termux has none of Claude Code, Codex, OpenCode or Grok Build yet. Install one in Termux, then check again.'));
+        else setText(say, t('Each agent starts in a new Termux session and asks you to sign in the first time.'));
+      };
+      const check = (): void => { setText(say, t('Asking Termux which agents it has.')); void termuxCheck().then(show); };
+      agents.addEventListener('click', (e) => {
+        const b = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-agent]') : null;
+        if (b?.dataset.agent) void termuxRun(b.dataset.agent).then((ok) => { if (!ok) setText(say, t('Termux did not start that agent. Check the two steps, then try again.')); });
+      });
+      allow.addEventListener('click', () => void termuxAllow().then(show));
+      again.addEventListener('click', check);
+      host.appendChild(pane);
+      check();
+      return () => pane.remove();
+    },
+  };
+}
+
+/** The providers entry (C3): the language model provider in use, from Preferences, with a button that opens it there. */
+function providersTab(openSettings: () => void): DockAppTab {
+  return {
+    id: 'providers', label: t('Providers'), icon: icon('genPlug', 13),
+    mount(host) {
+      const pane = el(`<div class="cv-panel-section"><span class="cv-note"></span><div><button type="button" class="cv-btn"></button></div></div>`);
+      const said = q(pane, '.cv-note');
+      const open = q<HTMLButtonElement>(pane, '.cv-btn');
+      setText(open, t('Language Models...'));
+      open.addEventListener('click', () => openSettings());
+      host.appendChild(pane);
+      void api.llmStatus().then((st) => {
+        const row = st?.rows.find((r) => r.id === st.active);
+        setText(said, row ? t(`In use: ${row.name} (${row.model}).`) : t('No language model provider is set up yet: OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama, LM Studio or your own.'));
+      });
+      return () => pane.remove();
+    },
+  };
+}
 
 const BLOCKED = 'formvis.agentsBlocked';
 interface Question { id: string; tool: string; client: string; wait: number }
@@ -25,6 +93,8 @@ const tell = (kind: Program, status: object | null | undefined): void => {
 };
 const ownWords = (key: string): string | null => {
   if (key === 'claude' || key === 'codex' || key === 'cursor') { lastProgram = key; return null; }
+  const name = NAMES.get(key);
+  if (name) return name;
   if (key === 'notInstalled') return told.claude?.said ?? null;
   if (key === 'programMissing') return told[lastProgram]?.said ?? null;
   if (key === 'missing' && told.claude?.finding === 'broken') return 'Claude Code does not start';
@@ -126,13 +196,20 @@ function socketChannel(socket: WebSocket): DockChannel {
   };
 }
 
-export function formvisDock(openSettings: () => void = () => undefined, layerOpen: () => boolean = () => false): DockAdapter<'antigravity' | 'grok'> {
+export function formvisDock(openSettings: () => void = () => undefined, layerOpen: () => boolean = () => false): DockAdapter<Extra> {
+  const providers = providersTab(openSettings);
+  const android = onAndroid() ? termuxTab() : null;
   return {
     words: {
       app: 'formvis', noun: 'picture', example: 'make the sky bluer', start: './formvis boot',
       lead: "Ask Claude about your picture in the line below: retouch it, remove an object, add text, resize, export. It works through formvis's tools, every change shows here and in the window, and each one can be undone.",
     },
-    strings: { tourChatBody: 'Type what you want in this line, for example "make the sky bluer", and press Enter. Claude does it in formvis, and every change can be undone.' },
+    strings: {
+      tourChatBody: 'Type what you want in this line, for example "make the sky bluer", and press Enter. Claude does it in formvis, and every change can be undone.',
+      grok: 'Grok Build',
+      tourInstalledBody: `Claude Code is installed. The robot button here opens it; the first time, it may ask you to sign in. ${PROGRAM_LIST} each get a button of their own here when they are on this computer, and More agents installs any that are missing.`,
+      tourReadyBody: `Claude Code is installed and signed in. The robot button here opens it when you want it to take on a bigger job. ${PROGRAM_LIST} each get a button of their own here when they are on this computer, and More agents installs any that are missing.`,
+    },
     placement: {
       mode: 'own',
       storage: { key: 'formvis.agentDock', legacy: jsonLegacy(['formvis.terminal']) },
@@ -141,7 +218,8 @@ export function formvisDock(openSettings: () => void = () => undefined, layerOpe
     isDockChord: (e) => (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyJ' && !(layerOpen() && !(e.target instanceof Element && e.target.closest('.ft-dock'))),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
     passKey: (e) => e.key === 'F1' || ((e.metaKey || e.ctrlKey) && (e.key === ',' || (e.altKey && e.code === 'KeyJ'))),
-    tabs: () => ({ builtin: ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
+    // Android: no desktop programs (Cursor, Antigravity, Ollama, the shell and Claude's own tab); the Termux agents instead.
+    tabs: () => (android ? { builtin: [], own: [android, providers] } : { builtin: ['chat', 'shell', 'claude', 'codex', 'opencode', 'grok', 'cursor', 'antigravity', 'ollama'], own: [providers] }),
     classes: { iconButton: 'cv-tt-btn', button: 'cv-btn', primaryButton: 'cv-btn-primary', input: 'cv-input', select: 'cv-select', note: 'cv-note' },
     t: (key, english) => ownWords(key) ?? t(english.replace(/\{(app|noun|start)\}/g, (_m, name: string) => ({ app: 'formvis', noun: 'picture', start: './formvis boot' })[name] ?? '')),
     onTheme: (handler) => { document.addEventListener('nm:ui-settings-changed', handler); },
@@ -189,9 +267,11 @@ export function formvisDock(openSettings: () => void = () => undefined, layerOpe
       tell('claude', now);
       tell('codex', now.agents?.codex);
       tell('cursor', now.agents?.cursor);
-      const more = now.agents as { antigravity?: DockProgramStatus & Told; grok?: DockProgramStatus & Told } | undefined;
+      const more = now.agents as Partial<Record<Extra, DockProgramStatus & Told>> | undefined;
       const noted = (st: DockProgramStatus & Told): DockProgramStatus => ({ ...st, ...(st.finding !== 'runs' && typeof st.said === 'string' ? { note: st.said } : {}) });
-      return { ...(now.agents ?? {}), ...(more?.antigravity ? { antigravity: noted(more.antigravity) } : {}), ...(more?.grok ? { grok: noted(more.grok) } : {}), claude: { installed: now.installed === true, version: now.version ?? null, install: now.install ?? '', signedIn: now.signedIn ?? null } };
+      const out: DockAgentStatus<Extra> = { ...(now.agents ?? {}) };
+      for (const kind of EXTRA) { const st = more?.[kind]; if (st) out[kind] = noted(st); }
+      return { ...out, claude: { installed: now.installed === true, version: now.version ?? null, install: now.install ?? '', signedIn: now.signedIn ?? null } };
     },
     chat: {
       status: async () => { const now = await api.claudeStatus(); tell('claude', now); return now; },

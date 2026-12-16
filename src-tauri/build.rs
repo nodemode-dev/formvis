@@ -26,6 +26,8 @@ const APP_COMMANDS: &[&str] = &[
     "system_fonts_english",
     "ui_scale_get",
     "ui_scale_set",
+    "titlebar_get",
+    "titlebar_set",
     "set_window_title",
     "app_ready",
     "text_edit",

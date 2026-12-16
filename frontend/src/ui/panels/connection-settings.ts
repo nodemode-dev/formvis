@@ -1,4 +1,4 @@
-import { api, type ComfyAuth, type LlmRow, type LlmStatus, type ModelsFolder } from '../../io/api';
+import { api, type ComfyAuth, type LlmPreset, type LlmRow, type LlmStatus, type ModelsFolder } from '../../io/api';
 import { addRecipe, apiWorkflow, DEFAULT_REFERENCE_NAME, hiddenBuiltins, hideBuiltin, RECIPE_FAMILIES, recipeFamily, recipeVersions, recipes, REFERENCE_NAMES, removeRecipe, resendRecipeInputs, restoreRecipeVersion, setRecipeRefs, syncRecipeFolder, uniqueRecipeName, type Recipe, type RecipeFamily } from '../../io/comfy';
 import { folderTemplateCount, saveTemplates, syncTemplates, templateFromMarkdown, templateToMarkdown, templates } from '../../io/prompt-templates';
 import { el, patchList, setHidden, setText, setValue } from '../dom';
@@ -577,27 +577,43 @@ export class LlmRows {
   readonly name = el<HTMLInputElement>('<input class="cv-input" type="text" aria-label="Language model name" maxlength="80" spellcheck="false" placeholder="A name for this row">');
   readonly vision = el<HTMLInputElement>('<input type="checkbox" aria-label="This model reads pictures">');
   private readonly pick = el<HTMLSelectElement>('<select class="cv-input" aria-label="Saved language models"></select>');
+  /** The provider (contract C2): a ready-made preset, whose address it fills in (still editable, as for Ollama on another
+   *  computer), or Custom for any OpenAI-compatible service. */
+  private readonly provider = el<HTMLSelectElement>('<select class="cv-input" aria-label="Provider"><option value="">Custom (OpenAI-compatible)</option></select>');
   private rows: LlmRow[] = [];
   private adding = false;
 
   constructor(private readonly fields: { url: HTMLInputElement; model: HTMLInputElement; key: HTMLInputElement }, private readonly say: (text: string) => void) {
     const add = el<HTMLButtonElement>('<button type="button" class="cv-btn cv-btn-ghost">New</button>'), del = el<HTMLButtonElement>('<button type="button" class="cv-btn cv-btn-ghost">Remove</button>'), bar = el('<div class="cv-improve"></div>');
     bar.append(add, del);
-    this.el.append(row('Saved models', this.pick), bar, row('Name', this.name), row('Reads pictures', toggleOf(this.vision)));
+    this.el.append(row('Saved models', this.pick), bar, row('Provider', this.provider), row('Name', this.name), row('Reads pictures', toggleOf(this.vision)));
+    this.provider.addEventListener('change', () => {
+      const p = this.presets.find((x) => x.id === this.provider.value);
+      if (!p) return;
+      this.fields.url.value = p.baseUrl;
+      if (!this.name.value.trim() || this.presets.some((x) => x.name === this.name.value.trim())) this.name.value = p.name;
+    });
     this.name.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
     this.pick.addEventListener('change', () => void this.use());
     add.addEventListener('click', () => {
       this.adding = true;
       this.pick.selectedIndex = -1;
       for (const f of [this.name, this.fields.url, this.fields.model, this.fields.key]) f.value = '';
+      this.provider.value = '';
       this.vision.checked = false;
       this.fields.url.focus();
     });
     del.addEventListener('click', () => void this.remove());
   }
 
+  private presets: LlmPreset[] = [];
+
   show(s: LlmStatus): void {
     this.rows = s.rows;
+    if (s.presets && s.presets.length && !this.presets.length) {
+      this.presets = s.presets;
+      for (const p of s.presets) this.provider.add(new Option(p.name, p.id));
+    }
     patch(this.pick, s.rows, {
       key: (r) => r.id,
       create: () => document.createElement('option'),
@@ -609,6 +625,7 @@ export class LlmRows {
     const r = s.rows.find((x) => x.id === s.active);
     if (document.activeElement !== this.name) this.name.value = r?.name ?? '';
     this.vision.checked = !!r?.vision;
+    if (document.activeElement !== this.provider) this.provider.value = r?.preset ?? '';
     if (document.activeElement !== this.fields.url) this.fields.url.value = r?.baseUrl ?? '';
     if (document.activeElement !== this.fields.model) this.fields.model.value = r?.model ?? '';
     this.fields.key.value = '';
@@ -628,7 +645,7 @@ export class LlmRows {
   /** Keeps the fields as a new row (after New, or when none is kept yet) or as the row shown; the new row is put in use. */
   async save(forgetKey: boolean): Promise<LlmStatus> {
     const id = this.adding || !this.rows.length ? null : this.pick.value, before = new Set(this.rows.map((r) => r.id));
-    let s = await api.llmSaveRow(id, { name: this.name.value.trim(), baseUrl: this.fields.url.value.trim(), model: this.fields.model.value.trim(), vision: this.vision.checked }, forgetKey ? null : this.fields.key.value.trim() || null, forgetKey);
+    let s = await api.llmSaveRow(id, { name: this.name.value.trim(), baseUrl: this.fields.url.value.trim(), model: this.fields.model.value.trim(), vision: this.vision.checked, preset: this.provider.value }, forgetKey ? null : this.fields.key.value.trim() || null, forgetKey);
     const made = s.rows.find((r) => !before.has(r.id));
     if (made && s.active !== made.id) s = await api.llmUseRow(made.id);
     this.adding = false;

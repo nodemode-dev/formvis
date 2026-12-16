@@ -2,6 +2,165 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.15.0 · _v2.15.0 (version sites)
+
+- Kind: release · logged 2026-12-15. Issue #59 (Report Catalog #2: type layer properties, angle wheels, style previews, draggable gradient stops, adjustment menu wording, adjustments and fills in Properties, contour and pattern previews) and the suite sprint's Android, provider and menu contracts (C2, C4, C5). Minor. Version lines replaced, quoted exactly:
+
+```text
+frontend/package.json:  "version": "2.14.0",
+frontend/package-lock.json (root):  "version": "2.14.0",
+frontend/package-lock.json (packages[""]):      "version": "2.14.0",
+frontend/src/version.ts: export const VERSION = '2.14.0';
+README.md:  <img alt="version 2.14.0" src="https://img.shields.io/badge/version-2.14.0-eef0f4?style=flat-square">
+README.md:  <img alt="Status: Live - v2.14.0" src="https://img.shields.io/badge/status-Live%20--%20v2.14.0-2ea043?style=flat-square">
+```
+
+## Android's dock lists the Termux agents · _v2.15.0 (io/android.ts TermuxState, termuxCheck, termuxAllow, termuxRun; dock-adapter.ts termuxTab, formvisDock tabs; app.ts DESKTOP_AGENTS, commands.blocked)
+
+- Kind: fix · logged 2026-12-15 · contract C3, review round. MainActivity's `termux`, `allowTermux` and `startAgent` were not called by the page. Now, on Android, `tabs()` is `{ builtin: [], own: [termux, providers] }`: no shell, Chat, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity or Ollama desktop tab, and More agents lists none. The Termux Agents tab asks the bridge on mount and on Check Again, and shows a Start button per agent Termux found (keyed `patchList`), the two setup steps when Termux is not ready, and Allow while this app lacks the Run commands permission. The palette's Install commands, Claude Code, Chat with Claude and New Terminal are blocked on Android with a reason.
+- Verified: `npx tsc --noEmit`; dock-i18n vitest 29 pass. Not run: on a device.
+
+## The title bar is chosen before the window exists, and macOS never draws the in-window menus · _v2.15.0 (src-tauri/src/titlebar.rs new; src-tauri/src/main.rs window builder, handlers; src-tauri/build.rs; capabilities/default.json; app.ts wantsDesktopTitleBar, keepDesktopTitleBar, custom-title-bar, CaptionButtons; ui/native-menu.ts markNativeMenus, build; main.ts)
+
+- Kind: fix · logged 2026-12-15 · contract C4, review round. Linux's Use the Desktop's Title Bar lived only in the page's storage, so the window always started frameless and the page put the frame back after load. The choice is now kept by the shell in titlebar.json (app config folder), read before `WebviewWindowBuilder` runs (`decorations(titlebar::decorated(&handle))`), and told to the page as `window.__FORMVIS_TITLEBAR`; the command calls `titlebar_set`. A choice kept only in the page moves to the shell on the first start. Removed, quoted in full:
+
+```rust
+                        #[cfg(not(target_os = "macos"))]
+                        let builder = builder.decorations(false);
+```
+
+```ts
+    { id: 'custom-title-bar', label: "Use the Desktop's Title Bar", enabled: () => wantsCustomTitleBar() && /Linux/.test(navigator.platform), checked: () => !captionButtons.active, run: () => { store(DESKTOP_TITLE_BAR, captionButtons.active ? '1' : '0'); captionButtons.sync(); } },
+  const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => !/Linux/.test(navigator.platform) || stored(DESKTOP_TITLE_BAR) !== '1');
+```
+
+- macOS: `has-native-menus` is set by `markNativeMenus()` in main.ts from the platform alone, before the interface is built, so `.cv-menubar` never renders there; a failed system menu build is logged (`console.error`) instead of showing the in-window bar. Removed from `NativeMenus.build`: `document.documentElement.classList.add('has-native-menus');`.
+- Verified: `npx tsc --noEmit`, `cargo check`.
+
+## Contract C3: OpenCode, Ollama, Grok Build and the providers entry in the dock · _v2.15.0 (dock-adapter.ts Extra, EXTRA, NAMES, providersTab, ownWords, formvisDock strings, tabs, agentStatus; app.ts agent.install.*, ENGINE_ONLY; automation/command-meta.ts)
+
+- Kind: feature · logged 2026-12-15 · contract C3. The hash-locked dock module (frontend/src/dock, 2.3.1) is unchanged: the new programs are named from formvis's side. An unknown kind's label goes through `t(kind.id, ...)`, so `ownWords` answers `opencode` and `ollama` with OpenCode and Ollama; the module's `grok` string is overridden to Grok Build; the tour sentences that list the programs are overridden to name all six (English only until the language tables catch up).
+- `tabs().builtin` is chat, shell, claude, codex, opencode, grok, cursor, antigravity, ollama, and `own` holds the providers entry: a Providers tab that says which provider row is in use (from `/api/llm/status`) and opens Preferences on Plugins, where the Prompts group keeps the rows. Its pane is built once on mount and only its text changes.
+- `agentStatus` passes each extra program's finder sentence as its note in one loop over `EXTRA`. Removed, quoted in full:
+
+```ts
+    tabs: () => ({ builtin: ['chat', 'shell', 'claude', 'codex', 'cursor', 'antigravity', 'grok'] }),
+      const more = now.agents as { antigravity?: DockProgramStatus & Told; grok?: DockProgramStatus & Told } | undefined;
+      return { ...(now.agents ?? {}), ...(more?.antigravity ? { antigravity: noted(more.antigravity) } : {}), ...(more?.grok ? { grok: noted(more.grok) } : {}), claude: { installed: now.installed === true, version: now.version ?? null, install: now.install ?? '', signedIn: now.signedIn ?? null } };
+```
+
+- The Window commands gain `agent.install.opencode` and `agent.install.ollama` (both engine-only), and Install Grok reads Install Grok Build. A missing program's "Not found" heading is not drawn: the module lists missing programs with their Install buttons in More agents and has no heading to show, which the round accepts.
+
+## Shared controls: the angle wheel, the range bar, the gradient strip, thumbnails · _v2.15.0 (ui/panels/controls.ts angleControl, angleRow, isAngleParam, rangeControl, rangeRow, selectRow thumb; ui/panels/gradient-strip.ts; ui/panels/thumbs.ts; ui/dropdown.ts enhanceSelect thumb)
+
+- Kind: feature · logged 2026-12-15 · issue #59. One control per kind of value, so the reference's behaviour lands everywhere at once in formvis's own look (tokens, `.cv-field` rows, no copied styling).
+- `angleControl`: a 36 px wheel (48 px at touch sizes) whose hand turns through `--cv-angle`, counter-clockwise from the right as every angle in the engine; Shift snaps by 15 degrees; the box beside it takes a typed value; `input` is exposed for dialogs that press Enter to apply. Only the variable and the box are written, never the markup.
+- `rangeControl`: a gradient bar (`--cv-ramp`, the value's own ramp, data rather than theme colour) with triangle handles under it that keep their order; `pairs` let Blend If's halves move together until Alt pulls one away; `set` moves every handle but the one under the pointer, so Levels' midtone follows black and white while they are dragged.
+- `GradientStrip`: the Gradient Editor's strip lifted into a component: opacity stops above the bar, colour stops below, a midpoint diamond between each pair, the chosen stop's Color, Opacity and Location (Midpoint for a diamond) and Delete; canvases sized from their boxes at the device's scale through a ResizeObserver. `modelOf`, `stopsOf` and `plainStops` convert to the stores that have alpha per stop, midpoints, or neither.
+- `enhanceSelect({ thumb })`: a 22 px canvas before the label and before each item, painted by the caller; contours draw their curve, patterns tile their surface.
+
+## Report 1: a type layer's properties · _v2.15.0 (ui/properties.ts typeLayer)
+
+- Kind: feature · logged 2026-12-15 · issue #59. Properties showed only Transform for a type layer. `typeLayer` adds Character (font, style, size, leading, kerning, tracking, vertical and horizontal scale, baseline shift, colour, Faux Bold, Faux Italic, All Caps, Small Caps, Underline, Strikethrough), Paragraph (the seven alignments, indents, space before and after) and Type Options (anti-aliasing, Horizontal or Vertical through `type-horizontal` and `type-vertical`). Values come from the layer's own `TextSpec`, and a committed value is one `updateTextLayer` step; while the layer's text is being typed the change goes to the editor through `setType`, as the Character panel's does. Superscript and subscript are left out: the engine has no such attribute, and a dead control is not shown.
+
+## Suggestion 4: the New Adjustment Layer submenu · _v2.15.0 (app.ts new-adj-*)
+
+- Kind: change · logged 2026-12-15 · issue #59. The submenu already says what its items make, so they read `Levels...`, not `New Levels Layer...`. The command palette shows the same label under the Layer group; Image > Adjustments keeps its own commands.
+
+## Suggestion 5: adjustment and fill layers live in Properties · _v2.15.0 (ui/adjust-props.ts adjustSection, fillSection, newFillContent; ui/panels/adjust-panel.ts dock, showLayer, settle; app.ts showProps, new-adj-*, new-fill-*, edit-adjustment, layer-content-options; ui/panels/fill-layer-dialog.ts removed)
+
+- Kind: feature · logged 2026-12-15 · issue #59. A second `AdjustPanel` is docked in Properties (`dock` moves its body there once, with a Reset row): every kind's editor, Levels with its histogram, Curves, Hue/Saturation and the Limit section, edits the active layer live, a run of edits being one undo step (`beginLive` on the first change, `commitLive` 600 ms after the last, sooner on release or a change event). `showLayer` takes another layer, or new values from undo or an agent, keyed by layer, kind and data, so its own writes never re-prepare it. The first instance stays the dialog for Image > Adjustments only.
+- Fill layers: `fillSection` edits Solid Color, Gradient Fill and Pattern Fill in place; each change shows through `previewFill` and is recorded by `setFillContent` 500 ms after the last. New Fill and New Adjustment layers are made at once and reveal Properties. `FillLayerDialog` had no other caller and is removed; its whole file is at `git show abce78c1:frontend/src/ui/panels/fill-layer-dialog.ts` (219 lines), and its default content moved to `newFillContent` unchanged. The old parametric-only `adjustSection` (88 lines) is at `git show abce78c1:frontend/src/ui/adjust-props.ts`.
+- Ranges: Levels' Input black, Midtones and Input white sliders became one bar with three handles and three boxes, Output a two-handle bar; the histogram's own drawn triangles went with them (its drag stays). Limit to's From and To are one bar, its Hue a one-handle bar on the hue ramp; Threshold Level is a one-handle bar; Blend If's eight sliders are two four-handle bars; depth limits' Near and Far are one bar from far to near. Curves gets its input ramp under the graph and its output ramp beside it, in the channel's colour.
+
+```text
+ui/panels/adjust-panel.ts (removed by these changes, besides the blocks the reference above names):
+const unitToHex = (c: unknown): string => { const o = obj(c); return hexOf({ r: Math.round(num(o.red, 0) * 255), g: Math.round(num(o.green, 0) * 255), b: Math.round(num(o.blue, 0) * 255) }); };
+    const black = sliderRow('Input black', 0, 253, 1, (v) => set('black', Math.min(v, r().white - 2)), { def: 0 });
+    const gamma = sliderRow('Midtones', 0.1, 9.99, 0.01, (v) => set('gamma', v), { def: 1 });
+    const white = sliderRow('Input white', 2, 255, 1, (v) => set('white', Math.max(v, r().black + 2)), { def: 255 });
+    const outB = sliderRow('Output black', 0, 255, 1, (v) => set('outputBlack', v), { def: 0 });
+    const outW = sliderRow('Output white', 0, 255, 1, (v) => set('outputWhite', v), { def: 255 });
+    const lo = sliderRow('From (%)', 0, 100, 1, (v) => put({ lo: v }), { def: 0 });
+    const hi = sliderRow('To (%)', 0, 100, 1, (v) => put({ hi: v }), { def: 100 });
+    const hue = sliderRow('Hue (degrees)', 0, 360, 1, (v) => put({ hue: v }), { def: 0 });
+Gradient Map's stop rows, Add stop, Shadows and Highlights rows: git show abce78c1:frontend/src/ui/panels/adjust-panel.ts, buildGradientMap.
+ui/panels/depth-limit.ts:
+  const sliders = [
+    sliderRow('Near (%)', 0, 100, 1, (v) => { s.near = v; changed(); }),
+    sliderRow('Far (%)', 0, 100, 1, (v) => { s.far = v; changed(); }),
+    sliderRow('Feather (%)', 0, 50, 1, (v) => { s.feather = v; changed(); }),
+  ];
+  const fields = [...sliders.map((r) => q<HTMLInputElement>(r.el, 'input[type="range"]')), ...sliders.map((r) => q<HTMLInputElement>(r.el, 'input.cv-num')), q<HTMLInputElement>(detail.el, 'input')];
+  const apply = (): void => { for (const f of fields) setDisabled(f, !s.on); };
+  sliders[0].set(s.near); sliders[1].set(s.far); sliders[2].set(s.feather);
+  root.append(on.el, ...sliders.map((r) => r.el), detail.el);
+app.ts:
+    ...ADJUSTMENT_KINDS.map((kind) => ({ id: `new-adj-${kind}`, label: `New ${ADJUSTMENT_LABELS[kind]} Layer...`, enabled: has, run: () => { const id = engine.addAdjustmentLayer(kind); if (id) dialogs.adjust.openForLayer(id, true); } })),
+    { id: 'edit-adjustment', label: 'Edit Adjustment...', enabled: () => !!layer()?.adjustment && layer()?.adjustment?.kind !== 'filter', run: () => { const l = layer(); if (l?.adjustment) dialogs.adjust.openForLayer(l.id); } },
+    { id: 'new-fill-solid', label: 'Solid Color...', enabled: has, run: () => dialogs.fillLayer.showNew('solid') },
+    { id: 'new-fill-gradient', label: 'Gradient...', enabled: has, run: () => dialogs.fillLayer.showNew('gradient') },
+    { id: 'new-fill-pattern', label: 'Pattern...', enabled: has, run: () => dialogs.fillLayer.showNew('pattern') },
+  root.addEventListener('cv:fill-options', (e) => dialogs.fillLayer.showEdit((e as CustomEvent<string>).detail));
+    else dialogs.adjust.openForLayer(id);
+    fillLayer: new FillLayerDialog(engine),
+import { FillLayerDialog } from './ui/panels/fill-layer-dialog';
+```
+
+## Suggestions 1, 3 and 6 in the dialogs · _v2.15.0 (ui/panels/layer-style-dialog.ts turn, gradient, ends, keep, Blend If; gradient-editor.ts; shape-style-dialog.ts; filter-panel.ts; style-dialogs.ts; image-dialogs.ts; fill-dialog.ts; vanishing-dialog.ts; wide-angle-dialog.ts; brush-settings.ts; options.ts; properties.ts brush Angle)
+
+- Kind: feature · logged 2026-12-15 · issue #59. Every angle row (Drop Shadow, Inner Shadow, Satin, Bevel angle and altitude, Gradient and Pattern Overlay, Stroke gradient, Global Light, Motion Blur, Lens Correction, Lens Blur, Smart Sharpen, Shake Reduction, library filters with an angle, adjustment angles, Rotate Canvas, Fill's pattern, Vanishing Point, Adaptive Wide Angle, the brush tip) is the wheel. Gradient Overlay and Stroke edit every stop in the strip (Stroke's two colour wells are gone); the Gradient Editor dialog keeps its presets, noise, smoothness and saving around the same strip; shape gradients use it with `plainStops`, since the shape renderer has no midpoints. Contour and gloss contour pickers, Pattern Overlay, Bevel texture, Fill, Brush texture and the tools' pattern options show thumbnails. The removed Gradient Editor strip code (`draw`, `removeStop`, `bindStrip`, `cur`, `resort` and the stop rows, 141 lines) is at `git show abce78c1:frontend/src/ui/panels/gradient-editor.ts`.
+
+```text
+ui/panels/layer-style-dialog.ts:
+    colour('Gradient from', () => fx().stroke.gradient?.from ?? fx().stroke.color, (c) => { sg().from = c; });
+    colour('Gradient to', () => fx().stroke.gradient?.to ?? { r: 255, g: 255, b: 255 }, (c) => { sg().to = c; });
+    // Changing either end sets the first or last stop of a many-stop gradient (from PSD or .asl, 36.8) and keeps the rest.
+    colour('From', () => fx().gradientOverlay.from, (c) => { const g = fx().gradientOverlay; g.from = c; if (g.stops) g.stops[0] = { ...g.stops[0], color: c }; });
+    colour('To', () => fx().gradientOverlay.to, (c) => { const g = fx().gradientOverlay; g.to = c; if (g.stops) g.stops[g.stops.length - 1] = { ...g.stops[g.stops.length - 1], color: c }; });
+    for (const [side, label] of [['thisLayer', 'This Layer'], ['underlying', 'Underlying Layer']] as const) for (const [k, name] of [[0, 'black start'], [1, 'black end'], [2, 'white start'], [3, 'white end']] as const) {
+      slider(t(`${label}: ${name}`), 0, 255, () => bl().blendIf[side][k], (v) => { const r = bl().blendIf[side]; r[k] = v; if (k === 0 && r[1] < v) r[1] = v; if (k === 1 && r[0] > v) r[0] = v; if (k === 2 && r[3] < v) r[3] = v; if (k === 3 && r[2] > v) r[2] = v; });
+ui/panels/shape-style-dialog.ts:
+  private gradEnd: RGB = { r: 255, g: 255, b: 255 };
+  private kept: ShapeGradient['stops'] | null = null;
+    const endRow = el('<div class="cv-shape-row"></div>'), endBtn = el<HTMLButtonElement>('<button class="cv-btn cv-btn-ghost" type="button">Use background</button>');
+    endBtn.addEventListener('click', () => { this.gradEnd = { ...this.engine.bg }; this.kept = null; this.paint(); });
+    endRow.append(this.gradSwatch, endBtn);
+    this.field('Gradient end', endRow);
+```
+
+## Suggestion 2: style swatches · _v2.15.0 (ui/styles-panel.ts sync, heading, fill, loadPresets)
+
+- Kind: feature · logged 2026-12-15 · issue #59. The panel drew a 48 px swatch under a name that took most of the tile, and a first run showed no styles at all. Tiles are now swatches only (the name is the tooltip and the accessible name), drawn at the screen's scale, under a heading per group with its count; ungrouped styles come first. A first run (no saved list) shows the default styles. The Layer Style dialog's style picker shows swatches too.
+
+```text
+ui/styles-panel.ts:
+    const r = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown;
+        const tile = el('<button class="cv-style-tile" type="button" role="option"><canvas class="cv-style-swatch" width="48" height="48" aria-hidden="true"></canvas><span class="cv-style-name"></span></button>');
+    const key = JSON.stringify(p.effects);
+```
+
+## Contracts C2, C4, C5 in the window · _v2.15.0 (ui/panels/connection-settings.ts LlmRows provider; io/api.ts LlmPreset; ui/native-menu.ts; ui/caption-buttons.ts edges; app.ts custom-title-bar; io/android.ts; main.ts applyPlatform; styles/shell.css data-form)
+
+- Kind: feature · logged 2026-12-15 · suite sprint. Providers: the language model form gains Provider (the nine presets or Custom); a preset fills its address, which stays editable. Menus: macOS always uses the system menu bar and Menus in Window is gone; Windows and Linux draw formvis's title bar by default with resize edges on every side (`startResizeDragging`), and on Linux `custom-title-bar` (id kept for compatibility, law 7) now reads Use the Desktop's Title Bar. Android: `applyPlatform` writes `data-os` and `data-form` before the window shows; tablet and phone take touch sizes; exports go through `androidSave`; pictures handed over arrive through `listenAndroid`.
+
+```text
+ui/native-menu.ts:
+export const wantsNativeMenus = (): boolean => '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform) && !menusInWindow();
+/** The person's choice to keep the menus in the window on macOS (View > Menus in Window); it applies at the next start. */
+export const MENUS_IN_WINDOW_KEY = 'formvis.menusInWindow';
+export function menusInWindow(): boolean {
+  try { return localStorage.getItem(MENUS_IN_WINDOW_KEY) === '1'; } catch { return false; }
+}
+app.ts:
+    { id: 'custom-title-bar', label: 'Custom Title Bar', enabled: () => wantsCustomTitleBar(), checked: () => captionButtons.active, run: () => { store('formvis.customTitleBar', captionButtons.active ? '0' : '1'); captionButtons.sync(); } },
+    { id: 'menus-in-window', label: 'Menus in Window', enabled: () => '__TAURI_INTERNALS__' in window && /Mac/.test(navigator.platform), checked: menusInWindow, run: () => { store(MENUS_IN_WINDOW_KEY, menusInWindow() ? '0' : '1'); toast(menusInWindow() ? 'The menus stay in the window from the next start.' : 'The menus go to the menu bar from the next start.', 'info'); } },
+  const captionButtons = new CaptionButtons(q(root, '.cv-titlebar'), () => stored('formvis.customTitleBar') === '1');
+```
+
+- Verified: `npx tsc --noEmit` and `npm run build` pass. Not run: the browser suites (no display), the throttled browser verification of `references/verification.md`, `./formvis agents sync --check` with a window catalogue.
+- Updated test expectations (contract C4, round two): `e2e/desktop/test_linux_desktop_shell.py` now expects the caption buttons by default on Linux, hidden after `custom-title-bar` (Use the Desktop's Title Bar) and back after a second run, and starts its Close test with `formvis.desktopTitleBar` at 0 in place of `formvis.customTitleBar` at 1; `e2e/test_offered_options.py` no longer lists the removed `menus-in-window`.
+
 ## Release 2.14.0 · _v2.14.0 (version sites)
 
 - Kind: release · logged 2026-12-14. A Discord user moving from Photon Studio asked for text that sits inside a shape, filling it line by line (their example: white condensed type filling a black triangle). FormVis had paragraph text in rectangles and Type on Path only, so text could not wrap to a shape. Minor: a new feature, and one bug found on the way. Version lines replaced, quoted exactly:

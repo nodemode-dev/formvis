@@ -4,6 +4,35 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.15.0 · 2026-12-15
+
+### Added
+
+- A type layer shows its own Character, Paragraph and Type Options in Properties: font, style, size, leading, kerning, tracking, vertical and horizontal scale, baseline shift, color, Faux Bold, Faux Italic, All Caps, Small Caps, Underline and Strikethrough; the seven alignments, indents and space before and after; anti-aliasing and Horizontal or Vertical type.
+- Adjustment layers and fill layers are edited live in Properties, with nothing to confirm: Levels with its histogram, Curves, Hue/Saturation, Gradient Map and every other adjustment, Limit to, and Solid Color, Gradient Fill and Pattern Fill. A run of changes is one undo step. Image > Adjustments still opens its dialog, since it changes the pixels.
+- Every angle is a wheel with its number beside it: layer styles, Global Light, gradients and fills, filters such as Motion Blur, Lens Blur and Smart Sharpen, adjustment angles, Rotate Canvas, Vanishing Point and the brush tip. Drag the wheel (Shift steps by 15 degrees) or type the number.
+- One gradient editor everywhere a gradient is edited (Gradient Editor, Gradient Map, Gradient Fill, Gradient Overlay, Stroke and shape gradients): drag color stops below the bar and opacity stops above it, drag the midpoint diamonds between them, click to add a stop, drag one away to remove it, and set Color, Opacity and Location for the chosen stop.
+- Ranges are one gradient bar with handles: Levels input and output, Threshold, Limit to, Blend If (Alt splits a handle to feather the range) and depth limits. Curves shows its input gradient under the graph and its output gradient beside it.
+- The Styles panel shows each style as a preview swatch, grouped under headings with their counts, and shows the default styles on a first run. The Layer Style dialog's style picker shows swatches too.
+- Contour, gloss contour and pattern pickers show a thumbnail of the choice and of every item in their list (Layer Style, Bevel texture, Fill, Brush texture and the tools' pattern options).
+- FormVis for Android 14 and later (64-bit Arm): tablets, Samsung DeX and Chromebooks with the desktop layout on a wide window with a keyboard and mouse, touch sizes on a tablet, and a phone layout. It is the same window and engine as the desktop app; pictures open from other apps and exports go through Android's save sheet. The local models, OpenCV's panorama and raw development, camera raw, CMYK PSD, multi-part OpenEXR and HEIC say they are not available on Android.
+- Preferences > Plugins > Language model offers ready-made providers (OpenCode, OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio) beside your own OpenAI-compatible service. Your saved models move across as they are.
+- Windows and Linux: the window resizes from any edge or corner while formvis draws its own title bar.
+- The terminal dock runs OpenCode and Ollama too, with Install buttons and Window commands for both, and a Providers tab that shows the language model provider in use and opens it in Preferences. An OpenCode tab is connected to formvis over MCP like the others; an Ollama tab runs the model chosen for Ollama in Preferences, and with Ollama not installed the dock says when a server answers at its address.
+
+### Changed
+
+- The Layer > New Adjustment Layer submenu reads Hue/Saturation..., Levels... and so on, and a new adjustment or fill layer opens Properties instead of a dialog.
+- Windows and Linux: formvis's own title bar with the menus is the default. On Linux, View > Use the Desktop's Title Bar gives the window back to your desktop, with the menus in a row under its title bar.
+- macOS: the menus are always in the macOS menu bar; the Menus in Window option is gone.
+- Grok is shown as Grok Build, xAI's name for the program, in the dock and its Install command.
+- Android: the terminal dock has a Termux Agents tab that starts Claude Code, Codex, OpenCode and Grok Build in Termux, or shows the two steps that let FormVis do so; desktop programs such as Cursor and Antigravity are not offered there.
+
+### Security
+
+- API keys are never written in plain text. Where the system has no password store, a key is sealed with AES-GCM in a file only you can read; on Android its key is held by the Android Keystore. A key an earlier version kept in plain text is sealed at the next start and the plain copy deleted.
+- A Stroke effect's gradient keeps every stop and its midpoints, and Gradient Overlay and fill midpoints are kept through PSD files.
+
 ## 2.14.0 · 2026-12-14
 
 ### Added

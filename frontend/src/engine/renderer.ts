@@ -1,6 +1,7 @@
 import { distanceField, resizeMask } from './filters';
 import { blendPixels } from './blend';
 import { patternById } from './patterns';
+import { midCurve } from './gradients';
 import { applyContour, contourCurve, contourLut, withGlobalLight, type ContourId } from './style-extras';
 import { canvasBlend, compositeOp, instances, type BlendMode, type Doc, type ID, type Layer, type Sampling, type Transform, effectsActive, type LayerEffects, type RGB, type Rect, type BlendIf, blendIfActive, type BevelContour, type BevelTexture, type Pt } from './types';
 import { distanceSquared } from './matting';
@@ -109,6 +110,21 @@ interface MaskInfo { src: Surface; w: number; h: number; t: Transform; covers: b
 
 let white: Surface | null = null;
 /** One opaque white pixel, made once. */
+/** A 256-step RGBA table of `stops` (positions 0 to 1, each with its alpha and midpoint), for a stroke's gradient. */
+function stopsLut(stops: Array<{ at: number; color: RGB; alpha: number; mid?: number }>): Float32Array {
+  const lut = new Float32Array(256 * 4), list = [...stops].sort((a, b) => a.at - b.at);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255;
+    let k = 0;
+    while (k < list.length - 2 && t > list[k + 1].at) k++;
+    const a = list[k], b = list[Math.min(list.length - 1, k + 1)];
+    const f = t <= a.at || a === b ? 0 : t >= b.at ? 1 : midCurve((t - a.at) / Math.max(1e-6, b.at - a.at), a.mid);
+    lut[i * 4] = a.color.r + (b.color.r - a.color.r) * f; lut[i * 4 + 1] = a.color.g + (b.color.g - a.color.g) * f; lut[i * 4 + 2] = a.color.b + (b.color.b - a.color.b) * f;
+    lut[i * 4 + 3] = 255 * (a.alpha + (b.alpha - a.alpha) * f);
+  }
+  return lut;
+}
+
 function whitePixel(): Surface {
   if (!white) { white = createSurface(1, 1); const c = ctxOf(white); c.fillStyle = '#ffffff'; c.fillRect(0, 0, 1, 1); }
   return white;
@@ -813,7 +829,7 @@ export class Renderer {
       let k = 0;
       while (k < stops.length - 2 && t > stops[k + 1].at) k++;
       const s0 = stops[k], s1 = stops[k + 1];
-      let f = Math.min(1, Math.max(0, (t - s0.at) / Math.max(1e-6, s1.at - s0.at)));
+      let f = midCurve(Math.min(1, Math.max(0, (t - s0.at) / Math.max(1e-6, s1.at - s0.at))), (s0 as { mid?: number }).mid);
       if (go.smoothness) { const m = go.smoothness / 100; f += (f * f * (3 - 2 * f) - f) * m; }
       const pw = go.method === 'linear' ? 2.2 : go.method === 'perceptual' ? 1.6 : 1;
       for (const [o, ch] of [[0, 'r'], [1, 'g'], [2, 'b']] as const) {
@@ -973,6 +989,7 @@ export class Renderer {
       // A stroke's pixels from its coverage: the colour, or the gradient spanning the layer's bounds like Gradient Overlay.
       const g = k.gradient, cx = bounds.x + bounds.w / 2 - bx, cy = bounds.y + bounds.h / 2 - by, a = g ? (g.angle * Math.PI) / 180 : 0, ux = Math.cos(a), uy = -Math.sin(a);
       const half = Math.max(0.5, (Math.abs(bounds.w * ux) + Math.abs(bounds.h * uy)) / 2), rad = Math.max(1, Math.max(bounds.w, bounds.h) / 2);
+      const lut = g?.stops && g.stops.length >= 2 ? stopsLut(g.stops) : null;
       for (let i = 0; i < band.length; i++) {
         if (!band[i]) continue;
         const o = i * 4;
@@ -982,6 +999,11 @@ export class Renderer {
           let t = g.style === 'radial' ? Math.hypot(x, y) / rad : 0.5 + (x * ux + y * uy) / (2 * half);
           t = Math.min(1, Math.max(0, t));
           if (g.reverse) t = 1 - t;
+          if (lut) {
+            const l = Math.round(t * 255) * 4;
+            px[o] = lut[l]; px[o + 1] = lut[l + 1]; px[o + 2] = lut[l + 2]; px[o + 3] = (band[i] * lut[l + 3]) / 255;
+            continue;
+          }
           r = g.from.r + (g.to.r - g.from.r) * t; gr = g.from.g + (g.to.g - g.from.g) * t; b = g.from.b + (g.to.b - g.from.b) * t;
         }
         px[o] = r; px[o + 1] = gr; px[o + 2] = b; px[o + 3] = band[i];
@@ -1049,7 +1071,7 @@ export class Renderer {
         // Beneath Color Overlay: the gradient spans the layer's bounds, kept to its silhouette.
         const cx = bounds.x + bounds.w / 2 - bx, cy = bounds.y + bounds.h / 2 - by, a = (go.angle * Math.PI) / 180, [c0, c1] = go.reverse ? [go.to, go.from] : [go.from, go.to];
         lay(kept((c) => {
-          if (go.dither || go.method || go.smoothness || (go.style !== 'linear' && go.style !== 'radial')) { this.pixelGradient(c, go, bw, bh, cx, cy, bounds); return; }
+          if (go.dither || go.method || go.smoothness || (go.style !== 'linear' && go.style !== 'radial') || go.stops?.some((s) => s.mid !== undefined && s.mid !== 0.5)) { this.pixelGradient(c, go, bw, bh, cx, cy, bounds); return; }
           let grad: CanvasGradient;
           if (go.style === 'radial') grad = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, (Math.max(bounds.w, bounds.h) / 2) * go.scale));
           else {

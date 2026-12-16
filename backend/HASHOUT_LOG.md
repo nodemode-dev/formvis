@@ -2,6 +2,78 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.15.0 · _v2.15.0 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
+
+- Kind: release · logged 2026-12-15. Issue #59 is in the page (`frontend/HASHOUT_LOG.md`); the engine gains the Android entry, the language model presets and FFmpeg on Android; the shell opens frameless on Windows and Linux. Version lines replaced, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.14.0"
+src-tauri/Cargo.toml: version = "2.14.0"
+src-tauri/Cargo.lock (formvis): version = "2.14.0"
+src-tauri/tauri.conf.json:  "version": "2.14.0",
+```
+
+## The engine inside the Android app · _v2.15.0 (formvis_android.py start, stop; app/core/android_guard.py; requirements_android.txt; app/ffmpeg_fetch.py ANDROID, host_triple, runner; app/routers/video.py _ffmpeg, _desktop_ffmpeg)
+
+- Kind: feature · logged 2026-12-15 · contract C5. `start` sets the data folder (`files/Formvis`), `FORMVIS_DESKTOP`, the window key on the app's side (`FORMVIS_WINDOW_KEY_STDOUT`, so no page can claim it), holds the packages Android lacks, imports the app, binds through `window_origin.listen` (the last port, so the window's storage keeps its origin) and serves uvicorn with h11 and wsproto in a thread; it returns the address and the key. `android_guard` is the one `available()` check: placeholders for OpenCV, ONNX Runtime, onnx, rawpy, psd-tools, OpenEXR and pillow-heif raise `NotOnAndroid` (an ImportError) on first use, answered with 501 and "Not available on Android: ...". FFmpeg: `host_triple` is `aarch64-linux-android` on Android; nothing is downloaded there (`start` returns at once) and `runner` starts `libffmpeg.so` from the APK's native library folder (`FORMVIS_NATIVE_DIR`, from `Engine.kt`), which `setup/build_android` fills at build time; a build made without it says Video is not in this build.
+- Verified: on the host (Python 3.12 venv with backend/requirements.txt and wsproto) `formvis_android.start` served `/api/llm/status` with a 43-character key, and a placeholder raised the message above. Not run: the engine on a device or emulator.
+
+```text
+app/routers/video.py:
+def _ffmpeg() -> str:
+    r = subprocess.run([_ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    cmd = [_ffmpeg(), "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, start):.3f}", "-i", str(path)]
+    cmd = [_ffmpeg(), "-hide_banner", "-loglevel", "error", "-framerate", _rate(fps), "-i", str(folder / "s%06d.png"),
+```
+
+## API keys are never written in plain text · _v2.15.0 (app/services/secrets.py use_key, _store_key, _sealed_read, _sealed_write, _sealed_clear, _seal_plain, _sealed_or_plain, get, summary, put, delete, where; app/main.py _seal_plain_keys, lifespan; llm.py _row_state; generative.py _key_state; localgen/model_manager.py _token_state; comfyui_auth.py status, needs_sign_in; formvis_android.py start; android SecretKey.kt, Engine.kt; requirements.txt and requirements_android.txt cryptography)
+
+- Kind: fix · logged 2026-12-15 · review round. Before, a key went to the password store or, where there was none or it failed, in plain text into a 0600 settings file (llm.json `key` and `keys`, generative.json `falKey`, the Hugging Face token file, comfyui-auth's `secret`). Now the fallback is secrets/[name].key in the data folder, sealed with AES-GCM (`fvs1:` then base64 of nonce and ciphertext, associated data `formvis-secret`), 0600 in a 0700 folder. The sealing key is SecretKey.kt's 32 bytes on Android (made once, wrapped by an Android Keystore AES key, kept in noBackupFilesDir, passed to `formvis_android.start`), elsewhere 32 random bytes in secrets/.store-key (0600). The callers' plain writers are no longer called.
+- Migration: the lifespan runs every key status check once before serving; `summary` seals a plain key it finds and deletes the plain copy, without asking the password store; `get` moves a sealed key into the password store on its first use. Run synchronously so keyring makes its one choice before requests (a background run raced keyring's first pick in the tests).
+- Updated test expectations: backend/tests/test_secrets.py `test_an_old_plain_key_is_sealed_at_a_status_check_and_the_store_is_not_asked` and `test_with_no_store_or_a_failing_one_the_key_is_sealed_in_a_file` (were: the plain file copy stays). Verified: test_secrets, test_llm, test_mcp_fal_tools, test_window_key, test_f1_guard, test_legacy_store_and_formats, 156 passed; a no-keyring run sealed llm.json's plain key and left no key text in any file.
+
+## Contract C3: OpenCode and Ollama, and Grok as Grok Build · _v2.15.0 (app/services/claude_code.py OVERRIDES and the agent_lookup.register calls; app/services/agent_programs.py PROGRAMS, TABS, FILE_KINDS, _mcp_file, _entry, _table, _servers, write_tab_entry, remove_tab_entry, status, _ollama, _answers, _ollama_argv, open_terminal; app/routers/agents.py InstallBody; app/routers/terminal.py AgentBody; app/services/terminal.py restart; setup/agents.py DOCK)
+
+- Kind: feature · logged 2026-12-15 · contract C3. The family's finder (agent_lookup.py 1.2.0) is not edited: claude_code.py registers `opencode` and `ollama` with `agent_lookup.register` at import time (names, install lines for macOS, Linux and Windows, known folders) and re-registers `grok` with the title Grok Build, keeping every other key.
+- An OpenCode tab runs in formvis's own folder (data folder, agent-tabs/opencode) with the entry formvis_tab in its opencode.json, under `mcp`, as `{"type": "remote", "url", "headers": {"x-formvis-inapp": token}, "enabled": true}`, taken out when the tab closes, like Antigravity's and Grok Build's.
+- An Ollama tab runs `ollama run` with the model of the Ollama provider row (or the first one `ollama list` gives), in the home folder, with no token and no tools; with no model it runs `ollama list` and says to pull one. With the program missing, the status asks the provider row's address (or 127.0.0.1:11434) for its model list with a 1.5 second limit and, when it answers, says so.
+- Updated test expectations in the same change: backend/tests/test_agent_lookup.py (the program set and the Grok Build sentence) and backend/tests/test_agent_programs.py (the status set). test_agent_lookup's chat `idle` check fails when run after test_agent_programs, with or without this change.
+
+## Language model providers · _v2.15.0 (app/services/providers.py; app/services/llm.py _settings, _entry, _write, _row_public, status, save_row, _call, chat_stream; app/routers/llm.py add_row, change_row)
+
+- Kind: feature · logged 2026-12-15 · contract C2. The existing rows (any OpenAI-compatible service) keep their form and gain the presets: OpenCode (https://opencode.ai/inference/openai/v1, Anthropic models at /inference/anthropic/v1/messages, an old /zen/v1 address still matches), OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio. `providers.complete` sends formvis's chat completions body in the provider's shape and answers in chat completions: Anthropic's Messages (system apart, tool_use and tool_result blocks, base64 images, x-api-key), OpenAI's Responses for OpenCode's gpt- models (input items, function_call and function_call_output), chat completions for the rest; OpenCode models its model list marks Anthropic-compatible go to Messages. Streaming stays for chat completions; the other two answer in one done event. llm.json now keeps `providers` (`active`, `list` of id, kind, preset, name, base_url, model, key_ref, vision); a file with the old rows is moved into it the first time it is read, and `_settings` hands the rest of the module the same rows as before. Keys stay where they were (password store names `llm` and `llm-[id]`, or the file's keys); `key_ref` names the row. OpenRouter here is a language model provider only; images stay with fal (harness law 11).
+- Verified: an old llm.json with one Ollama row read back as the preset `ollama` and was rewritten in the C2 shape; `_to_messages` and `_to_responses` turned a conversation with a tool call and its result into each shape; `endpoint` gave responses, messages and chat for a Zen gpt- model, Anthropic and a custom row. Not run: requests to the providers themselves (no keys here).
+
+```text
+app/services/llm.py:
+from app.services import outbound, secrets
+        s = json.loads(_path().read_text())
+        return s if isinstance(s, dict) else {}
+        json.dump(s, f)
+            "last4": last4, "refusedAt": _refused.get(mark, 0) if mark else 0}
+def save_row(row_id: str | None, name: str, base_url: str, model: str, vision: bool, key: str | None = None, forget_key: bool = False) -> dict:
+    """Adds a row (no id) or changes one; it becomes the one in use when it is the first."""
+    base_url, model = _check(base_url, model, key, forget_key)
+    row = {"id": row_id, "name": name.strip()[:80] or model, "baseUrl": base_url, "model": model, "vision": bool(vision)}
+    headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {})}
+    req = urllib.request.Request(s["baseUrl"] + path, data=json.dumps(body).encode() if body is not None else None, headers=headers, method="POST" if body is not None else "GET")
+        with outbound.opener.open(req, timeout=timeout) as r:
+            if mark:
+                _refused.pop(mark, None)
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        raise LlmError(f"The model's service answered with an error ({exc.code}).", 502)
+app/routers/llm.py:
+def add_row(name: str = Form(""), base_url: str = Form(...), model: str = Form(...), vision: bool = Form(False), key: str | None = Form(None)) -> dict:
+    return _run(llm.save_row, None, name, base_url, model, vision, key, False)
+def change_row(row_id: str, name: str = Form(""), base_url: str = Form(...), model: str = Form(...), vision: bool = Form(False), key: str | None = Form(None), forget_key: bool = Form(False)) -> dict:
+    return _run(llm.save_row, row_id, name, base_url, model, vision, key, forget_key)
+```
+
+## The main window opens frameless on Windows and Linux · _v2.15.0 (src-tauri/src/main.rs main window builder; capabilities/default.json)
+
+- Kind: feature · logged 2026-12-15 · contract C4. The builder takes `decorations(false)` off macOS, so the system frame never shows before the page's title bar; the page puts it back on Linux when Use the Desktop's Title Bar is on. `core:window:allow-start-resize-dragging` lets the page's resize edges work. No lines removed.
+
 ## Release 2.14.0 · _v2.14.0 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
 
 - Kind: release · logged 2026-12-14. Every change is in the page (`frontend/HASHOUT_LOG.md`: Text in Shape, and new text no longer coming out on the path of type on a path edited before); the engine and the shell change only their version. Version lines replaced, quoted exactly:
