@@ -12,6 +12,7 @@ opencv-python-headless
 # which imports local generation at start, could not start); tests/test_requirements.py now keeps the two in step.
 httpx
 keyring
+cryptography   # AES-GCM sealing of API keys where there is no password store (2.15.0), as in requirements.txt
 # onnxruntime 1.23.2 is the last release with an Intel Mac build; Apple Silicon takes the newest
 onnxruntime==1.23.2; platform_machine == "x86_64"
 onnxruntime; platform_machine != "x86_64"

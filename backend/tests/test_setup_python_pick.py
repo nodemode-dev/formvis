@@ -111,9 +111,11 @@ def test_an_intel_mac_with_only_python_3_14_is_told_why(tmp_path):
 
 def test_every_shell_venv_comes_from_cv_python():
     """No script makes a venv with its own Python list again: each `-m venv` line uses a cv_python result."""
+    # setup/build_android needs exactly python3.13: Chaquopy's build Python must match the Python inside the app
+    exact = {"build_android"}
     offenders = []
     for path in [ROOT / "build_app", ROOT / "formvis", *ROOT.glob("setup/*"), *ROOT.glob("backend/*")]:
-        if not path.is_file() or path.suffix in {".bat", ".py", ".txt", ".md", ".json"}:
+        if not path.is_file() or path.suffix in {".bat", ".py", ".txt", ".md", ".json"} or path.name in exact:
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         if "-m venv" in text and "cv_python" not in text:
