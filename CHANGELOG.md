@@ -4,6 +4,21 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.16.0 · 2026-12-16
+
+### Fixed
+
+- Text in a shape saved as a PSD keeps its shape: it is written as area type framed by the shape's outline, so editing it in another editor that opens PSD files keeps the lines inside the shape instead of turning it into paragraph text in a rectangle over the shape's bounds. (Reported on Discord.)
+- Paragraph text in a box saved as a PSD sits where it was in other editors; its box was placed from the first line's baseline, so it opened lower than in formvis.
+
+### Added
+
+- A PSD's area type in a shape opens as live Text in Shape, its type on a path as live type on a path, and its paragraph text in a box at the box's own place, so editing the text keeps it where the file has it.
+
+### Known issues
+
+- Writing the shape's outline needs a second, document-wide text record in the PSD that formvis now writes for documents with text in a shape. It was checked with two independent PSD readers here, not yet in the other editor itself; documents without text in a shape are written as before.
+
 ## 2.15.1 · 2026-12-16
 
 A small fix release.

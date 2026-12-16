@@ -14,6 +14,7 @@ Decoding and encoding is split: the page does what a browser can (PNG, JPEG, Web
 | `images.ts` | `decodeImage(file, name, raw)`, `IMAGE_ACCEPT`, `PROJECT_ACCEPT`, `RAW_FILE`, `isImageFile`, `isProjectFile`, `LargePictureError` |
 | `project-io.ts` | `FORMAT` (`com.nodemode.formvis`), `FORMAT_VERSION` (1), `serialize(doc, activeId, paths, timeline)` and `deserialize(manifest, fetchImage, read)`, `transformRecord`, `transformFrom`, `giantTiles` |
 | `psd.ts`, `psd-adjust.ts`, `psd-paths.ts` | `readPsdFile`, `writePsdFile(doc, composite, psb, paths)`, `isPsdFile`; adjustment layers via `toPsdAdjustment` / `fromPsdAdjustment`; paths via `pathRecords`, `pathFromRecords`, `addPathResources`, `readPathResources` |
+| `psd-text-frames.ts` | Type frames in the second text engine block (`Txt2`): `readTextFrame` (a frame path as a box, text in a shape or type on a path), `textEngineData` (the block, written when a document has text in a shape) |
 | `ora.ts` | `writeOra`, `readOraFile`, `isOraFile` |
 | `zip.ts`, `gif.ts`, `export-presets.ts` | Zip reading and writing, animated GIF, export presets |
 | `icc-read.ts`, `embed-icc.ts` | Reading a profile from a file; embedding one in PNG or JPEG output (see `colour-keeper`) |

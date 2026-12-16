@@ -9,6 +9,7 @@ import { evenSpacing } from '../engine/mesh-warp';
 import { deformNow } from '../engine/smart-deform';
 import { artboardFromData, blendIfActive, smartFiltersFrom, type BlendIf, type DocSlice, type LayerComp } from '../engine/types';
 import { windingArea } from '../engine/custom-shapes';
+import { readTextFrame, textEngineData, type FrameWrite } from './psd-text-frames';
 import { addIccResource, addPathResources, addResourceBytes, block as resourceBlock, clippingPathName, readPathResources, resourceBlocks } from './psd-paths';
 import { addExtraChannels, readExtraChannels, readIccProfile } from './psd-channels';
 import { readPsdChannelMode, readPsdIndexedRaw, writeMultichannelPsd } from './psd-modes';
@@ -969,6 +970,9 @@ export async function readPsdFile(file: File, siblings: readonly File[] = []): P
         // Paragraph (box) type, warp, vertical type, the character flags and the indents the file states travel with the type.
         const ps = tx.paragraphStyle ?? {}, wsc = Math.hypot(m[0] ?? 1, m[1] ?? 0) || 1, bb = tx.boxBounds, wp = tx.warp, num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
         if (tx.shapeType === 'box' && bb?.length === 4 && bb[2] - bb[0] > 0 && bb[3] - bb[1] > 0) spec.box = { w: Math.round((bb[2] - bb[0]) * wsc), h: Math.round((bb[3] - bb[1]) * scale) };
+        const frame = tx.orientation === 'vertical' ? null : readTextFrame(tx.textPath, m, size);
+        if (frame?.kind === 'path') { spec.onPath = { points: frame.points, offset: frame.offset, frame: frame.frame }; spec.box = null; }
+        else if (frame) { spec.box = { w: frame.w, h: frame.h }; if (frame.kind === 'shape') spec.inShape = { outline: frame.outline, inset: Math.ceil(size * 0.1) + 2 }; }
         if (tx.orientation === 'vertical') spec.direction = 'vertical';
         if (st.underline) spec.underline = true;
         if (st.strikethrough) spec.strike = true;
@@ -988,6 +992,19 @@ export async function readPsdFile(file: File, siblings: readonly File[] = []): P
         layer.text = { ...spec, rendered: textKey(raster) };
         const styled = fromPsdStyleRuns(tx.styleRuns, spec, scale, tx.text.length);
         if (styled.length) layer.text = { ...layer.text, runs: styled };
+        if (frame && src) {
+          // A frame from the file places the layer at the frame itself (a box's corner, a shape's bounds, a path's frame), the file's pixels drawn into it, so editing the type keeps it where the file has it.
+          const fw = frame.kind === 'path' ? frame.frame.w : frame.w, fh = frame.kind === 'path' ? frame.frame.h : frame.h;
+          const ft = { ...docTransform(fw, fh), x: frame.x, y: frame.y, rotation: frame.kind === 'path' ? 0 : frame.rotation }, fc = canvas(fw, fh), fg = fc.getContext('2d') as CanvasRenderingContext2D, inv = invert(placement(ft, fw, fh));
+          fg.setTransform(inv[0], inv[1], inv[2], inv[3], inv[4], inv[5]);
+          fg.drawImage(src, atX, atY);
+          const fr = Raster.from(fc, fw, fh);
+          layer.raster = fr;
+          layer.transform = ft;
+          layer.text = { ...layer.text, rendered: textKey(fr) };
+          if (frame.kind === 'shape') kept.push(`"${name}" keeps its text in a shape.`);
+          else if (frame.kind === 'path') kept.push(`"${name}" keeps its type on a path.`);
+        }
       }
       if (pl.effects) { const fx = fromPsdEffects(pl.effects, psd.patterns, name, notes, false, bevels.get(pl)); if (fx) layer.effects = fx; }
       // Blend Interior Effects as Group and Layer Mask Hides Effects belong to the layer style; they are kept when it has one.
@@ -1124,6 +1141,8 @@ export async function writePsdFile(doc: Doc, composite: Surface, psb = false, pa
   const { writePsd } = await import('ag-psd');
   const notes: string[] = [], linked: LinkedFile[] = [], sources = new Map<ID, { data: Uint8Array; name: string; type: string }>(), psdPatterns: PatternInfo[] = [], own = new Map<PsdLayer, OwnBlock>(), edgeKeys = new Set<PsdLayer>(), patternRaw = new Map<PsdLayer, PatternFillRaw>();
   for (const l of doc.layers) if (l.smart) sources.set(l.id, await embedOf(l, notes));
+  const engineItems: Array<{ text: NonNullable<PsdLayer['text']>; frame: FrameWrite }> = [];
+  let shapedText = false;
   /** A raster drawn through `t` into a box aligned to the canvas; null when it covers nothing. */
   const placed = (r: Raster, t: Layer['transform']): { c: HTMLCanvasElement; x: number; y: number } | null => {
     const m = placement(t, r.width, r.height);
@@ -1197,16 +1216,19 @@ export async function writePsdFile(doc: Doc, composite: Surface, psb = false, pa
       if (left.length) notes.push(`"${l.name}"'s Bevel & Emboss ${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} not written to the PSD (the library that writes it has no key for ${left.length > 1 ? 'them' : 'it'}); the bevel keeps the rest.`);
     }
     if (liveText(l) && l.text && l.raster) {
-      // Live type goes as PSD point type: anchored where formvis anchors it, on the first line's baseline, the
-      // layer's placement carried into the text transform so moved, scaled or rotated type lands the same.
+      // Live type goes as PSD point type anchored on the first line's baseline, or area type anchored at its box's
+      // corner; the layer's placement is carried into the text transform so moved, scaled or rotated type lands the same.
       const t = l.text, r = renderText(t), pm = placement(l.transform, l.raster.width, l.raster.height);
-      const ax = t.align === 'center' ? r.raster.width / 2 : t.align === 'right' ? r.raster.width - r.pad : r.pad, at = applyMat(pm, ax * (l.raster.width / r.raster.width), r.baseline * (l.raster.height / r.raster.height));
+      const ax = t.box ? 0 : t.align === 'center' ? r.raster.width / 2 : t.align === 'right' ? r.raster.width - r.pad : r.pad, at = applyMat(pm, ax * (l.raster.width / r.raster.width), t.box ? 0 : r.baseline * (l.raster.height / r.raster.height));
       const k = Math.hypot(pm[2], pm[3]) * (l.raster.height / r.raster.height) || 1;
       const styleRuns = toPsdStyleRuns(t, k);
       out.text = { ...(styleRuns ? { styleRuns } : {}), text: t.content.replace(/\n/g, '\r'), transform: [pm[0] / k * (l.raster.width / r.raster.width), pm[1] / k * (l.raster.width / r.raster.width), pm[2] / k * (l.raster.height / r.raster.height), pm[3] / k * (l.raster.height / r.raster.height), at.x, at.y],
         style: { font: { name: PS_FONT[t.family] ?? t.family.replace(/\s+/g, '') }, fontSize: t.size * k, fauxBold: t.bold, fauxItalic: t.italic, fillColor: t.color, autoLeading: false, leading: t.size * t.lineHeight * k, tracking: t.tracking, autoKerning: t.kerning !== 'none' },   // tracking and kerning written (36.9), as the reader takes them
         // Justify is the format's justify-left (every line but a paragraph's last spread; that one left); a box is area text.
-        antiAlias: t.antialias === 'windows' ? 'platform' : t.antialias === 'windows-lcd' ? 'platformLCD' : t.antialias ?? 'smooth', paragraphStyle: { justification: t.align === 'justify' ? 'justify-left' : t.align }, shapeType: t.box ? 'box' : 'point', ...(t.box ? { boxBounds: [0, 0, t.box.w * k, t.box.h * k] } : {}), ...(t.direction === 'vertical' ? { orientation: 'vertical' } : {}) };
+        antiAlias: t.antialias === 'windows' ? 'platform' : t.antialias === 'windows-lcd' ? 'platformLCD' : t.antialias ?? 'smooth', paragraphStyle: { justification: t.align === 'justify' ? 'justify-left' : t.align }, shapeType: t.box ? 'box' : 'point', ...(t.box ? { boxBounds: [0, 0, t.box.w * k, t.box.h * k] } : {}), ...(t.direction === 'vertical' ? { orientation: 'vertical' } : {}), index: engineItems.length };
+      const shaped = !!(t.box && t.inShape?.outline.length && t.direction !== 'vertical');
+      engineItems.push({ text: out.text, frame: shaped && t.inShape ? { kind: 'shape', loops: t.inShape.outline.map((lp) => lp.map((q) => ({ x: q.x * k, y: q.y * k }))) } : t.box ? { kind: 'box', w: t.box.w * k, h: t.box.h * k } : { kind: 'point' } });
+      if (shaped) shapedText = true;
     }
     const embed = l.smart ? sources.get(l.id) : undefined;
     if (l.smart && embed && l.raster) {
@@ -1294,6 +1316,7 @@ export async function writePsdFile(doc: Doc, composite: Surface, psb = false, pa
   const flat = canvas(doc.width, doc.height);
   (flat.getContext('2d') as CanvasRenderingContext2D).drawImage(composite as CanvasImageSource, 0, 0);
   const psd: Psd = { width: doc.width, height: doc.height, children: build(null), ...(maximize ? { canvas: flat } : {}) };   // Maximize Compatibility: the flattened composite beside the layers, for readers that ignore layers
+  if (shapedText) psd.engineData = toBase64(textEngineData(engineItems));   // text in a shape keeps its outline only in the second text engine block, so it is written when there is any
   const boards = doc.layers.filter((l) => l.isGroup && !l.parentId && l.artboard).length;
   if (boards) psd.artboards = { count: boards };   // 'artd', the document-wide artboard record a reader looks for beside each group's 'artb'
   const comps = doc.comps ?? [], sliceList = doc.slices ?? [], compLooks = new Map<PsdLayer, OwnBlock>();
