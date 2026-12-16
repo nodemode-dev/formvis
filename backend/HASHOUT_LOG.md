@@ -2,6 +2,22 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Release 2.15.1 · _v2.15.1 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
+
+- Kind: release · logged 2026-12-16. A small fix release: the FFmpeg record names ffmpeg-7.1.5-3 (the entry below). Version lines replaced, quoted exactly:
+
+```text
+backend/app/__init__.py: __version__ = "2.15.0"
+src-tauri/Cargo.toml: version = "2.15.0"
+src-tauri/Cargo.lock (formvis): version = "2.15.0"
+src-tauri/tauri.conf.json:  "version": "2.15.0",
+```
+
+## The FFmpeg record names ffmpeg-7.1.5-3, with the Android build · _v2.15.1 (app/ffmpeg_record.py RELEASE, FILES; licenses/ffmpeg.txt; android/README.md)
+
+- Kind: fix · logged 2026-12-16. formai-binaries published `ffmpeg-7.1.5-3`: the four desktop builds of 7.1.5-2 byte for byte (same files, same SHA-256, archive names that carry the new release) plus `aarch64-linux-android`. `RELEASE` is `7.1.5-3` and `FILES` gains `aarch64-linux-android` with the nine files of the published `ffmpeg-licence.json` (the two programs and the seven libraries in `lib-aarch64-linux-android/`); the desktop pins did not change. Edited by hand; all five targets equal the published record. `setup/android_binaries.py` no longer exits 3, so `setup/build_android` carries FFmpeg without `FORMAI_ANDROID_ALLOW_MISSING_BINARIES` and Video works in the APK. The desktop download now lands in `formcut-binaries/ffmpeg-7.1.5-3`; a 7.1.5-2 folder from before is not read again. `licenses/ffmpeg.txt` names the new release, edited by hand to exactly what `setup/collect_licenses.py runtime` writes (that step also recopies the interpreter's LICENSE.txt, which this change does not touch). The android README's "once formai-binaries publishes" line now says the build is published.
+- Checked against the real release: `setup/android_binaries.py` placed `libffmpeg.so`, `libffprobe.so` (AArch64 PIEs) and the seven libraries with every hash matching; `ffmpeg_fetch.fetch()` on Linux x86_64 into a temporary `XDG_DATA_HOME` installed the build and `ffmpeg -version` printed 7.1.5; `tests/test_ffmpeg_sources.py` passed.
+
 ## Release 2.15.0 · _v2.15.0 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
 
 - Kind: release · logged 2026-12-15. Issue #59 is in the page (`frontend/HASHOUT_LOG.md`); the engine gains the Android entry, the language model presets and FFmpeg on Android; the shell opens frameless on Windows and Linux. Version lines replaced, quoted exactly:

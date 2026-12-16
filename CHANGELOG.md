@@ -4,6 +4,15 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.15.1 · 2026-12-16
+
+A small fix release.
+
+### Fixed
+
+- Android: Video works in the Android app, which now carries FFmpeg from the published FFmpeg 7.1.5 release. Before, that release had no Android build, so the app was built without it and Video said it was not in this build.
+- The FFmpeg that formvis downloads on macOS, Windows and Linux comes from the same new release. The programs are the same as before; it is placed in a new folder beside the old one.
+
 ## 2.15.0 · 2026-12-15
 
 ### Added
