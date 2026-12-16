@@ -4,6 +4,14 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.16.1 · 2026-12-16
+
+A small fix release.
+
+### Fixed
+
+- The Android app builds again: the download of the Python runtime it carries could be turned away by a busy server, which stopped the build. It now tries a second copy of the same file and checks that the file is exactly the expected one.
+
 ## 2.16.0 · 2026-12-16
 
 ### Fixed
