@@ -287,7 +287,7 @@ ask it questions.
   stays as it was, so it can sit behind the text or be hidden. While you type, the dashed outline shows the shape and a
   box with a plus at its corner means the text runs past it. Layer > Type > Release Text from Shape turns it back into
   paragraph text in a box. Saved as a PSD, text in a shape is area type framed by the shape's outline, so it stays in
-  the shape when edited in another editor; a PSD's area type in a shape, and its type on a path, open live the same way.
+  the shape when edited in another editor; a PSD's area type in a shape, and its type on a path, come back as live text the same way.
 - Shape tools draw rectangles, ellipses, triangles, polygons, stars, lines, arrows and custom shapes, as shape
   layers, paths or pixels, with a fill and a stroke; the stroke is solid, dashed or dotted, and inside, centered on or
   outside the shape's edge.
