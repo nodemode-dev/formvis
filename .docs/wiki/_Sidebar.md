@@ -1,20 +1,46 @@
 **formvis**
 
-- [Home](Home)
-- [Getting Started](Getting-Started)
-- [Engine](Engine)
-- [Tools](Tools)
-- [Brushes](Brushes)
-- [Colour](Colour)
-- [Terminal](Terminal)
-- [Agents](Agents)
-- [Extensions](Extensions)
-- [UI Shell](UI-Shell)
-- [Languages](Languages)
-- [Engine Service](Engine-Service)
-- [Project Format](Project-Format)
-- [Desktop](Desktop)
-- [NodeMode Embedding](NodeMode-Embedding)
-- [Keyboard Shortcuts](Keyboard-Shortcuts)
-- [Verification](Verification)
-- [Releasing](Releasing)
+- [[Home]]
+- [[Getting-Started]]
+- [[Architecture]]
+
+**User Manual**
+
+- [[User-Manual]]
+- [[Manual-Workspace]]
+- [[Manual-Files-and-Export]]
+- [[Manual-Layers-and-Selections]]
+- [[Manual-Painting-and-Retouching]]
+- [[Manual-Type-and-Shapes]]
+- [[Manual-Adjustments-and-Filters]]
+- [[Manual-Color-and-Modes]]
+- [[Manual-Generative-AI]]
+- [[Manual-Timeline-and-Video]]
+- [[Manual-Assistant-and-Agents]]
+- [[Manual-Settings]]
+- [[Manual-Android-and-Touch]]
+- [[Keyboard-Shortcuts]]
+
+**Subsystems**
+
+- [[Engine]]
+- [[Tools]]
+- [[Brushes]]
+- [[Colour]]
+- [[UI-Shell]]
+- [[Languages]]
+- [[Engine-Service]]
+- [[Project-Format]]
+- [[Terminal]]
+- [[Agents-and-MCP]]
+- [[Extensions]]
+- [[Desktop]]
+- [[Android]]
+- [[NodeMode-Embedding]]
+
+**Operations**
+
+- [[Development-Workflow]]
+- [[Verification]]
+- [[Releasing]]
+- [[Troubleshooting]]
