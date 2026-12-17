@@ -1,6 +1,32 @@
-# Agents
+# Agents and MCP
 
-Outside agents (Claude Code, Codex, Cursor and any MCP client) edit what is open in the window through three layers that share one set of rules: the MCP tools, the command catalogue and Agent Connect.
+Outside agents (Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and any MCP client) edit what is open in the window through three layers that share one set of rules: the MCP tools, the command catalogue and Agent Connect. `agents/manifest.json` is the generated summary of what formvis offers agents: 143 MCP tools (38 read-only, 11 that wait for approval), two transports (stdio and HTTP), the four skills, the terminal dock and the extension host.
+
+## Transports
+
+| Transport | How it starts | Who uses it |
+| --- | --- | --- |
+| HTTP | The engine serves `/mcp` on 127.0.0.1:8190 (or the desktop app's own port); `/mcp` checks the Origin header and answers this computer only | The window's own Chat tab, the dock's program tabs, and any client given the address |
+| stdio | `./formvis mcp` (`setup/mcp_stdio.py`) from a checkout, or the installed program with `mcp` as its first argument (`formvis mcp`, `./formvis.AppImage mcp`); it starts the engine and a window when none is running | Claude Code, Codex, Cursor, Antigravity and Grok Build after `./formvis agents install` |
+
+`./formvis mcp` takes `--headless` (a window with no screen), `--root DIR` (file tools confined to DIR, repeatable), `--read-root DIR` (read but not write) and `--attach` (never start the engine). The server declares `tools.listChanged` and sends the MCP tools list_changed notification when the engine's tool count changes.
+
+## Connecting each client
+
+| Client | Inside this repository | From any folder |
+| --- | --- | --- |
+| Claude Code | `.mcp.json` (stdio, `./formvis mcp`) | `./formvis agents install claude` runs `claude mcp add --scope user formvis` |
+| Codex | `.codex/config.toml` (trusted projects only) | `./formvis agents install codex` writes `[mcp_servers.formvis]` to `~/.codex/config.toml` (`$CODEX_HOME` when set) |
+| Cursor | `.cursor/mcp.json` (the 31 core tools, `FORMVIS_MCP_TOOLS=core`) | `./formvis agents install cursor` writes `~/.cursor/mcp.json` and copies the skills to `~/.agents/skills` |
+| Grok Build | `.mcp.json`, which Grok Build reads too | `./formvis agents install grok` writes `[mcp_servers.formvis]` to `~/.grok/config.toml` (`$GROK_HOME/config.toml` when set) and the skills to `~/.agents/skills` |
+| Antigravity | not wired in the repository | `./formvis agents install antigravity` writes the MCP server only, to `~/.gemini/config/mcp_config.json` |
+| OpenCode | not wired in the repository and not set up by `agents install` | A dock tab: the OpenCode tab starts in a folder of formvis's own whose opencode.json holds that tab's entry, removed when the tab closes |
+
+`./formvis agents install` with no names sets up the five clients it knows (claude, codex, cursor, antigravity, grok); `--dry-run` prints what it would change. The installed desktop app has the same `agents install` argument, and Window > Agent Connect shows the line to paste. Grok Build needs a SuperGrok or X Premium+ plan to sign in.
+
+## The dock
+
+The terminal dock (`frontend/src/dock/`, adapted to formvis by `frontend/src/dock-adapter.ts`, served by `backend/app/routers/terminal.py`) sits at the bottom of the window or in a right column. Its tabs are Chat, plain shells, Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama (each only when the program is on this computer, with an Install button when it is not), a Providers tab, and a read-only tab of Claude's shell commands. An Ollama tab has no formvis tools. On Android the dock offers no desktop program; it offers a Termux Agents tab instead ([[Android]]). The [[Terminal]] page covers the dock in depth.
 
 | Source path | What lives there |
 | --- | --- |
