@@ -9,7 +9,7 @@ The desktop app is a thin Tauri 2 shell around the same engine, frozen with PyIn
 | `src-tauri/src/packaged.rs`, `src-tauri/src/integration.rs` | The binary's `mcp` and `agents install` arguments, and the AppImage's applications-menu launcher (`--add-launcher`, `--remove-launcher`; added on the first run, with one notice and Remove in the window, and the switch in Preferences > General through `desktop_entry_status` and `desktop_entry_set`) |
 | `src-tauri/tauri.conf.json` | Identity `ai.nodemode.formvis`, splash window, bundle targets, `externalBin` |
 | `src-tauri/capabilities/default.json` | Window permissions; the app uses no Tauri IPC |
-| `setup/freeze_backend` | PyInstaller one-file build, named `formvis-engine-<target triple>` |
+| `setup/freeze_backend` | PyInstaller build: one file named `formvis-engine-<target triple>` on Linux, the same name with the folder `formvis-engine-files` beside it on Windows, and the folder `src-tauri/engine` on macOS |
 | `setup/desktop_build`, `setup/desktop_dev` | Bundle and dev flows |
 | `setup/package_desktop.py` | The packaging steps formcompiler (nodemode-dev/formcompiler) runs after `tauri build`; it builds and drafts `formvis-vX.Y.Z` from a `compile_vX.Y.Z` branch, formvis builds nothing itself |
 

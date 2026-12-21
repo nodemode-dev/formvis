@@ -22,8 +22,10 @@ if "%FORMVIS_HEIF%"=="0" (
 if not "%FORMVIS_ENGINE_WINDOWED%"=="0" set ML=%ML% --noconsole
 if exist build\pyinstaller rmdir /s /q build\pyinstaller
 if exist dist-engine rmdir /s /q dist-engine
-pyinstaller --noconfirm --clean --onefile --name formvis-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%ROOT%\frontend\dist;frontend_dist" --add-data "%ROOT%\backend\app\profiles;profiles" --add-data "%ROOT%\backend\app\data;data" --add-data "%ROOT%\setup\mcp_stdio.py;setup" --add-data "%ROOT%\setup\agents.py;setup" --collect-submodules app --collect-submodules uvicorn --collect-submodules keyring --hidden-import cv2 --hidden-import OpenEXR %ML% "%ROOT%\backend\formvis_engine.py" || exit /b 1
+pyinstaller --noconfirm --clean --onedir --contents-directory formvis-engine-files --name formvis-engine --distpath dist-engine --workpath build\pyinstaller --specpath build\pyinstaller --add-data "%ROOT%\frontend\dist;frontend_dist" --add-data "%ROOT%\backend\app\profiles;profiles" --add-data "%ROOT%\backend\app\data;data" --add-data "%ROOT%\setup\mcp_stdio.py;setup" --add-data "%ROOT%\setup\agents.py;setup" --collect-submodules app --collect-submodules uvicorn --collect-submodules keyring --hidden-import cv2 --hidden-import OpenEXR %ML% "%ROOT%\backend\formvis_engine.py" || exit /b 1
 python "%ROOT%\setup\heif_decode.py" --check dist-engine build\pyinstaller || ( echo [formvis] a GPL codec library, x265 or x264, is in the frozen engine & exit /b 1 )
 if not exist "%ROOT%\src-tauri\binaries" mkdir "%ROOT%\src-tauri\binaries"
-copy /y dist-engine\formvis-engine.exe "%ROOT%\src-tauri\binaries\formvis-engine-%TRIPLE%.exe" >nul
-"%ROOT%\src-tauri\binaries\formvis-engine-%TRIPLE%.exe" --selfcheck || ( echo [formvis] the frozen engine failed its self-check, see the line above & exit /b 1 )
+dist-engine\formvis-engine\formvis-engine.exe --selfcheck || ( echo [formvis] the frozen engine failed its self-check, see the line above & exit /b 1 )
+copy /y dist-engine\formvis-engine\formvis-engine.exe "%ROOT%\src-tauri\binaries\formvis-engine-%TRIPLE%.exe" >nul || exit /b 1
+if exist "%ROOT%\src-tauri\binaries\formvis-engine-files" rmdir /s /q "%ROOT%\src-tauri\binaries\formvis-engine-files"
+xcopy /e /i /q /y dist-engine\formvis-engine\formvis-engine-files "%ROOT%\src-tauri\binaries\formvis-engine-files" >nul || exit /b 1
