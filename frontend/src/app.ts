@@ -225,6 +225,7 @@ import { installAgentConnect } from './ui/panels/agent-connect';
 import { installColorSettings } from './ui/panels/colour-settings-dialog';
 import { Dock as AgentDock } from './dock/dock';
 import { formvisDock, outsideAgents } from './dock-adapter';
+import { setDockTourSeen } from './dock-tour';
 import { HelpDialog } from './ui/panels/help';
 import { VERSION } from './version';
 import { WhatsNewDialog } from './ui/panels/whats-new';
@@ -348,7 +349,7 @@ const SHELL = `<div class="cv-app">
 <div class="cv-tb-doc"></div>
 <div class="cv-tb-app">formvis 2026</div>
 <div class="cv-zoom">
-<button class="cv-tt-btn" type="button" data-cmd="settings">${icon('settings', 16)}</button>
+<button class="cv-tt-btn" type="button" data-cmd="settings" data-prefs-open aria-label="Preferences" title="Preferences" aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}</button>
 <button class="cv-tt-btn cv-sheet-btn" type="button" data-cmd="sheet-tools" aria-label="Tools" title="Tools">${icon('tBrush', 16)}</button>
 <button class="cv-tt-btn cv-sheet-btn" type="button" data-cmd="sheet-panels" aria-label="Panels" title="Panels">${icon('layers', 16)}</button>
 <button class="cv-tt-btn cv-sheet-btn" type="button" data-cmd="sheet-props" aria-label="Properties" title="Properties">${icon('panelProps', 16)}</button>
@@ -3924,6 +3925,12 @@ export function startApp(): void {
   termDock.onChange = () => { window.dispatchEvent(new Event('resize')); };
   termDock.onTab = () => { titleTools.syncDock(termDock.isOpen(), termDock.activeKind()); };
   termDock.mount(root, root.querySelector('.cv-status'));
+  dialogs.settings.dockTour = () => {
+    if (!termDock.isOpen()) return false;
+    setDockTourSeen(true);
+    void termDock.guide();
+    return true;
+  };
   installAgentConnect(commands, engine);
   const model3dInput = el<HTMLInputElement>('<input type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" data-role="place-3d" hidden>');
   model3dInput.addEventListener('change', () => { const f = model3dInput.files?.[0]; model3dInput.value = ''; if (f) void model3d.load(f); });

@@ -2,6 +2,26 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Home's side panel resizes and folds away · _v2.17.0 (ui/home.ts constructor, sidePanel, paintOpen, sync, NAV_MIN, NAV_MAX, NAV_DEFAULT, NAV_COLLAPSE; styles/shell.css .cv-home*, .cv-home-resizer, .cv-home-nav-hide, .cv-home-nav-show, .cv-home-backrow; ui/icons.ts cloudOff)
+
+- Kind: feature · logged 2026-12-21. FormDeck's arrangement: brand in two lines, pages, open pictures, Create, Agents, and at the foot Help, Local only and Preferences. The seam runs 180 to 420 px, hides the panel below 120, resets to 232 on a double-click and takes the arrow keys, Home, End and Enter. `formvis.homeNav` and `formvis.homeNavHidden` are read in the constructor, before Home shows, and written when a drag or a key ends; window_origin.py keeps them across ports.
+- Back to Canvas moved from the panel's foot to a fixed row above the page, always there and dimmed with no picture open, so folding the panel cannot take it away. Recent comes before Demos. The page buttons replace the panel under 720 px (was 900).
+- Removed: `grid-template-columns: 232px minmax(0, 1fr)`, `border-right: 1px solid var(--line-0)` on .cv-home-nav, `<button class="cv-home-nav-item cv-home-back" type="button" data-back hidden>`, `setHidden(this.back, n === 0);`.
+
+## The agent dock's tour shows once · _v2.17.0 (dock-tour.ts new; dock-adapter.ts firstRun, tourClose, DOCK_KEY; ui/app-dialogs.ts tourRow, dockTour; app.ts dialogs.settings.dockTour)
+
+- Kind: fix · logged 2026-12-21. The dock module set `seen` only when the tour ended, so closing the dock in the middle brought it back. `firstRun`, which the module asks last, now writes `seen` as the tour starts, in the same key. Nothing under dock/ changed. Preferences > Plugins > Agent Dock clears it; with the dock open the tour starts at once.
+
+## All 26 family themes, formvis's own after them · _v2.17.0 (ui/themes.ts THEMES, FAMILY, OFFERED, themeSwatchesHtml; index.html PROFILES; styles/dialogs.css .nm-theme-more)
+
+- Kind: feature · logged 2026-12-21. Graphite, Dusk, Fjord, Aurora and Cocoa are new; Ember, Violet, Slate, Mono, Ocean, Rose, Terminal and High Contrast are offered again. The picker shows the 26 in the family's order, then More looks. No saved choice changes. The rule of exactly 26 offered (2026-12-11) is replaced by the owner's request.
+- Removed from OFFERED: the order `'form-dark', 'studio', 'nodemode-dark', 'light', 'github-dark', 'midnight', 'forest', 'sand', 'amoled', 'paper', 'mist', 'sage', 'blossom'`.
+
+## Preferences: keys on the rail, the gear says when it is open, the key note names the store in use · _v2.17.0 (ui/app-dialogs.ts nav keydown, markSection, open, close, expandGears; app.ts SHELL; ui/panels/connection-settings.ts ApiKeysSection.refresh)
+
+- Kind: fix · logged 2026-12-21. Up, Down, Home and End choose and focus a section; the rail is one tab stop. `aria-expanded` on every `[data-prefs-open]`. The API keys note said the system's password store even when the sealed file was in use.
+- New words (Show agent dock tour again, More looks, Open pictures, Local only and their notes) have no translation yet and show in English in the other languages.
+
 ## Zero npm audit findings again: Vite 8.3.8 · after _v2.16.1, no release (package.json devDependencies `vite`; package-lock.json)
 
 - Kind: dependency · logged 2026-12-16. Why: GHSA-p4f5-76q4-ffq7 (critical): Vite 8.3.0 to 8.3.6 lets a dev server exposed to the network run code sent to it, so `npm audit --audit-level=low` in CI failed with the pin at 8.3.5. formvis's dev server is never exposed (`server.host` is false) and Vite does not ship in the app, so no user was at risk; the move keeps the family rule of zero `npm audit` findings (see Vite 8.3.5, _v1.97.3).

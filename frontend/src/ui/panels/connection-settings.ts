@@ -665,6 +665,7 @@ export class ApiKeysSection {
   private readonly note = el('<p class="cv-note" role="status">Keys are kept in your system\'s password store; only the last four characters are shown here.</p>');
   private rows: Array<{ id: string; name: string; configured: boolean; source: string | null; last4: string; refusedAt: number }> = [];
   private llm = new Map<string, LlmRow>();
+  private resting = false;
 
   constructor() {
     this.el.append(this.list, this.note);
@@ -672,6 +673,8 @@ export class ApiKeysSection {
 
   async refresh(): Promise<void> {
     const [fal, lm] = await Promise.all([api.generativeStatus(), api.llmStatus()]);
+    if (lm?.store === 'file' && !this.resting) setText(this.note, 'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.');
+    this.resting = true;
     this.llm = new Map((lm?.rows ?? []).map((r) => [`llm:${r.id}`, r]));
     this.rows = [...(fal ? [{ id: 'fal', name: 'fal', configured: fal.configured, source: fal.source, last4: fal.last4 ?? '', refusedAt: fal.refused ? fal.refusedAt || -1 : 0 }] : []),
       ...(lm?.rows ?? []).map((r) => ({ id: `llm:${r.id}`, name: r.name, configured: r.hasKey, source: 'settings', last4: r.last4 ?? '', refusedAt: r.refusedAt ?? 0 }))];

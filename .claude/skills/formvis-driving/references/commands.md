@@ -1,6 +1,6 @@
 # formvis commands
 
-Generated from the window's command catalogue (1679 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
+Generated from the window's command catalogue (1698 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
 
 ## Contents
 
@@ -15,11 +15,11 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 - Paint: 1
 - Paths: 12
 - Select: 47
-- Tool options: 467
+- Tool options: 470
 - Tools: 53
-- Type: 66
-- View: 102
-- Window: 159
+- Type: 68
+- View: 101
+- Window: 174
 
 ## Edit
 
@@ -607,7 +607,7 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `distribute-vspace` | Distribute Vertical Spacing |  | Makes the gaps between layers equal down. (changes the picture) |
 | `duplicate` | Layer via Copy | Mod+J | Copies the selected layers above themselves. (changes the picture) |
 | `duplicate-dialog` | Duplicate Layer... |  | Opens Duplicate Layer to name the copy or send it to another document. (changes the picture) |
-| `edit-adjustment` | Edit Adjustment... |  | Opens the settings of the active adjustment layer. (changes the picture) |
+| `edit-adjustment` | Edit Adjustment... |  | Shows the settings of the active adjustment layer in the Properties panel. (changes the picture) |
 | `edit-contents` | Edit Contents |  | Opens the smart object source for editing. (changes the picture) |
 | `edit-relight` | Edit Lighting... |  | Reopens the lights of the selected Relight layer. (changes the picture) |
 | `embed-linked` | Embed Linked |  | Embeds the linked file in the document. (changes the picture) |
@@ -640,7 +640,7 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `layer-comp-options` | Layer Comp Options... |  | Changes the active layer comp's name, comment and what it keeps (visibility, position, appearance), or opens the options dialog when given none. (changes the picture) |
 | `layer-comp-previous` | Previous Layer Comp |  | Applies the previous layer comp, wrapping. (changes the picture) |
 | `layer-comp-update` | Update Layer Comp |  | Re-records the active layer comp from the layers now, or only the named parts (visibility, position, appearance). (changes the picture) |
-| `layer-content-options` | Layer Content Options... |  | Opens the content options of a fill layer. (changes the picture) |
+| `layer-content-options` | Layer Content Options... |  | Shows the content options of a fill or adjustment layer in the Properties panel. (changes the picture) |
 | `layer-export-as` | Export As... |  | Opens Export As for each selected layer (the active one when none is selected) drawn alone, with format, quality, size, matte and a live preview and size estimate. (asks first) |
 | `layer-from-background` | Layer from Background... |  | Opens the dialog that turns the Background into a normal layer. (changes the picture) |
 | `layer-label-blue` | Blue |  | Labels the selected layers blue in the Layers panel. (changes the picture) |
@@ -686,39 +686,39 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `merge-visible` | Merge Visible |  | Merges every visible layer into one. (changes the picture) |
 | `move-out` | Move Out of Folder | Shift+Mod+G | Moves the layer out of its folder. (changes the picture) |
 | `move-style-below` | Move Layer Style to Layer Below |  | Moves the active layer's effects onto the layer below it and clears them here. (changes the picture) |
-| `new-adj-addNoise` | New Add Noise Layer... |  | Adds a Add Noise Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-blackWhite` | New Black & White Layer... |  | Adds a Black & White Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-brightnessContrast` | New Brightness/Contrast Layer... |  | Adds a Brightness/Contrast Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-channelMixer` | New Channel Mixer Layer... |  | Adds a Channel Mixer Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-chromaticShift` | New Chromatic Shift Layer... |  | Adds a Chromatic Shift Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-clarity` | New Clarity Layer... |  | Adds a Clarity Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-colorBalance` | New Color Balance Layer... |  | Adds a Color Balance Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-colorLookup` | New Color Lookup Layer... |  | Adds a Color Lookup Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-curves` | New Curves Layer... |  | Adds a Curves Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-dehaze` | New Dehaze Layer... |  | Adds a Dehaze Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-develop` | New Develop Layer... |  | Adds a Develop Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-exposure` | New Exposure Layer... |  | Adds a Exposure Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-filmLook` | New Film Look Layer... |  | Adds a Film Look Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-gaussianBlur` | New Gaussian Blur Layer... |  | Adds a Gaussian Blur Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-glow` | New Glow Layer... |  | Adds a Glow Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-gradientMap` | New Gradient Map Layer... |  | Adds a Gradient Map Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-grain` | New Grain Layer... |  | Adds a Grain Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-halation` | New Halation Layer... |  | Adds a Halation Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-hdrToning` | New HDR Toning Layer... |  | Adds a HDR Toning Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-hsv` | New Hue/Saturation Layer... |  | Adds a Hue/Saturation Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-invert` | New Invert Layer... |  | Adds a Invert Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-levels` | New Levels Layer... |  | Adds a Levels Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-light` | New Light Layer... |  | Adds a Light Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-motionBlur` | New Motion Blur Layer... |  | Adds a Motion Blur Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-normalise` | New Normalize Layer... |  | Adds a Normalize Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-photoFilter` | New Photo Filter Layer... |  | Adds a Photo Filter Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-posterize` | New Posterize Layer... |  | Adds a Posterize Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-selectiveColor` | New Selective Color Layer... |  | Adds a Selective Color Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-shadowsHighlights` | New Shadows/Highlights Layer... |  | Adds a Shadows/Highlights Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-splitToning` | New Split Toning Layer... |  | Adds a Split Toning Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-texture` | New Texture Layer... |  | Adds a Texture Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-threshold` | New Threshold Layer... |  | Adds a Threshold Layer adjustment layer; its dialog opens for the values. (changes the picture) |
-| `new-adj-vibrance` | New Vibrance Layer... |  | Adds a Vibrance Layer adjustment layer; its dialog opens for the values. (changes the picture) |
+| `new-adj-addNoise` | Add Noise... |  | Adds a Noise adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-blackWhite` | Black & White... |  | Adds a Black & White adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-brightnessContrast` | Brightness/Contrast... |  | Adds a Brightness/Contrast adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-channelMixer` | Channel Mixer... |  | Adds a Channel Mixer adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-chromaticShift` | Chromatic Shift... |  | Adds a Chromatic Shift adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-clarity` | Clarity... |  | Adds a Clarity adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-colorBalance` | Color Balance... |  | Adds a Color Balance adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-colorLookup` | Color Lookup... |  | Adds a Color Lookup adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-curves` | Curves... |  | Adds a Curves adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-dehaze` | Dehaze... |  | Adds a Dehaze adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-develop` | Develop... |  | Adds a Develop adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-exposure` | Exposure... |  | Adds a Exposure adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-filmLook` | Film Look... |  | Adds a Film Look adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-gaussianBlur` | Gaussian Blur... |  | Adds a Gaussian Blur adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-glow` | Glow... |  | Adds a Glow adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-gradientMap` | Gradient Map... |  | Adds a Gradient Map adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-grain` | Grain... |  | Adds a Grain adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-halation` | Halation... |  | Adds a Halation adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-hdrToning` | HDR Toning... |  | Adds a HDR Toning adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-hsv` | Hue/Saturation... |  | Adds a Hue/Saturation adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-invert` | Invert... |  | Adds a Invert adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-levels` | Levels... |  | Adds a Levels adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-light` | Light... |  | Adds a Light adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-motionBlur` | Motion Blur... |  | Adds a Motion Blur adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-normalise` | Normalize... |  | Adds a Normalize adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-photoFilter` | Photo Filter... |  | Adds a Photo Filter adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-posterize` | Posterize... |  | Adds a Posterize adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-selectiveColor` | Selective Color... |  | Adds a Selective Color adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-shadowsHighlights` | Shadows/Highlights... |  | Adds a Shadows/Highlights adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-splitToning` | Split Toning... |  | Adds a Split Toning adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-texture` | Texture... |  | Adds a Texture adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-threshold` | Threshold... |  | Adds a Threshold adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
+| `new-adj-vibrance` | Vibrance... |  | Adds a Vibrance adjustment layer; its values are edited live in the Properties panel. (changes the picture) |
 | `new-artboard` | New Artboard |  | Adds an artboard. (changes the picture) |
 | `new-artboard-dialog` | Artboard... |  | Opens the New Artboard dialog. (changes the picture) |
 | `new-dodge-burn-layer` | Dodge & Burn Layer |  | Adds a Soft Light layer filled with 50% gray for dodging and burning. (changes the picture) |
@@ -1013,6 +1013,7 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `tool.options.brush.flow` | Brush: Flow |  | Sets Flow for the Brush tool. |
 | `tool.options.brush.hardness` | Brush: Hardness |  | Sets Hardness for the Brush tool. |
 | `tool.options.brush.importMode` | Brush: Import mode |  | Sets Import mode for the Brush tool. |
+| `tool.options.brush.incremental` | Brush: Incremental |  | Sets Incremental for the Brush tool. |
 | `tool.options.brush.maskPaint` | Brush: Mask paint |  | Sets Mask paint for the Brush tool. |
 | `tool.options.brush.minFlow` | Brush: Min flow |  | Sets Min flow for the Brush tool. |
 | `tool.options.brush.minSize` | Brush: Min size |  | Sets Min size for the Brush tool. |
@@ -1215,6 +1216,7 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `tool.options.lasso.growBy` | Lasso: Grow by |  | Sets Grow by for the Lasso tool. |
 | `tool.options.lasso.kind` | Lasso: Kind |  | Sets Kind for the Lasso tool. |
 | `tool.options.lasso.mode` | Lasso: Mode |  | Sets Mode for the Lasso tool. |
+| `tool.options.lasso.smoothing` | Lasso: Smoothing |  | Sets Smoothing for the Lasso tool. |
 | `tool.options.magicEraser.antiAlias` | Magic Eraser: Anti-alias |  | Sets Anti-alias for the Magic Eraser tool. |
 | `tool.options.magicEraser.contiguous` | Magic Eraser: Contiguous |  | Sets Contiguous for the Magic Eraser tool. |
 | `tool.options.magicEraser.opacity` | Magic Eraser: Opacity |  | Sets Opacity for the Magic Eraser tool. |
@@ -1313,6 +1315,7 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `tool.options.pencil.adjustForZoom` | Pencil: Adjust for zoom |  | Sets Adjust for zoom for the Pencil tool. |
 | `tool.options.pencil.autoErase` | Pencil: Auto Erase |  | Sets Auto Erase for the Pencil tool. |
 | `tool.options.pencil.catchUpOnStrokeEnd` | Pencil: Catch-up on stroke end |  | Sets Catch-up on stroke end for the Pencil tool. |
+| `tool.options.pencil.incremental` | Pencil: Incremental |  | Sets Incremental for the Pencil tool. |
 | `tool.options.pencil.maskPaint` | Pencil: Mask paint |  | Sets Mask paint for the Pencil tool. |
 | `tool.options.pencil.mode` | Pencil: Mode |  | Sets Mode for the Pencil tool. |
 | `tool.options.pencil.opacity` | Pencil: Opacity |  | Sets Opacity for the Pencil tool. |
@@ -1496,7 +1499,7 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `tool.select.smear` | Smear Tool |  | Makes the Smear tool the active tool. Paint to soften; another stroke over the same place softens more · Radius 0 makes the blur follow the brush size · [ ] size |
 | `tool.select.sponge` | Sponge Tool |  | Makes the Sponge tool the active tool (key O). Paint to take color out, or with Saturate, to strengthen it · [ ] size |
 | `tool.select.spotHealing` | Spot Healing Tool |  | Makes the Spot Healing tool the active tool (key J). Paint over a spot and it heals on release · Content-Aware copies a matching patch nearby · Create Texture fills smoothly with matching grain · Proximity Match prefers the nearest patch · [ ] size |
-| `tool.select.type` | Type Tool |  | Makes the Type tool the active tool (key T). Click to add point text · Drag a box for paragraph text · Click a type layer to edit its text |
+| `tool.select.type` | Type Tool |  | Makes the Type tool the active tool (key T). Click to add point text · Drag a box for paragraph text · Click inside a selected shape to fill it with text (Shift: point text) · Click a type layer to edit its text |
 | `tool.select.wand` | Magic Wand Tool |  | Makes the Magic Wand tool the active tool (key W). Click to select similar colors · Shift adds · Alt subtracts · Tolerance sets how alike · With a layer mask targeted it samples the mask · Arrows nudge the outline |
 | `tool.select.zoom` | Zoom Tool |  | Makes the Zoom tool the active tool (key Z). Click zooms in · Alt-click zooms out · Drag right or left to zoom smoothly · Space pans |
 
@@ -1545,6 +1548,7 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `type-direction-rtl` | Right to Left |  | Sets the active type layer, and new type, to a right-to-left base direction: the order of runs and the side punctuation falls on follow it. (changes the picture) |
 | `type-features` | OpenType Features |  | Turns OpenType features (ligatures, small caps, oldstyle figures, swash and more) on or off for the active type layer. (changes the picture) |
 | `type-horizontal` | Horizontal |  | Sets the active type layer to horizontal lines of type. (changes the picture) |
+| `type-in-shape` | Text in Shape |  | Fills a shape with text that wraps to its outline (area type), live and editable: a selected type layer flows into it, otherwise placeholder text fills it, selected so typing replaces it. The shape is a selected shape layer, the selected path, the selection, or a selected layer's visible pixels. (changes the picture) |
 | `type-on-arc` | Type on Arc... |  | Sets text on an arc, live and editable. (changes the picture) |
 | `type-on-circle` | Type on Circle... |  | Sets text round a full circle, live and editable. (changes the picture) |
 | `type-on-path` | Type on Path... |  | Opens Type on Path. (changes the picture) |
@@ -1562,6 +1566,7 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `type-path-release` | Release Type from Path |  | Releases type from its path: the same words become straight point text. (changes the picture) |
 | `type-range-character-style` | Apply Character Style to Range |  | Applies a saved character style (by name or id) to a character range of the selected type layers, or to the letters selected while typing, as per-range overrides. (changes the picture) |
 | `type-range-style` | Character Range Style |  | Sets size, color, font family, weight, bold, italic, baseline shift, tracking, language, underline, strikethrough, caps, horizontal scale (scale_x) or vertical scale (scale_y) on a character range of the selected type layers (the whole text when no range is given), or on the letters selected while typing; clear true takes the range back to the layer's own look. (changes the picture) |
+| `type-shape-release` | Release Text from Shape |  | Releases text from its shape: the same words become paragraph text in a box the shape's size. (changes the picture) |
 | `type-small-caps` | Small Caps |  | Sets the active type layer, and new type, in small capitals, or back to as typed. (changes the picture) |
 | `type-strikethrough` | Strikethrough |  | Strikes through the active type layer and new type, or removes it. (changes the picture) |
 | `type-to-shape` | Convert to Shape |  | Turns the active type layer into a shape layer in the text color, in the place of the type layer; the type layer is removed, and Undo brings it back. (changes the picture) |
@@ -1580,7 +1585,7 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `clear-artboard-guides` | Clear Selected Artboard Guides |  | Removes the guides that belong to the selected artboard and keeps the others. (changes the picture) |
 | `clear-guides` | Clear Guides |  | Removes every guide. (changes the picture) |
 | `clear-slices` | Clear Slices |  | Removes every user slice. (changes the picture) |
-| `custom-title-bar` | Custom Title Bar |  | Draws formvis's own title bar with Minimize, Maximize or Restore and Close buttons at its right end in place of the system frame (desktop app on Windows and Linux). The choice is kept. |
+| `custom-title-bar` | Use the Desktop's Title Bar |  | Linux desktop app: uses the desktop's own title bar instead of formvis's, with the menus in a row of their own under it. Windows and Linux otherwise draw formvis's title bar with the menus, Minimize, Maximize or Restore and Close. The choice is kept. |
 | `delete-selected-guides` | Delete Selected Guides |  | Deletes the guides picked with the Move tool. (changes the picture) |
 | `delete-slice` | Delete Slice |  | Removes the selected user slice and keeps the others. (changes the picture) |
 | `depth-map-show` | Show Depth Map |  | Shows the Depth Map layer alone on the canvas, or the picture again. |
@@ -1602,7 +1607,6 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `layer-based-slice` | New Layer Based Slice |  | Adds a slice over the visible pixels of the active layer, tied to that layer. (changes the picture) |
 | `lock-guides` | Lock Guides | Alt+Mod+; | Locks or unlocks guides so they cannot be dragged. |
 | `lock-slices` | Lock Slices |  | Locks or unlocks the slices so the Slice and Slice Select tools cannot add, move, resize or delete them. |
-| `menus-in-window` | Menus in Window |  | Keeps the menus in the window instead of the macOS menu bar (desktop app on macOS). The choice is kept and applies at the next start. |
 | `new-guide` | New Guide... |  | Opens the New Guide dialog to place a guide at a position. (changes the picture) |
 | `next-favourite-theme` | Next Favorite Theme |  | Switches to the next theme marked as a favorite in Preferences > Interface (right-click a theme swatch to mark it). |
 | `no-tool` | No Tool |  | Switches to no tool at all, so a click or drag on the canvas does nothing. |
@@ -1694,7 +1698,9 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `agent.install.claude` | Install Claude Code |  | Opens a terminal tab that runs the maker's install command for Claude Code on this computer, showing the command; when it ends, formvis looks for the program again and opens it. |
 | `agent.install.codex` | Install Codex |  | Opens a terminal tab that runs the maker's install command for Codex on this computer, showing the command; when it ends, formvis looks for the program again and opens it. |
 | `agent.install.cursor` | Install Cursor |  | Opens a terminal tab that runs the maker's install command for Cursor's agent on this computer, showing the command; when it ends, formvis looks for the program again and opens it. |
-| `agent.install.grok` | Install Grok |  | Opens a terminal tab that runs the maker's install command for Grok on this computer, showing the command; when it ends, formvis looks for the program again and opens it. Grok needs a SuperGrok or X Premium+ plan to sign in. |
+| `agent.install.grok` | Install Grok Build |  | Opens a terminal tab that runs the maker's install command for Grok Build on this computer, showing the command; when it ends, formvis looks for the program again and opens it. Grok Build needs a SuperGrok or X Premium+ plan to sign in. |
+| `agent.install.ollama` | Install Ollama |  | Opens a terminal tab that runs the maker's install command for Ollama on this computer, showing the command; when it ends, formvis looks for the program again and opens it. An Ollama tab runs the model chosen for Ollama in Preferences, or the first one Ollama has. |
+| `agent.install.opencode` | Install OpenCode |  | Opens a terminal tab that runs the maker's install command for OpenCode on this computer, showing the command; when it ends, formvis looks for the program again and opens it. |
 | `arrange-2up-h` | 2-up Horizontal |  | Shows the active document and one other stacked top and bottom; the other is a read-only view tile. |
 | `arrange-2up-v` | 2-up Vertical |  | Shows the active document and one other side by side; the other is a read-only view tile. |
 | `arrange-3up` | 3-up |  | Shows the active document with two others as read-only view tiles. |
@@ -1812,30 +1818,43 @@ Generated from the window's command catalogue (1679 commands) by `./formvis agen
 | `theme-adwaita-dark` | Theme: Adwaita Dark |  | Switches the window to the Adwaita Dark theme; nothing in the window is rebuilt. |
 | `theme-adwaita-light` | Theme: Adwaita Light |  | Switches the window to the Adwaita Light theme; nothing in the window is rebuilt. |
 | `theme-amoled` | Theme: AMOLED Black |  | Switches the window to the AMOLED Black theme; nothing in the window is rebuilt. |
+| `theme-aurora` | Theme: Aurora |  | Switches the window to the Aurora theme; nothing in the window is rebuilt. |
 | `theme-blossom` | Theme: Blossom (light) |  | Switches the window to the Blossom (light) theme; nothing in the window is rebuilt. |
 | `theme-breeze-dark` | Theme: Breeze Dark |  | Switches the window to the Breeze Dark theme; nothing in the window is rebuilt. |
 | `theme-classic` | Theme: Classic |  | Switches the window to the Classic theme; nothing in the window is rebuilt. |
+| `theme-cocoa` | Theme: Cocoa |  | Switches the window to the Cocoa theme; nothing in the window is rebuilt. |
+| `theme-contrast` | Theme: High Contrast |  | Switches the window to the High Contrast theme; nothing in the window is rebuilt. |
 | `theme-duck` | Theme: Duck |  | Switches the window to the Duck theme; nothing in the window is rebuilt. |
+| `theme-dusk` | Theme: Dusk |  | Switches the window to the Dusk theme; nothing in the window is rebuilt. |
+| `theme-ember` | Theme: Ember |  | Switches the window to the Ember theme; nothing in the window is rebuilt. |
+| `theme-fjord` | Theme: Fjord |  | Switches the window to the Fjord theme; nothing in the window is rebuilt. |
 | `theme-forest` | Theme: Forest |  | Switches the window to the Forest theme; nothing in the window is rebuilt. |
 | `theme-form-dark` | Theme: FORM-DARK |  | Switches the window to the FORM-DARK theme; nothing in the window is rebuilt. |
 | `theme-github-dark` | Theme: GitHub Dark |  | Switches the window to the GitHub Dark theme; nothing in the window is rebuilt. |
+| `theme-graphite` | Theme: Graphite |  | Switches the window to the Graphite theme; nothing in the window is rebuilt. |
 | `theme-light` | Theme: Light |  | Switches the window to the Light theme; nothing in the window is rebuilt. |
 | `theme-midnight` | Theme: Midnight Blue |  | Switches the window to the Midnight Blue theme; nothing in the window is rebuilt. |
 | `theme-mist` | Theme: Mist (light) |  | Switches the window to the Mist (light) theme; nothing in the window is rebuilt. |
+| `theme-mono` | Theme: Mono Ink |  | Switches the window to the Mono Ink theme; nothing in the window is rebuilt. |
 | `theme-nineties` | Theme: 90s |  | Switches the window to the 90s theme; nothing in the window is rebuilt. |
 | `theme-nodemode-dark` | Theme: NodeMode Dark |  | Switches the window to the NodeMode Dark theme; nothing in the window is rebuilt. |
+| `theme-ocean` | Theme: Deep Ocean |  | Switches the window to the Deep Ocean theme; nothing in the window is rebuilt. |
 | `theme-paper` | Theme: Paper (light) |  | Switches the window to the Paper (light) theme; nothing in the window is rebuilt. |
 | `theme-pro-dark` | Theme: Pro Dark |  | Switches the window to the Pro Dark theme; nothing in the window is rebuilt. |
 | `theme-pro-light` | Theme: Pro Light |  | Switches the window to the Pro Light theme; nothing in the window is rebuilt. |
 | `theme-pro-light-grey` | Theme: Pro Light Gray |  | Switches the window to the Pro Light Gray theme; nothing in the window is rebuilt. |
 | `theme-pro-medium-grey` | Theme: Pro Medium Gray |  | Switches the window to the Pro Medium Gray theme; nothing in the window is rebuilt. |
+| `theme-rose` | Theme: Rose Noir |  | Switches the window to the Rose Noir theme; nothing in the window is rebuilt. |
 | `theme-sage` | Theme: Sage (light) |  | Switches the window to the Sage (light) theme; nothing in the window is rebuilt. |
 | `theme-sand` | Theme: Sand (light) |  | Switches the window to the Sand (light) theme; nothing in the window is rebuilt. |
+| `theme-slate` | Theme: Slate |  | Switches the window to the Slate theme; nothing in the window is rebuilt. |
 | `theme-soft-dark` | Theme: Soft Dark |  | Switches the window to the Soft Dark theme; nothing in the window is rebuilt. |
 | `theme-soft-light` | Theme: Soft Light |  | Switches the window to the Soft Light theme; nothing in the window is rebuilt. |
 | `theme-solarized-dark` | Theme: Solarized Dark |  | Switches the window to the Solarized Dark theme; nothing in the window is rebuilt. |
 | `theme-studio` | Theme: Studio Dark |  | Switches the window to the Studio Dark theme; nothing in the window is rebuilt. |
 | `theme-sync-system` | Sync Theme with System |  | Follows the system light or dark scheme: the theme becomes Light when the system is light and FORM-DARK when it is dark, and changes live with the system. |
+| `theme-terminal` | Theme: Terminal Green |  | Switches the window to the Terminal Green theme; nothing in the window is rebuilt. |
+| `theme-violet` | Theme: Violet Haze |  | Switches the window to the Violet Haze theme; nothing in the window is rebuilt. |
 | `tool-preset-apply` | Apply Tool Preset |  | Applies a saved tool preset by name: switches to its tool and sets its options. |
 | `tool-presets` | Tool Presets |  | Opens Tool Presets, saved sets of a tool's options. |
 | `tween-frames` | Tween... |  | Opens the Tween dialog to add in-between frames. (changes the picture) |

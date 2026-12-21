@@ -2,6 +2,8 @@ import type { ConsentChoice, ConsentRequest, DockAdapter, DockAgentStatus, DockA
 import { jsonLegacy } from './dock/state';
 import { api, ApiError, socketTo } from './io/api';
 import { onAndroid, termuxAllow, termuxCheck, termuxRun, type TermuxState } from './io/android';
+import { DOCK_KEY, setDockTourSeen } from './dock-tour';
+import { anyDialogOpen } from './ui/dialogs';
 import { el, isMac, patchList, q, setHidden, setText } from './ui/dom';
 import { t } from './ui/i18n';
 import { icon } from './ui/icons';
@@ -207,13 +209,19 @@ export function formvisDock(openSettings: () => void = () => undefined, layerOpe
     strings: {
       tourChatBody: 'Type what you want in this line, for example "make the sky bluer", and press Enter. Claude does it in formvis, and every change can be undone.',
       grok: 'Grok Build',
+      tourClose: 'Skip',
       tourInstalledBody: `Claude Code is installed. The robot button here opens it; the first time, it may ask you to sign in. ${PROGRAM_LIST} each get a button of their own here when they are on this computer, and More agents installs any that are missing.`,
       tourReadyBody: `Claude Code is installed and signed in. The robot button here opens it when you want it to take on a bigger job. ${PROGRAM_LIST} each get a button of their own here when they are on this computer, and More agents installs any that are missing.`,
     },
     placement: {
       mode: 'own',
-      storage: { key: 'formvis.agentDock', legacy: jsonLegacy(['formvis.terminal']) },
+      storage: { key: DOCK_KEY, legacy: jsonLegacy(['formvis.terminal']) },
       sizes: { minHeight: 120, maxHeightShare: 0.7, defaultHeight: 280, minWidth: 320, maxWidthShare: 0.6, defaultWidth: 440 },
+    },
+    firstRun: () => {
+      if (anyDialogOpen()) return false;
+      setDockTourSeen(true);
+      return true;
     },
     isDockChord: (e) => (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyJ' && !(layerOpen() && !(e.target instanceof Element && e.target.closest('.ft-dock'))),
     chordLabel: () => `${isMac ? 'Cmd' : 'Ctrl'}+J`,
