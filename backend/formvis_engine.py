@@ -11,6 +11,8 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
+import engine_start
+
 PORT_NAME = "engine.port"
 
 
@@ -161,8 +163,12 @@ def run_mcp(argv: list[str]) -> int:
     data, pointed at the port the app's engine keeps in engine.port; with no engine running the app is started from
     FORMVIS_LAUNCHER, which the desktop binary passes. --user-data-dir and --portable point it at the data folder of an engine
     started with them."""
-    from app.core import config, runtime
+    from app.core import config, runtime, startup
     argv = runtime.apply_switches(argv)
+    if getattr(sys, "frozen", False) and not os.environ.get("FORMVIS_LAUNCHER"):
+        beside = startup.app_beside(Path(sys.executable))
+        if beside is not None:
+            os.environ["FORMVIS_LAUNCHER"] = str(beside)
     if "--version" in argv:
         from app import __version__
         print(f"formvis {__version__}")
@@ -174,9 +180,34 @@ def run_mcp(argv: list[str]) -> int:
     setup_path()
     import mcp_stdio
 
+    mcp_stdio.ALONE = answers_alone(mcp_stdio.TOOLSET)
     sys.argv = ["formvis mcp", *argv]
     mcp_stdio.main()
     return 0
+
+
+def answers_alone(toolset: str = ""):
+    import engine_mcp
+
+    def route():
+        from app.routers import mcp
+
+        return mcp.router
+
+    session = engine_mcp.Session("formvis", route, None, None)
+
+    def answer(line: str) -> str:
+        body = session.ask_inside(line)
+        if toolset != "core" or json.loads(line).get("method") != "tools/list":
+            return body
+        from app.routers.mcp import CORE
+
+        reply = json.loads(body)
+        if "result" in reply:
+            reply["result"]["tools"] = [t for t in reply["result"]["tools"] if t["name"] in CORE]
+        return json.dumps(reply)
+
+    return answer
 
 
 def setup_path() -> None:
@@ -225,7 +256,7 @@ def announce_port(server, data) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) > 1 and sys.argv[1] == "mcp":
+    if engine_start.prepare():
         return run_mcp(sys.argv[2:])
     if len(sys.argv) > 1 and sys.argv[1] == "agents":
         return run_agents(sys.argv[2:])
@@ -251,6 +282,7 @@ def serve() -> int:
         print(f"formvis cannot use its data folder: {err}", file=sys.stderr)
         return 5
     startup.keep_errors(logs)
+    starting = engine_start.watch_start("formvis")
     log = logging.getLogger("formvis")
     if startup.alone():
         beside = startup.app_beside(Path(sys.executable))
@@ -290,6 +322,7 @@ def serve() -> int:
         return 3
     server = uvicorn.Server(uvicorn.Config(fastapi_app, host="127.0.0.1", port=sock.getsockname()[1], log_level="info"))
     announce_port(server, data)
+    starting.set()
     try:
         server.run(sockets=[sock])
     finally:

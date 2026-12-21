@@ -2,6 +2,31 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## `run mcp`, and lists that answer with formvis closed · _v2.17.0 (engine_mcp.py new; formvis_engine.py main, run_mcp, answers_alone; ../setup/mcp_stdio.py ALONE, LISTS, answer_alone, source_answers, rejoin, forward, main `--check`; ../setup/agents.py launch, manifest; ../formvis; ../formvis.bat; ../src-tauri/src/packaged.rs command_line)
+
+- Kind: feature · logged 2026-12-21. The family's command is `[program] run mcp`; `mcp` and `--mcp` keep working. Before, a client that only listed the tools started the whole app and waited for its engine; now `initialize`, the lists, `prompts/get` and `ping` are answered inside the process from the same `/mcp` route (`engine_mcp.Session.ask_inside`), and the app is started at the first message that needs it.
+- `mcp_stdio.py` keeps all it did (`--attach`, `--headless`, `--root`, `--read-root`, `--where`, the core tool set, listChanged). When an engine appears after a client was answered alone, `rejoin` sends the client's own initialize to it first, so the client keeps its name in the consent question. A port that changed is read again from engine.port.
+- The packaged engine started directly (FormPortal, FormMCP) finds the app beside it with `startup.app_beside` when FORMVIS_LAUNCHER is not set.
+- `./formvis mcp` runs in the engine's venv when there is one, so it can answer alone; without FastAPI it starts the engine as before.
+- Removed: `if len(sys.argv) > 1 and sys.argv[1] == "mcp":` (formvis_engine.py main), `  mcp) exec python3 "$here/setup/mcp_stdio.py" "$@" ;;` (formvis).
+- Verified: `mcp_smoke.py` with `run mcp`, `mcp` and `--mcp`, 143 tools each, as the manifest; `run mcp --check` printed 143.
+
+## The Windows engine is one folder · _v2.17.0 (../setup/freeze_backend, freeze_backend.bat, clean, clean.bat; ../setup/package_desktop.py windows_engine_files, cmd_portable_windows, cmd_msix; ../src-tauri/tauri.windows.conf.json new)
+
+- Kind: fix · logged 2026-12-21. A one-file engine unpacks itself into %TEMP% at every start, and an antivirus program can hold that past the window's limit. On Windows PyInstaller now makes `formvis-engine.exe` with its files in `formvis-engine-files` (`--onedir --contents-directory`); Tauri bundles the program as `externalBin` and the folder as a resource, so both land beside formvis.exe. `resources` in tauri.conf.json is a map, repeated in the Windows file with the folder added. The portable zip and the MSIX take the folder too. Linux stays one file and macOS keeps `src-tauri/engine`.
+- The self-check runs in dist-engine, where the folder is beside the program under its own name.
+- Removed: `if [ "$mode" = --onedir ]; then` (freeze_backend, now asks for macOS), `--onefile` and the two lines after it that copied and checked `dist-engine\formvis-engine.exe` (freeze_backend.bat).
+- Not run: a Windows build.
+
+## CI: the fastest Linux mirror is measured, not guessed · _v2.17.0 (../.github/workflows/ci.yml window; e2e.yml)
+
+- Kind: build · logged 2026-12-21. The step that deleted the runner's own mirror and pinned a slow one is replaced by formcompiler's `actions/linux-packages`, which orders the mirrors by measured speed and keeps the packages and Playwright's browsers between runs. e2e.yml's own browser cache and its ffmpeg install went into that step.
+
+## Windows start: no WMI question, and a start that says where it hangs · _v2.17.0 (engine_start.py new; formvis_engine.py main, serve)
+
+- Kind: fix · logged 2026-12-21. Python 3.12's `platform` asks WMI with no time limit; on a PC whose WMI never answers, `ffmpeg_fetch.start()` (called while app/main.py is imported) held the engine and the window gave up. `engine_start.prepare()` is the first call in `main()`, before any app import. `watch_start` writes the line the main thread is at to formvis-engine.log when the start takes over 30 seconds. FormWav 2.48.5 has the same fix.
+- Not run: a Windows PC.
+
 ## Release 2.15.1 · _v2.15.1 (CHANGELOG.md; packaging/linux/ai.nodemode.formvis.metainfo.xml; version sites)
 
 - Kind: release · logged 2026-12-16. A small fix release: the FFmpeg record names ffmpeg-7.1.5-3 (the entry below). Version lines replaced, quoted exactly:

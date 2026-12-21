@@ -90,7 +90,8 @@ The window, the command line and the MCP server call the same command catalogue,
 ```sh
 ./formvis cli list                     # every command of the open window
 ./formvis cli describe adjust.apply    # what a command takes, with its parameters
-./formvis mcp                          # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
+./formvis run mcp                      # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
+./formvis run mcp --check              # its version and number of tools as one JSON line
 ```
 
 `.mcp.json` (read by Claude Code and Grok Build), `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. In the window, the terminal dock runs Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama in tabs, installs any that are missing with one click, and has a Providers tab for the language model provider in use. See [`AGENTS.md`](AGENTS.md).

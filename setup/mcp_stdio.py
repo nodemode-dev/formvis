@@ -13,6 +13,8 @@ is started (1.53.3).
                            folders that may be read but not written; a call outside them is refused here, before the engine
   ./formvis mcp --where    print the launcher's path and the config to paste into a client, then exit
   ./formvis mcp --version  print the version, then exit
+  ./formvis run mcp        the same server, in the words every Form app takes
+  ./formvis run mcp --check  print the version and the number of tools as one JSON line, then exit
 
 The server declares tools.listChanged, and tells the client (notifications/tools/list_changed) when the engine's tool count
 changes or the engine comes back."""
@@ -45,6 +47,9 @@ MENUS = {"ui_menu_list", "ui_menu_invoke"}
 _out = threading.Lock()
 _watching = False
 HEADLESS_FAILED = ""   # --headless: why the window with no screen could not start, given to the client on each tool call
+ALONE = None
+LISTS = {"initialize", "server/discover", "ping", "prompts/list", "prompts/get", "resources/list", "resources/templates/list", "tools/list"}
+_hello = ""
 
 
 def emit(text: str) -> None:
@@ -126,14 +131,49 @@ def with_list_changed(msg: dict, body: str) -> str:
     return json.dumps(answer)
 
 
-def forward(line: str) -> str | None:
+def source_answers():
+    from importlib.util import find_spec
+
+    backend = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend")
+    if not os.path.isfile(os.path.join(backend, "formvis_engine.py")) or find_spec("fastapi") is None:
+        return None
+    sys.path.insert(0, backend)
+    import formvis_engine
+
+    return formvis_engine.answers_alone(TOOLSET)
+
+
+def answer_alone(line: str, msg: dict) -> str | None:
+    if ALONE is None:
+        return None
+    if msg.get("id") is None:
+        return ""
+    if msg.get("method") not in LISTS:
+        return None
+    try:
+        return with_list_changed(msg, ALONE(line))
+    except ImportError as exc:
+        print(f"[formvis mcp] the engine's own answers are not available: {exc}", file=sys.stderr, flush=True)
+        return None
+
+
+def rejoin() -> None:
     global _session
+    _session = ""
+    if _hello:
+        forward(_hello)
+
+
+def forward(line: str) -> str | None:
+    global _session, _hello, URL
     try:
         msg = json.loads(line)
     except ValueError:
         return json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
     if not isinstance(msg, dict) or not isinstance(msg.get("params") or {}, dict):
         return json.dumps({"jsonrpc": "2.0", "id": msg.get("id") if isinstance(msg, dict) else None, "error": {"code": -32600, "message": "Invalid Request"}})
+    if msg.get("method") == "initialize":
+        _hello = line
     refused = outside_roots(msg)
     if refused:
         return json.dumps({"jsonrpc": "2.0", "id": msg.get("id"), "result": {"content": [{"type": "text", "text": refused}], "isError": True}}) if msg.get("id") is not None else None
@@ -156,10 +196,21 @@ def forward(line: str) -> str | None:
             if msg.get("id") is None:
                 return None
             return json.dumps({"jsonrpc": "2.0", "id": msg.get("id"), "result": {"content": [{"type": "text", "text": "formvis did not answer in time: it may be busy, or its window is closed. The request was dropped and will not run later. Check the formvis window, then retry."}], "isError": True}})
+        opened = packaged_url()
+        if opened and opened != URL:
+            URL = opened
+            if msg.get("method") != "initialize":
+                rejoin()
+            return forward(line)
+        alone = None if ATTACH else answer_alone(line, msg)
+        if alone is not None:
+            return alone or None
         print(f"[formvis mcp] the engine is not answering at {URL}: {exc}", file=sys.stderr, flush=True)
         if ATTACH:
             return offline(msg, version)
         if start_engine():   # 1.53.3: started here, once, then the request goes again
+            if msg.get("method") != "initialize":
+                rejoin()
             return forward(line)
         if msg.get("id") is None:
             return None
@@ -277,7 +328,7 @@ def start_engine() -> bool:
 
 
 def main() -> None:
-    global ATTACH, _changed, URL
+    global ALONE, ATTACH, _changed, URL
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     headless, args, i = False, sys.argv[1:], 0
     while i < len(args):
@@ -298,6 +349,9 @@ def main() -> None:
             command, cargs = (sys.executable, [os.path.abspath(__file__)]) if os.name == "nt" and not PORT_FILE else (launcher, ["mcp"])
             print(json.dumps({"launcher": launcher, "script": os.path.abspath(__file__), "url": URL, "claude_desktop": {"mcpServers": {"formvis": {"command": command, "args": cargs}}}}, indent=2))
             return
+        elif flag == "--check":
+            import subprocess
+            sys.exit(subprocess.call([sys.executable, os.path.join(root, "backend", "formvis_engine.py"), "run", "mcp", "--check"]))
         elif flag == "--version":
             import re
             try:
@@ -307,10 +361,12 @@ def main() -> None:
                 print("formvis unknown")
             return
         else:
-            print(f"{flag}: not an option. ./formvis mcp takes --attach, --headless, --root, --read-root, --where and --version.", file=sys.stderr)
+            print(f"{flag}: not an option. ./formvis run mcp takes --attach, --headless, --root, --read-root, --where, --check and --version.", file=sys.stderr)
             sys.exit(2)
     if PORT_FILE:
         URL = packaged_url() or URL
+    if ALONE is None and not ATTACH:
+        ALONE = source_answers()
     held = None
     if headless:
         held = start_headless()

@@ -221,6 +221,13 @@ def lookup():
     return module
 
 
+def launch() -> dict:
+    bins = json.loads((ROOT / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))["bundle"]["externalBin"]
+    sys.path.insert(0, str(ROOT / "backend"))
+    from engine_start import MCP_WORDS
+    return {"binary": next(Path(b).name for b in bins if Path(b).name.endswith("-engine")), "args": list(MCP_WORDS[0])}
+
+
 def manifest() -> str:
     """agents/manifest.json (formadaptor spec/agent-manifest.schema.json): what formvis offers agents, read from the MCP
     catalogue and its declarations, the skills folder and the extension host; only the app's name and the dock are declared here."""
@@ -231,7 +238,7 @@ def manifest() -> str:
     transports = [kind for kind, served in (("stdio", (ROOT / "setup" / "mcp_stdio.py").is_file()), ("http", any(getattr(r, "path", "") == "/mcp" for r in mcp.router.routes))) if served]
     skills = [{"name": n, "sub_skills": sorted(p.name for p in (SKILLS / n / "sub-skills").iterdir() if p.is_dir()) if (SKILLS / n / "sub-skills").is_dir() else []} for n in skill_names()]
     data = {"format": "form-agent-manifest", "version": 1, "app": APP,
-            "mcp": {"tools": tools, "read_only": [n for n in tools if mcp.DECLARED[n]["read"]], "approval_gated": [n for n in tools if mcp.DECLARED[n]["asks"]], "transports": transports},
+            "mcp": {"tools": tools, "read_only": [n for n in tools if mcp.DECLARED[n]["read"]], "approval_gated": [n for n in tools if mcp.DECLARED[n]["asks"]], "transports": transports, "launch": launch()},
             "skills": skills, "dock": DOCK, "extensions": {"host_api": formext_host.API}}
     return json.dumps(data, indent=2) + "\n"
 

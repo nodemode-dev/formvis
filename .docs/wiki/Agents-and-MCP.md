@@ -9,6 +9,8 @@ Outside agents (Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity an
 | HTTP | The engine serves `/mcp` on 127.0.0.1:8190 (or the desktop app's own port); `/mcp` checks the Origin header and answers this computer only | The window's own Chat tab, the dock's program tabs, and any client given the address |
 | stdio | `./formvis mcp` (`setup/mcp_stdio.py`) from a checkout, or the installed program with `mcp` as its first argument (`formvis mcp`, `./formvis.AppImage mcp`); it starts the engine and a window when none is running | Claude Code, Codex, Cursor, Antigravity and Grok Build after `./formvis agents install` |
 
+`run mcp` is the command every Form app takes (`./formvis run mcp`, or `formvis run mcp` for the installed program); `mcp` alone keeps working. It lists its tools with no window open, opens formvis at the first tool call that needs it, and `run mcp --check` prints the version and the number of tools as one JSON line.
+
 `./formvis mcp` takes `--headless` (a window with no screen), `--root DIR` (file tools confined to DIR, repeatable), `--read-root DIR` (read but not write) and `--attach` (never start the engine). The server declares `tools.listChanged` and sends the MCP tools list_changed notification when the engine's tool count changes.
 
 ## Connecting each client

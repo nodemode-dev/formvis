@@ -842,13 +842,14 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
 - With `--root DIR` every `path`, `output_path`, `inputs` and `out` outside DIR is refused. The `doc.*` and command methods act
   on the open window (or a headless one). With `--token TEXT`, or `FORMVIS_SERVE_TOKEN` in the environment, every request must
   carry `"token":"TEXT"` or it is refused; without one, run the session only where the engine's own address is trusted.
-- `./formvis mcp` is the same server over MCP's stdio transport. `--headless` starts a window with no screen when none is open
+- `./formvis run mcp` (or `./formvis mcp`) is the same server over MCP's stdio transport, and `./formvis run mcp --check` prints its
+  version and number of tools. It lists its tools with formvis closed and opens formvis when a tool needs it. `--headless` starts a window with no screen when none is open
   and closes it when the client goes; `--root DIR` (repeatable) confines the file tools' `path` and `output_path` to DIR, and
   `--read-root DIR` adds folders that may be read but not written; a call outside them is refused before it reaches the engine.
   The server declares `tools.listChanged` and sends `notifications/tools/list_changed` when the engine's tool count changes or
   the engine comes back.
-- The installed app has the same server without the repository: its program takes `mcp` as the first argument (`formvis mcp`,
-  or `./formvis.AppImage mcp` for the AppImage), finds the app's engine, and starts the app when none is running. `formvis agents
+- The installed app has the same server without the repository: its program takes `run mcp` (`formvis run mcp`,
+  or `./formvis.AppImage run mcp` for the AppImage), finds the app's engine, and starts the app when none is running. `formvis agents
   install` registers that program with Claude Code, Codex, Cursor and Antigravity, and Window > Agent Connect shows the same line to paste.
   The AppImage adds itself to the applications menu on its first run, with its icon and the picture file types, and says
   so once with a Remove button; Preferences > General > Add to the applications menu (AppImage) turns it off or on at any
