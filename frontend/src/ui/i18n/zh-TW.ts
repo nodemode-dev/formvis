@@ -170,4 +170,11 @@ export const zhTW: Record<string, string> = {
   'Clear existing guides': '清除現有參考線', 'Units': '單位', 'Resolution (ppi)': '解析度 (ppi)', 'Constrain proportions': '限制長寬比', 'Resample': '重新取樣',
   'Guided Comfy Task': '引導式 Comfy 工作', 'Check the FormBridge Pack': '檢查 FormBridge 套件', 'Guided Comfy tasks': '引導式 Comfy 工作', 'Task': '工作', 'Retry with another seed': '換一個種子重試', 'Random': '隨機',
   'Still tasks': '靜態影像工作', 'Video tasks': '影片工作', 'Strokes layer': '筆觸圖層',
+  'Agent Dock': '代理程式面板', 'Agent dock tour': '代理程式面板導覽', 'Show agent dock tour again': '再次顯示代理程式面板導覽',
+  'The tour starts the next time you open the agent dock.': '下次開啟代理程式面板時會開始導覽。', 'Skip': '略過', 'More looks': '更多外觀',
+  'Open pictures': '已開啟的圖片', 'Agents': '代理程式', 'Local only': '僅限本機', 'Your pictures stay on this computer': '您的圖片保留在本機',
+  'Your pictures and projects stay in the folders you choose on this computer.': '您的圖片和專案保留在您於本機選擇的資料夾中。',
+  'Resize the side panel': '調整側邊面板大小', 'Drag to resize, double-click to reset': '拖曳可調整大小，按兩下可重設',
+  'Hide the side panel': '隱藏側邊面板', 'Show the side panel': '顯示側邊面板', 'Nothing to go back to: no picture is open': '沒有可返回的內容：尚未開啟任何圖片',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': '金鑰保存在本機的加密檔案中，只有您可以讀取；此處僅顯示最後四個字元。',
 };

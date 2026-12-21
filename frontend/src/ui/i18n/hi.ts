@@ -144,4 +144,11 @@ export const hi: Record<string, string> = {
   'Right margin': 'दायाँ मार्जिन', 'Clear existing guides': 'मौजूदा गाइड साफ़ करें', 'Units': 'इकाइयाँ', 'Resolution (ppi)': 'रिज़ॉल्यूशन (ppi)', 'Constrain proportions': 'अनुपात सीमित करें', 'Resample': 'पुनः नमूना लें',
   'Guided Comfy Task': 'निर्देशित Comfy कार्य', 'Check the FormBridge Pack': 'FormBridge पैक जाँचें', 'Guided Comfy tasks': 'निर्देशित Comfy कार्य', 'Task': 'कार्य', 'Retry with another seed': 'दूसरे सीड से फिर प्रयास करें', 'Random': 'यादृच्छिक',
   'Still tasks': 'स्थिर चित्र कार्य', 'Video tasks': 'वीडियो कार्य', 'Strokes layer': 'स्ट्रोक परत',
+  'Agent Dock': 'एजेंट डॉक', 'Agent dock tour': 'एजेंट डॉक का परिचय', 'Show agent dock tour again': 'एजेंट डॉक का परिचय फिर से दिखाएँ',
+  'The tour starts the next time you open the agent dock.': 'अगली बार एजेंट डॉक खोलने पर परिचय शुरू होगा।', 'Skip': 'छोड़ें', 'More looks': 'और रूप',
+  'Open pictures': 'खुले हुए चित्र', 'Agents': 'एजेंट', 'Local only': 'केवल स्थानीय', 'Your pictures stay on this computer': 'आपके चित्र इसी कंप्यूटर पर रहते हैं',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'आपके चित्र और प्रोजेक्ट इस कंप्यूटर पर आपके चुने हुए फ़ोल्डरों में ही रहते हैं।',
+  'Resize the side panel': 'साइड पैनल का आकार बदलें', 'Drag to resize, double-click to reset': 'आकार बदलने के लिए खींचें, रीसेट करने के लिए डबल-क्लिक करें',
+  'Hide the side panel': 'साइड पैनल छिपाएँ', 'Show the side panel': 'साइड पैनल दिखाएँ', 'Nothing to go back to: no picture is open': 'वापस जाने के लिए कुछ नहीं है: कोई चित्र खुला नहीं है',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'कुंजियाँ इस कंप्यूटर पर एक एन्क्रिप्ट की गई फ़ाइल में रखी जाती हैं, जिसे केवल आप पढ़ सकते हैं; यहाँ केवल अंतिम चार वर्ण दिखाए जाते हैं।',
 };

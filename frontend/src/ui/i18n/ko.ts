@@ -179,4 +179,11 @@ export const ko: Record<string, string> = {
   'Clear existing guides': '기존 안내선 지우기', 'Units': '단위', 'Resolution (ppi)': '해상도 (ppi)', 'Constrain proportions': '비율 제한', 'Resample': '리샘플링',
   'Guided Comfy Task': '안내형 Comfy 작업', 'Check the FormBridge Pack': 'FormBridge 팩 확인', 'Guided Comfy tasks': '안내형 Comfy 작업', 'Task': '작업', 'Retry with another seed': '다른 시드로 다시 시도', 'Random': '무작위',
   'Still tasks': '정지 이미지 작업', 'Video tasks': '비디오 작업', 'Strokes layer': '스트로크 레이어',
+  'Agent Dock': '에이전트 독', 'Agent dock tour': '에이전트 독 둘러보기', 'Show agent dock tour again': '에이전트 독 둘러보기 다시 표시',
+  'The tour starts the next time you open the agent dock.': '다음에 에이전트 독을 열 때 둘러보기가 시작됩니다.', 'Skip': '건너뛰기', 'More looks': '더 많은 모양',
+  'Open pictures': '열린 이미지', 'Agents': '에이전트', 'Local only': '로컬 전용', 'Your pictures stay on this computer': '이미지는 이 컴퓨터에 보관됩니다',
+  'Your pictures and projects stay in the folders you choose on this computer.': '이미지와 프로젝트는 이 컴퓨터에서 선택한 폴더에 보관됩니다.',
+  'Resize the side panel': '사이드 패널 크기 조정', 'Drag to resize, double-click to reset': '드래그하여 크기 조정, 더블 클릭하여 초기화',
+  'Hide the side panel': '사이드 패널 숨기기', 'Show the side panel': '사이드 패널 표시', 'Nothing to go back to: no picture is open': '돌아갈 곳이 없습니다: 열린 이미지가 없습니다',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': '키는 이 컴퓨터에서 본인만 읽을 수 있는 암호화된 파일에 보관되며, 여기에는 마지막 네 글자만 표시됩니다.',
 };

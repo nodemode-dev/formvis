@@ -171,4 +171,11 @@ export const ru: Record<string, string> = {
   'Clear existing guides': 'Удалить существующие направляющие', 'Units': 'Единицы', 'Resolution (ppi)': 'Разрешение (ppi)', 'Constrain proportions': 'Сохранять пропорции', 'Resample': 'Ресамплинг',
   'Guided Comfy Task': 'Пошаговая задача Comfy', 'Check the FormBridge Pack': 'Проверить пакет FormBridge', 'Guided Comfy tasks': 'Пошаговые задачи Comfy', 'Task': 'Задача', 'Retry with another seed': 'Повторить с другим сидом', 'Random': 'Случайно',
   'Still tasks': 'Задачи для изображений', 'Video tasks': 'Задачи для видео', 'Strokes layer': 'Слой штрихов',
+  'Agent Dock': 'Док агентов', 'Agent dock tour': 'Обзор дока агентов', 'Show agent dock tour again': 'Показать обзор дока агентов ещё раз',
+  'The tour starts the next time you open the agent dock.': 'Обзор начнётся, когда вы в следующий раз откроете док агентов.', 'Skip': 'Пропустить', 'More looks': 'Другие темы',
+  'Open pictures': 'Открытые изображения', 'Agents': 'Агенты', 'Local only': 'Только локально', 'Your pictures stay on this computer': 'Ваши изображения остаются на этом компьютере',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Ваши изображения и проекты остаются в папках, которые вы выбираете на этом компьютере.',
+  'Resize the side panel': 'Изменить размер боковой панели', 'Drag to resize, double-click to reset': 'Перетащите, чтобы изменить размер, дважды щёлкните, чтобы сбросить',
+  'Hide the side panel': 'Скрыть боковую панель', 'Show the side panel': 'Показать боковую панель', 'Nothing to go back to: no picture is open': 'Вернуться некуда: нет открытых изображений',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Ключи хранятся на этом компьютере в зашифрованном файле, который можете прочитать только вы; здесь показаны только последние четыре символа.',
 };

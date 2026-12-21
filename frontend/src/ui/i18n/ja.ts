@@ -170,4 +170,11 @@ export const ja: Record<string, string> = {
   'Clear existing guides': '既存のガイドを消去', 'Units': '単位', 'Resolution (ppi)': '解像度 (ppi)', 'Constrain proportions': '縦横比を固定', 'Resample': '再サンプル',
   'Guided Comfy Task': 'ガイド付き Comfy タスク', 'Check the FormBridge Pack': 'FormBridge パックを確認', 'Guided Comfy tasks': 'ガイド付き Comfy タスク', 'Task': 'タスク', 'Retry with another seed': '別のシードで再試行', 'Random': 'ランダム',
   'Still tasks': '静止画タスク', 'Video tasks': 'ビデオタスク', 'Strokes layer': 'ストロークレイヤー',
+  'Agent Dock': 'エージェントドック', 'Agent dock tour': 'エージェントドックのツアー', 'Show agent dock tour again': 'エージェントドックのツアーをもう一度表示',
+  'The tour starts the next time you open the agent dock.': '次にエージェントドックを開いたときにツアーが始まります。', 'Skip': 'スキップ', 'More looks': 'その他の外観',
+  'Open pictures': '開いている画像', 'Agents': 'エージェント', 'Local only': 'ローカルのみ', 'Your pictures stay on this computer': '画像はこのコンピューターに保存されます',
+  'Your pictures and projects stay in the folders you choose on this computer.': '画像とプロジェクトは、このコンピューターで選んだフォルダーに保存されます。',
+  'Resize the side panel': 'サイドパネルのサイズを変更', 'Drag to resize, double-click to reset': 'ドラッグでサイズ変更、ダブルクリックでリセット',
+  'Hide the side panel': 'サイドパネルを隠す', 'Show the side panel': 'サイドパネルを表示', 'Nothing to go back to: no picture is open': '戻る先がありません: 開いている画像がありません',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'キーは、このコンピューター上の自分だけが読める暗号化ファイルに保管されます。ここには最後の 4 文字だけが表示されます。',
 };

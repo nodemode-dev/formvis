@@ -2,6 +2,10 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The new strings in every language · _v2.17.0 (ui/i18n/*.ts, the 27 full tables)
+
+- Kind: fix · logged 2026-12-21. Seventeen strings of this version (Home's panel, the dock tour, More looks, the note for the sealed key file) stood in English in every language, and `Skip` replaced the translated `Close the guide` on the tour's card. Each full table has them at its end; es-MX and fr-CA take them from es and fr. Written without a native reader.
+
 ## Home's side panel resizes and folds away · _v2.17.0 (ui/home.ts constructor, sidePanel, paintOpen, sync, NAV_MIN, NAV_MAX, NAV_DEFAULT, NAV_COLLAPSE; styles/shell.css .cv-home*, .cv-home-resizer, .cv-home-nav-hide, .cv-home-nav-show, .cv-home-backrow; ui/icons.ts cloudOff)
 
 - Kind: feature · logged 2026-12-21. FormDeck's arrangement: brand in two lines, pages, open pictures, Create, Agents, and at the foot Help, Local only and Preferences. The seam runs 180 to 420 px, hides the panel below 120, resets to 232 on a double-click and takes the arrow keys, Home, End and Enter. `formvis.homeNav` and `formvis.homeNavHidden` are read in the constructor, before Home shows, and written when a drag or a key ends; window_origin.py keeps them across ports.

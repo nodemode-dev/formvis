@@ -170,4 +170,11 @@ export const vi: Record<string, string> = {
   'Clear existing guides': 'Xóa đường dẫn hướng hiện có', 'Units': 'Đơn vị', 'Resolution (ppi)': 'Độ phân giải (ppi)', 'Constrain proportions': 'Ràng buộc tỷ lệ', 'Resample': 'Lấy mẫu lại',
   'Guided Comfy Task': 'Tác vụ Comfy có hướng dẫn', 'Check the FormBridge Pack': 'Kiểm tra gói FormBridge', 'Guided Comfy tasks': 'Các tác vụ Comfy có hướng dẫn', 'Task': 'Tác vụ', 'Retry with another seed': 'Thử lại với seed khác', 'Random': 'Ngẫu nhiên',
   'Still tasks': 'Tác vụ ảnh tĩnh', 'Video tasks': 'Tác vụ video', 'Strokes layer': 'Lớp nét vẽ',
+  'Agent Dock': 'Dock tác nhân', 'Agent dock tour': 'Giới thiệu dock tác nhân', 'Show agent dock tour again': 'Hiện lại phần giới thiệu dock tác nhân',
+  'The tour starts the next time you open the agent dock.': 'Phần giới thiệu sẽ bắt đầu vào lần tới bạn mở dock tác nhân.', 'Skip': 'Bỏ qua', 'More looks': 'Giao diện khác',
+  'Open pictures': 'Ảnh đang mở', 'Agents': 'Tác nhân', 'Local only': 'Chỉ trên máy', 'Your pictures stay on this computer': 'Ảnh của bạn được giữ trên máy tính này',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Ảnh và dự án của bạn được giữ trong các thư mục bạn chọn trên máy tính này.',
+  'Resize the side panel': 'Đổi kích thước bảng bên', 'Drag to resize, double-click to reset': 'Kéo để đổi kích thước, nhấp đúp để đặt lại',
+  'Hide the side panel': 'Ẩn bảng bên', 'Show the side panel': 'Hiện bảng bên', 'Nothing to go back to: no picture is open': 'Không có gì để quay lại: chưa mở ảnh nào',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Khóa được lưu trong một tệp mã hóa trên máy tính này mà chỉ bạn đọc được; ở đây chỉ hiện bốn ký tự cuối.',
 };

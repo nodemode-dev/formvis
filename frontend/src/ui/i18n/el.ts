@@ -165,4 +165,11 @@ export const el: Record<string, string> = {
   'Resample': 'Επαναδειγματοληψία',
   'Guided Comfy Task': 'Καθοδηγούμενη εργασία Comfy', 'Check the FormBridge Pack': 'Έλεγχος του πακέτου FormBridge', 'Guided Comfy tasks': 'Καθοδηγούμενες εργασίες Comfy', 'Task': 'Εργασία', 'Retry with another seed': 'Επανάληψη με άλλο seed', 'Random': 'Τυχαίο',
   'Still tasks': 'Εργασίες εικόνας', 'Video tasks': 'Εργασίες βίντεο', 'Strokes layer': 'Επίπεδο πινελιών',
+  'Agent Dock': 'Πλαίσιο πρακτόρων', 'Agent dock tour': 'Ξενάγηση στο πλαίσιο πρακτόρων', 'Show agent dock tour again': 'Εμφάνιση ξανά της ξενάγησης στο πλαίσιο πρακτόρων',
+  'The tour starts the next time you open the agent dock.': 'Η ξενάγηση ξεκινά την επόμενη φορά που θα ανοίξετε το πλαίσιο πρακτόρων.', 'Skip': 'Παράλειψη', 'More looks': 'Περισσότερες εμφανίσεις',
+  'Open pictures': 'Ανοιχτές εικόνες', 'Agents': 'Πράκτορες', 'Local only': 'Μόνο τοπικά', 'Your pictures stay on this computer': 'Οι εικόνες σας μένουν σε αυτόν τον υπολογιστή',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Οι εικόνες και τα έργα σας μένουν στους φακέλους που επιλέγετε σε αυτόν τον υπολογιστή.',
+  'Resize the side panel': 'Αλλαγή μεγέθους του πλαϊνού πλαισίου', 'Drag to resize, double-click to reset': 'Σύρετε για αλλαγή μεγέθους, διπλό κλικ για επαναφορά',
+  'Hide the side panel': 'Απόκρυψη του πλαϊνού πλαισίου', 'Show the side panel': 'Εμφάνιση του πλαϊνού πλαισίου', 'Nothing to go back to: no picture is open': 'Δεν υπάρχει κάτι για επιστροφή: καμία εικόνα δεν είναι ανοιχτή',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Τα κλειδιά φυλάσσονται σε κρυπτογραφημένο αρχείο σε αυτόν τον υπολογιστή που μόνο εσείς μπορείτε να διαβάσετε· εδώ εμφανίζονται μόνο οι τέσσερις τελευταίοι χαρακτήρες.',
 };

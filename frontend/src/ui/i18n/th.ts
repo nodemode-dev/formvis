@@ -170,4 +170,11 @@ export const th: Record<string, string> = {
   'Clear existing guides': 'ล้างเส้นไกด์ที่มีอยู่', 'Units': 'หน่วย', 'Resolution (ppi)': 'ความละเอียด (ppi)', 'Constrain proportions': 'จำกัดสัดส่วน', 'Resample': 'สุ่มตัวอย่างใหม่',
   'Guided Comfy Task': 'งาน Comfy แบบนำทาง', 'Check the FormBridge Pack': 'ตรวจสอบแพ็ก FormBridge', 'Guided Comfy tasks': 'งาน Comfy แบบนำทาง', 'Task': 'งาน', 'Retry with another seed': 'ลองอีกครั้งด้วยซีดอื่น', 'Random': 'สุ่ม',
   'Still tasks': 'งานภาพนิ่ง', 'Video tasks': 'งานวิดีโอ', 'Strokes layer': 'เลเยอร์เส้นพู่กัน',
+  'Agent Dock': 'ด็อกเอเจนต์', 'Agent dock tour': 'ทัวร์แนะนำด็อกเอเจนต์', 'Show agent dock tour again': 'แสดงทัวร์แนะนำด็อกเอเจนต์อีกครั้ง',
+  'The tour starts the next time you open the agent dock.': 'ทัวร์จะเริ่มเมื่อคุณเปิดด็อกเอเจนต์ครั้งถัดไป', 'Skip': 'ข้าม', 'More looks': 'รูปลักษณ์เพิ่มเติม',
+  'Open pictures': 'รูปภาพที่เปิดอยู่', 'Agents': 'เอเจนต์', 'Local only': 'เฉพาะในเครื่อง', 'Your pictures stay on this computer': 'รูปภาพของคุณอยู่ในคอมพิวเตอร์เครื่องนี้',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'รูปภาพและโปรเจ็กต์ของคุณอยู่ในโฟลเดอร์ที่คุณเลือกในคอมพิวเตอร์เครื่องนี้',
+  'Resize the side panel': 'ปรับขนาดแผงด้านข้าง', 'Drag to resize, double-click to reset': 'ลากเพื่อปรับขนาด ดับเบิลคลิกเพื่อรีเซ็ต',
+  'Hide the side panel': 'ซ่อนแผงด้านข้าง', 'Show the side panel': 'แสดงแผงด้านข้าง', 'Nothing to go back to: no picture is open': 'ไม่มีหน้าให้กลับไป: ไม่มีรูปภาพที่เปิดอยู่',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'คีย์ถูกเก็บในไฟล์ที่เข้ารหัสในคอมพิวเตอร์เครื่องนี้ซึ่งมีแต่คุณเท่านั้นที่อ่านได้ ที่นี่แสดงเฉพาะอักขระสี่ตัวสุดท้าย',
 };

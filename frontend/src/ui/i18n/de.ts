@@ -165,4 +165,11 @@ export const de: Record<string, string> = {
   'Resample': 'Neu berechnen',
   'Guided Comfy Task': 'Geführte Comfy-Aufgabe', 'Check the FormBridge Pack': 'FormBridge-Paket prüfen', 'Guided Comfy tasks': 'Geführte Comfy-Aufgaben', 'Task': 'Aufgabe', 'Retry with another seed': 'Mit anderem Seed erneut versuchen', 'Random': 'Zufällig',
   'Still tasks': 'Bildaufgaben', 'Video tasks': 'Videoaufgaben', 'Strokes layer': 'Strichebene',
+  'Agent Dock': 'Agent-Dock', 'Agent dock tour': 'Rundgang durch das Agent-Dock', 'Show agent dock tour again': 'Rundgang durch das Agent-Dock erneut zeigen',
+  'The tour starts the next time you open the agent dock.': 'Der Rundgang beginnt, wenn Sie das Agent-Dock das nächste Mal öffnen.', 'Skip': 'Überspringen', 'More looks': 'Weitere Designs',
+  'Open pictures': 'Geöffnete Bilder', 'Agents': 'Agenten', 'Local only': 'Nur lokal', 'Your pictures stay on this computer': 'Ihre Bilder bleiben auf diesem Computer',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Ihre Bilder und Projekte bleiben in den Ordnern, die Sie auf diesem Computer wählen.',
+  'Resize the side panel': 'Breite der Seitenleiste ändern', 'Drag to resize, double-click to reset': 'Zum Ändern der Größe ziehen, zum Zurücksetzen doppelklicken',
+  'Hide the side panel': 'Seitenleiste ausblenden', 'Show the side panel': 'Seitenleiste einblenden', 'Nothing to go back to: no picture is open': 'Zurück geht es erst, wenn ein Bild geöffnet ist',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Schlüssel liegen in einer verschlüsselten Datei auf diesem Computer, die nur Sie lesen können; hier werden nur die letzten vier Zeichen angezeigt.',
 };

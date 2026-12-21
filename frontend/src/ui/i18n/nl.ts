@@ -165,4 +165,11 @@ export const nl: Record<string, string> = {
   'Resample': 'Opnieuw samplen',
   'Guided Comfy Task': 'Begeleide Comfy-taak', 'Check the FormBridge Pack': 'FormBridge-pakket controleren', 'Guided Comfy tasks': 'Begeleide Comfy-taken', 'Task': 'Taak', 'Retry with another seed': 'Opnieuw met een andere seed', 'Random': 'Willekeurig',
   'Still tasks': 'Taken voor stilstaande beelden', 'Video tasks': 'Videotaken', 'Strokes layer': 'Streeklaag',
+  'Agent Dock': 'Agentdock', 'Agent dock tour': 'Rondleiding door het agentdock', 'Show agent dock tour again': 'Rondleiding door het agentdock opnieuw tonen',
+  'The tour starts the next time you open the agent dock.': 'De rondleiding begint bij de volgende keer dat het agentdock opengaat.', 'Skip': 'Overslaan', 'More looks': 'Meer stijlen',
+  'Open pictures': 'Geopende afbeeldingen', 'Agents': 'Agenten', 'Local only': 'Alleen lokaal', 'Your pictures stay on this computer': 'Uw afbeeldingen blijven op deze computer',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Uw afbeeldingen en projecten blijven in de mappen die u op deze computer kiest.',
+  'Resize the side panel': 'Breedte van het zijpaneel wijzigen', 'Drag to resize, double-click to reset': 'Sleep om de grootte te wijzigen, dubbelklik om te herstellen',
+  'Hide the side panel': 'Zijpaneel verbergen', 'Show the side panel': 'Zijpaneel tonen', 'Nothing to go back to: no picture is open': 'Niets om naar terug te gaan: er is geen afbeelding geopend',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Sleutels staan in een versleuteld bestand op deze computer dat alleen u kunt lezen; hier staan alleen de laatste vier tekens.',
 };

@@ -171,4 +171,11 @@ export const uk: Record<string, string> = {
   'Clear existing guides': 'Видалити наявні напрямні', 'Units': 'Одиниці', 'Resolution (ppi)': 'Роздільна здатність (ppi)', 'Constrain proportions': 'Зберігати пропорції', 'Resample': 'Передискретизація',
   'Guided Comfy Task': 'Покрокове завдання Comfy', 'Check the FormBridge Pack': 'Перевірити пакет FormBridge', 'Guided Comfy tasks': 'Покрокові завдання Comfy', 'Task': 'Завдання', 'Retry with another seed': 'Повторити з іншим сідом', 'Random': 'Випадково',
   'Still tasks': 'Завдання для зображень', 'Video tasks': 'Завдання для відео', 'Strokes layer': 'Шар штрихів',
+  'Agent Dock': 'Док агентів', 'Agent dock tour': 'Огляд дока агентів', 'Show agent dock tour again': 'Показати огляд дока агентів ще раз',
+  'The tour starts the next time you open the agent dock.': 'Огляд почнеться, коли ви наступного разу відкриєте док агентів.', 'Skip': 'Пропустити', 'More looks': 'Інші теми',
+  'Open pictures': 'Відкриті зображення', 'Agents': 'Агенти', 'Local only': 'Лише локально', 'Your pictures stay on this computer': 'Ваші зображення залишаються на цьому комп’ютері',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Ваші зображення та проєкти залишаються в папках, які ви обираєте на цьому комп’ютері.',
+  'Resize the side panel': 'Змінити розмір бічної панелі', 'Drag to resize, double-click to reset': 'Перетягніть, щоб змінити розмір, двічі клацніть, щоб скинути',
+  'Hide the side panel': 'Сховати бічну панель', 'Show the side panel': 'Показати бічну панель', 'Nothing to go back to: no picture is open': 'Нікуди повертатися: немає відкритих зображень',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Ключі зберігаються на цьому комп’ютері в зашифрованому файлі, який можете прочитати лише ви; тут показано лише останні чотири символи.',
 };

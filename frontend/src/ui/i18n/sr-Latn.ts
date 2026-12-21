@@ -165,4 +165,11 @@ export const srLatn: Record<string, string> = {
   'Resample': 'Ponovo uzorkuj',
   'Guided Comfy Task': 'Vođeni Comfy zadatak', 'Check the FormBridge Pack': 'Proveri FormBridge paket', 'Guided Comfy tasks': 'Vođeni Comfy zadaci', 'Task': 'Zadatak', 'Retry with another seed': 'Pokušaj ponovo sa drugim seedom', 'Random': 'Nasumično',
   'Still tasks': 'Zadaci za statične slike', 'Video tasks': 'Video zadaci', 'Strokes layer': 'Sloj poteza',
+  'Agent Dock': 'Dok agenata', 'Agent dock tour': 'Vodič kroz dok agenata', 'Show agent dock tour again': 'Ponovo prikaži vodič kroz dok agenata',
+  'The tour starts the next time you open the agent dock.': 'Vodič počinje kada sledeći put otvorite dok agenata.', 'Skip': 'Preskoči', 'More looks': 'Još izgleda',
+  'Open pictures': 'Otvorene slike', 'Agents': 'Agenti', 'Local only': 'Samo lokalno', 'Your pictures stay on this computer': 'Vaše slike ostaju na ovom računaru',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Vaše slike i projekti ostaju u fasciklama koje izaberete na ovom računaru.',
+  'Resize the side panel': 'Promeni veličinu bočnog panela', 'Drag to resize, double-click to reset': 'Prevucite da promenite veličinu, dvaput kliknite za vraćanje',
+  'Hide the side panel': 'Sakrij bočni panel', 'Show the side panel': 'Prikaži bočni panel', 'Nothing to go back to: no picture is open': 'Nema na šta da se vratite: nijedna slika nije otvorena',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Ključevi se čuvaju u šifrovanoj datoteci na ovom računaru koju samo vi možete da pročitate; ovde se vide samo poslednja četiri znaka.',
 };

@@ -171,4 +171,11 @@ export const hu: Record<string, string> = {
   'Clear existing guides': 'Meglévő segédvonalak törlése', 'Units': 'Mértékegységek', 'Resolution (ppi)': 'Felbontás (ppi)', 'Constrain proportions': 'Arányok megtartása', 'Resample': 'Újramintavételezés',
   'Guided Comfy Task': 'Vezetett Comfy-feladat', 'Check the FormBridge Pack': 'A FormBridge-csomag ellenőrzése', 'Guided Comfy tasks': 'Vezetett Comfy-feladatok', 'Task': 'Feladat', 'Retry with another seed': 'Újra másik maggal', 'Random': 'Véletlen',
   'Still tasks': 'Állóképes feladatok', 'Video tasks': 'Videós feladatok', 'Strokes layer': 'Vonásréteg',
+  'Agent Dock': 'Ügynökdokk', 'Agent dock tour': 'Az ügynökdokk bemutatója', 'Show agent dock tour again': 'Az ügynökdokk bemutatójának megjelenítése újra',
+  'The tour starts the next time you open the agent dock.': 'A bemutató akkor indul, amikor legközelebb megnyitja az ügynökdokkot.', 'Skip': 'Kihagyás', 'More looks': 'További megjelenések',
+  'Open pictures': 'Megnyitott képek', 'Agents': 'Ügynökök', 'Local only': 'Csak helyben', 'Your pictures stay on this computer': 'A képei ezen a számítógépen maradnak',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'A képei és projektjei azokban a mappákban maradnak, amelyeket ezen a számítógépen választ.',
+  'Resize the side panel': 'Az oldalsó panel átméretezése', 'Drag to resize, double-click to reset': 'Húzással átméretezhető, dupla kattintással visszaállítható',
+  'Hide the side panel': 'Az oldalsó panel elrejtése', 'Show the side panel': 'Az oldalsó panel megjelenítése', 'Nothing to go back to: no picture is open': 'Nincs mihez visszatérni: egyetlen kép sincs megnyitva',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'A kulcsok ezen a számítógépen egy titkosított fájlban vannak, amelyet csak Ön olvashat; itt csak az utolsó négy karakter látszik.',
 };

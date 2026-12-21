@@ -165,4 +165,11 @@ export const fi: Record<string, string> = {
   'Resample': 'Uudelleennäytteistä',
   'Guided Comfy Task': 'Ohjattu Comfy-tehtävä', 'Check the FormBridge Pack': 'Tarkista FormBridge-paketti', 'Guided Comfy tasks': 'Ohjatut Comfy-tehtävät', 'Task': 'Tehtävä', 'Retry with another seed': 'Yritä uudelleen toisella siemenellä', 'Random': 'Satunnainen',
   'Still tasks': 'Kuvatehtävät', 'Video tasks': 'Videotehtävät', 'Strokes layer': 'Vetotaso',
+  'Agent Dock': 'Agenttitelakka', 'Agent dock tour': 'Agenttitelakan esittely', 'Show agent dock tour again': 'Näytä agenttitelakan esittely uudelleen',
+  'The tour starts the next time you open the agent dock.': 'Esittely alkaa, kun avaat agenttitelakan seuraavan kerran.', 'Skip': 'Ohita', 'More looks': 'Lisää ulkoasuja',
+  'Open pictures': 'Avoimet kuvat', 'Agents': 'Agentit', 'Local only': 'Vain paikallinen', 'Your pictures stay on this computer': 'Kuvasi pysyvät tällä tietokoneella',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Kuvasi ja projektisi pysyvät kansioissa, jotka valitset tällä tietokoneella.',
+  'Resize the side panel': 'Muuta sivupaneelin kokoa', 'Drag to resize, double-click to reset': 'Muuta kokoa vetämällä, palauta kaksoisnapsauttamalla',
+  'Hide the side panel': 'Piilota sivupaneeli', 'Show the side panel': 'Näytä sivupaneeli', 'Nothing to go back to: no picture is open': 'Ei mitään, mihin palata: yhtään kuvaa ei ole avoinna',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Avaimet säilytetään tällä tietokoneella salatussa tiedostossa, jonka vain sinä voit lukea; tässä näkyvät vain neljä viimeistä merkkiä.',
 };
