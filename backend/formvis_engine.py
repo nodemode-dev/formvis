@@ -157,6 +157,14 @@ def sweep_stale_unpacks() -> None:
     threading.Thread(target=run, name="formvis-unpack-sweep", daemon=True).start()
 
 
+def own_image() -> Path | None:
+    """The AppImage this engine runs from: an app opened from inside the mount would lose its files when this engine leaves."""
+    kept, inside = os.environ.get("APPIMAGE", ""), os.environ.get("APPDIR", "")
+    if not kept or not inside or not os.path.isfile(kept):
+        return None
+    return Path(kept) if os.path.realpath(inside) in map(str, Path(sys.executable).resolve().parents) else None
+
+
 def run_mcp(argv: list[str]) -> int:
     """`mcp` (1.90.9): the MCP stdio server of the packaged app, which the desktop binary starts when its first argument is
     `mcp` (the AppImage or the app bundle's binary, as an agent's configuration names it). It is setup/mcp_stdio.py, packed as
@@ -166,7 +174,7 @@ def run_mcp(argv: list[str]) -> int:
     from app.core import config, runtime, startup
     argv = runtime.apply_switches(argv)
     if getattr(sys, "frozen", False) and not os.environ.get("FORMVIS_LAUNCHER"):
-        beside = startup.app_beside(Path(sys.executable))
+        beside = own_image() or startup.app_beside(Path(sys.executable))
         if beside is not None:
             os.environ["FORMVIS_LAUNCHER"] = str(beside)
     if "--version" in argv:

@@ -6,7 +6,7 @@ Living log for the engine service side, _v0.1.0. Read the map and the TOC first;
 
 - Kind: feature · logged 2026-12-21. The family's command is `[program] run mcp`; `mcp` and `--mcp` keep working. Before, a client that only listed the tools started the whole app and waited for its engine; now `initialize`, the lists, `prompts/get` and `ping` are answered inside the process from the same `/mcp` route (`engine_mcp.Session.ask_inside`), and the app is started at the first message that needs it.
 - `mcp_stdio.py` keeps all it did (`--attach`, `--headless`, `--root`, `--read-root`, `--where`, the core tool set, listChanged). When an engine appears after a client was answered alone, `rejoin` sends the client's own initialize to it first, so the client keeps its name in the consent question. A port that changed is read again from engine.port.
-- The packaged engine started directly (FormPortal, FormMCP) finds the app beside it with `startup.app_beside` when FORMVIS_LAUNCHER is not set.
+- The packaged engine started directly (FormPortal, FormMCP) finds the app beside it with `startup.app_beside` when FORMVIS_LAUNCHER is not set. Inside an AppImage's mount it opens the AppImage itself (`own_image`): a window opened from inside the mount loses its files when the MCP server leaves and the mount goes with it.
 - `./formvis mcp` runs in the engine's venv when there is one, so it can answer alone; without FastAPI it starts the engine as before.
 - Removed: `if len(sys.argv) > 1 and sys.argv[1] == "mcp":` (formvis_engine.py main), `  mcp) exec python3 "$here/setup/mcp_stdio.py" "$@" ;;` (formvis).
 - Verified: `mcp_smoke.py` with `run mcp`, `mcp` and `--mcp`, 143 tools each, as the manifest; `run mcp --check` printed 143.
