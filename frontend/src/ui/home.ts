@@ -1,5 +1,6 @@
 import type { Engine } from '../engine';
-import { el, setClass, setDisabled, setHidden, setText, swapMedia } from './dom';
+import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, swapMedia } from './dom';
+import { toast } from './toast';
 import { brandMark } from './brand';
 import { HomeFiles } from './home-files';
 import { icon } from './icons';
@@ -46,14 +47,22 @@ export class HomeScreen {
     const demos = DEMOS.map((d) => `<button class="cv-home-demo" type="button" data-demo-open="${d.id}" aria-busy="false"><span class="cv-home-demo-pic"><img data-src="${demoCover(d)}" alt="" width="320" height="180" decoding="async" draggable="false"></span><span class="cv-home-demo-title">${d.title}</span><span>${d.blurb}</span></button>`).join('');
     const sizes = PRESETS.map((p, i) => `<button class="cv-home-size" type="button" data-size="${i}"><span class="cv-home-size-box"><span style="aspect-ratio: ${p.w} / ${p.h}"></span></span><span class="cv-home-size-name">${p.name}</span><span class="cv-home-size-meta">${p.w} x ${p.h} px${p.ppi !== 72 ? ` · ${p.ppi} ppi` : ''}</span></button>`).join('');
     this.root.innerHTML = `<nav class="cv-home-nav" aria-label="Home">
-      <div class="cv-home-brand">${brandMark(26)}formvis <span translate="no">by nodemode.ai</span></div>
+      <div class="cv-home-brand">${brandMark(26)}<span class="cv-home-brand-text" translate="no"><b>formvis</b><span>by nodemode.ai</span></span></div>
       ${navItem('start', 'image', 'Start')}${navItem('recent', 'history', 'Recent')}${navItem('projects', 'folder', 'Projects')}${navItem('outputs', 'download', 'Outputs')}
+      <div class="cv-home-open" hidden><div class="cv-home-nav-sep"></div><div class="cv-home-nav-title">Open pictures</div><div class="cv-home-open-list"></div></div>
       <div class="cv-home-nav-sep"></div>
       <div class="cv-home-nav-title">Create</div>
       ${cmdItem('new', 'newFile', 'New document')}${cmdItem('open', 'folderOpen', 'Open')}${cmdItem('generate-image', 'generate', 'Generate image')}
-      <div class="cv-home-nav-foot"><button class="cv-home-nav-item cv-home-back" type="button" data-back hidden>${icon('chevronLeft', 16)}<span>Back to Canvas</span></button>${cmdItem('settings', 'settings', 'Preferences')}${cmdItem('help', 'info', 'Help')}</div>
+      <div class="cv-home-nav-sep"></div>
+      <div class="cv-home-nav-title">Agents</div>
+      <button class="cv-home-nav-item cv-home-nav-agents" type="button" data-cmd="agent.connect.open">${icon('agent', 16)}<span>Claude Code, Codex, Cursor, Antigravity, Grok Build</span></button>
+      <div class="cv-home-nav-foot">${cmdItem('help', 'info', 'Help')}<button class="cv-home-nav-item" type="button" data-local title="Your pictures stay on this computer">${icon('cloudOff', 16)}<span>Local only</span></button><button class="cv-home-nav-item" type="button" data-cmd="settings" data-prefs-open aria-haspopup="dialog" aria-expanded="false">${icon('settings', 16)}<span>Preferences</span></button></div>
     </nav>
+    <div class="cv-home-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0" aria-valuemin="180" aria-valuemax="420" aria-valuenow="232" title="Drag to resize, double-click to reset"></div>
+    <button class="cv-home-nav-hide" type="button" title="Hide the side panel" aria-label="Hide the side panel">${icon('chevronLeft', 14)}</button>
+    <button class="cv-home-nav-show" type="button" title="Show the side panel" aria-label="Show the side panel">${icon('chevronRight', 14)}</button>
     <div class="cv-home-main">
+      <div class="cv-home-backrow"><button class="cv-btn cv-btn-ghost cv-home-back" type="button" data-back disabled>${icon('chevronLeft', 14)}<span>Back to Canvas</span></button></div>
       <div class="cv-home-narrow">${navItem('start', 'image', 'Start')}${navItem('recent', 'history', 'Recent')}${navItem('projects', 'folder', 'Projects')}${navItem('outputs', 'download', 'Outputs')}</div>
       <div class="cv-home-page" data-page="start">
         <div class="cv-home-head"><div><h1 class="cv-home-title"></h1><p class="cv-home-sub">Open a picture or a project, or start a new document.</p></div></div>
@@ -68,8 +77,8 @@ export class HomeScreen {
             <button class="cv-home-action is-ghost" type="button" data-cmd="generate-image">${icon('generate', 16)}<span class="cv-home-label">Generate an image</span></button>
           </div>
         </div>
-        <section class="cv-home-section" data-home-section="demos"><div class="cv-home-section-head"><h2 class="cv-home-section-title">Demos</h2><span class="cv-home-note">Each opens as new, unsaved documents. Nothing of yours is changed.</span></div><div class="cv-home-demos">${demos}</div></section>
         <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">Recent</h2><button class="cv-btn cv-btn-ghost" type="button" data-v="recent">See all</button></div><div class="cv-home-slot" data-slot="start"></div></section>
+        <section class="cv-home-section" data-home-section="demos"><div class="cv-home-section-head"><h2 class="cv-home-section-title">Demos</h2><span class="cv-home-note">Each opens as new, unsaved documents. Nothing of yours is changed.</span></div><div class="cv-home-demos">${demos}</div></section>
         <section class="cv-home-section"><div class="cv-home-section-head"><h2 class="cv-home-section-title">New document</h2><button class="cv-btn cv-btn-ghost" type="button" data-cmd="new">More sizes...</button></div><div class="cv-home-sizes">${sizes}</div></section>
       </div>
       <div class="cv-home-page" data-page="recent" hidden><div class="cv-home-head"><div><h1 class="cv-home-title">Recent</h1><p class="cv-home-sub">Projects and pictures you opened or saved, newest first.</p></div></div><div class="cv-home-slot" data-slot="recent"></div></div>
@@ -87,6 +96,9 @@ export class HomeScreen {
     this.root.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (t.closest('[data-back]')) { this.forced = false; this.sync(); return; }
+      if (t.closest('[data-local]')) { toast('Your pictures and projects stay in the folders you choose on this computer.', 'info'); return; }
+      const doc = (t.closest('[data-doc]') as HTMLElement | null)?.dataset.doc;
+      if (doc) { this.forced = false; this.d.engine.switchTo(doc); this.sync(); return; }
       const v =(t.closest('[data-v]') as HTMLElement | null)?.dataset.v as Page | undefined;
       if (v) { this.show(v); return; }
       if (t.closest('[data-cmd]')) return;   // the window's own button[data-cmd] handler runs the command
@@ -99,8 +111,76 @@ export class HomeScreen {
     host.appendChild(this.root);
     d.engine.on('projects', () => this.sync());
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.forced && this.building === null && d.engine.projects.length) { this.forced = false; this.sync(); } });
+    this.sidePanel();
     this.paint();
     this.sync();
+  }
+
+  private sidePanel(): void {
+    const root = this.root, bar = q(root, '.cv-home-resizer'), nav = q(root, '.cv-home-nav');
+    let width = NAV_DEFAULT;
+    const paint = (w: number): void => {
+      width = Math.round(Math.max(NAV_MIN, Math.min(NAV_MAX, w)));
+      setStyleVar(root, '--cv-home-nav-w', `${width}px`);
+      if (bar.getAttribute('aria-valuenow') !== String(width)) bar.setAttribute('aria-valuenow', String(width));
+    };
+    const save = (): void => {
+      try {
+        localStorage.setItem('formvis.homeNav', `${width}px`);
+        localStorage.setItem('formvis.homeNavHidden', root.classList.contains('is-nav-hidden') ? '1' : '0');
+      } catch { return; }
+    };
+    const hide = (on: boolean): void => { setClass(root, 'is-nav-hidden', on); save(); };
+    try {
+      const kept = parseFloat(localStorage.getItem('formvis.homeNav') ?? '');
+      if (Number.isFinite(kept)) paint(kept);
+      setClass(root, 'is-nav-hidden', localStorage.getItem('formvis.homeNavHidden') === '1');
+    } catch { paint(NAV_DEFAULT); }
+    const hideBtn = q(root, '.cv-home-nav-hide'), showBtn = q(root, '.cv-home-nav-show');
+    hideBtn.addEventListener('click', () => { hide(true); showBtn.focus({ preventScroll: true }); });
+    showBtn.addEventListener('click', () => { hide(false); hideBtn.focus({ preventScroll: true }); });
+    bar.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, start = nav.getBoundingClientRect().width || width;
+      setClass(bar, 'is-dragging', true);
+      const end = (): void => {
+        setClass(bar, 'is-dragging', false);
+        bar.removeEventListener('pointermove', move);
+        bar.removeEventListener('pointerup', end);
+        bar.removeEventListener('pointercancel', end);
+        save();
+      };
+      const move = (ev: PointerEvent): void => {
+        const raw = start + ev.clientX - x0;
+        if (raw < NAV_COLLAPSE) { paint(start); end(); hide(true); return; }
+        paint(raw);
+      };
+      bar.addEventListener('pointermove', move);
+      bar.addEventListener('pointerup', end);
+      bar.addEventListener('pointercancel', end);
+    });
+    bar.addEventListener('dblclick', () => { paint(NAV_DEFAULT); save(); });
+    bar.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 32 : 8;
+      const to = e.key === 'ArrowRight' ? width + step : e.key === 'ArrowLeft' ? width - step : e.key === 'Home' ? NAV_MIN : e.key === 'End' ? NAV_MAX : e.key === 'Enter' ? NAV_DEFAULT : NaN;
+      if (Number.isNaN(to)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      paint(to);
+      save();
+    });
+  }
+
+  private paintOpen(): void {
+    const open = this.d.engine.projects;
+    setHidden(q(this.root, '.cv-home-open'), !open.length);
+    patchList(q(this.root, '.cv-home-open-list'), open, {
+      key: (p) => p.id,
+      create: (p) => { const b = el(`<button class="cv-home-nav-item" type="button" data-no-i18n>${icon('image', 16)}<span></span></button>`); b.dataset.doc = p.id; setText(q(b, 'span:last-child'), p.name); b.title = p.name; return b; },
+      update: (node, p) => { setText(q(node, 'span:last-child'), p.name); if (node.title !== p.name) node.title = p.name; },
+    });
   }
 
   /** The chosen page shown, the others hidden, its nav item marked; attribute writes only. */
@@ -152,9 +232,11 @@ export class HomeScreen {
     const on = this.forced || this.building !== null || (n === 0 && (this.hadDocument ? this.d.afterClose() : this.d.autoShow()));
     if (on && this.root.hidden) { this.paint(); this.fill(); }
     if (on) this.covers();
+    this.paintOpen();
     setHidden(this.root, !on);
-    setHidden(this.back, n === 0);
-    setDisabled(this.back as HTMLButtonElement, this.building !== null);
+    setDisabled(this.back as HTMLButtonElement, n === 0 || this.building !== null);
+    const why = n === 0 ? 'Nothing to go back to: no picture is open' : '';
+    if (this.back.title !== why) this.back.title = why;
   }
 
   private coversAsked = false;
@@ -166,6 +248,8 @@ export class HomeScreen {
 }
 
 type Page = 'start' | 'recent' | 'projects' | 'outputs';
+
+const NAV_MIN = 180, NAV_MAX = 420, NAV_DEFAULT = 232, NAV_COLLAPSE = 120;
 
 /** New document sizes on Start, each opened at once with a white background. */
 const PRESETS: Array<{ name: string; w: number; h: number; ppi: number }> = [
