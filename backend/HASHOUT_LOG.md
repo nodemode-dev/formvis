@@ -24,6 +24,7 @@ Living log for the engine service side, _v0.1.0. Read the map and the TOC first;
 
 ## Windows start: no WMI question, and a start that says where it hangs · _v2.17.0 (engine_start.py new; formvis_engine.py main, serve)
 
+- The pipe from the window (2026-12-21): `own_stdin()`, called by `prepare()`, moves stdin to a private descriptor and gives 0 the null device before anything loads. On Windows the C runtime locks descriptor 0 while a read waits; NumPy's OpenBLAS (its Fortran runtime looks at stdin as it loads), or a program that inherits the pipe, then waits for ever. This, not WMI, is what stopped FormWav 2.48.5: no report has shown the WMI hang described below, so that part is a precaution. GFORTRAN_STDIN_UNIT=-1 is set with `os.putenv`, so programs given a copy of `os.environ` do not get it. Checked on Linux with a shim that adds Windows' lock; not run on Windows.
 - Kind: fix · logged 2026-12-21. Python 3.12's `platform` asks WMI with no time limit; on a PC whose WMI never answers, `ffmpeg_fetch.start()` (called while app/main.py is imported) held the engine and the window gave up. `engine_start.prepare()` is the first call in `main()`, before any app import. `watch_start` writes the line the main thread is at to formvis-engine.log when the start takes over 30 seconds. FormWav 2.48.5 has the same fix.
 - Not run: a Windows PC.
 
