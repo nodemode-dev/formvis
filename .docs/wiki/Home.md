@@ -2,7 +2,7 @@
 
 formvis is a layered image editor for the web and the desktop, built in the NodeMode design system. It saves its own `.fvd` projects (older `.fmv` and `.formvis` projects still open) and opens NodeMode canvasor projects. It runs in a browser, inside NodeMode as a full-screen portal app, as a Tauri desktop app, and as an Android app that is still in testing. Outside agents drive it over MCP and from a command line through the same command catalogue the menus use.
 
-**Current version:** v2.16.1 · **Stack:** TypeScript and Vite (window), Python and FastAPI (engine), Rust (Tauri 2 shell and the wgpu renderer), Kotlin with Chaquopy (Android shell) · **Platforms:** macOS, Windows, Linux, web (browser), Android (in testing)
+**Current version:** v2.17.0 · **Stack:** TypeScript and Vite (window), Python and FastAPI (engine), Rust (Tauri 2 shell and the wgpu renderer), Kotlin with Chaquopy (Android shell) · **Platforms:** macOS, Windows, Linux, web (browser), Android (in testing)
 
 ## Status at a glance
 

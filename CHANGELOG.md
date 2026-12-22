@@ -4,6 +4,22 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.17.0 · 2026-12-21
+
+### Added
+
+- Home's side panel can be dragged wider or narrower and folded away with the arrow on its edge, and it lists the pictures you have open. Back to Canvas now sits at the top of the page.
+- All 26 themes of the Form family: Graphite, Dusk, Fjord, Aurora and Cocoa are new, and Ember, Violet Haze, Slate, Mono Ink, Deep Ocean, Rose Noir, Terminal Green and High Contrast are back. formvis's own looks follow under More looks.
+- Preferences > Plugins has Show agent dock tour again. The arrow keys, Home and End move through the sections of Preferences.
+- `formvis run mcp` starts formvis for outside agents, the same command in every Form app; `formvis mcp` still works. It lists its tools with formvis closed and opens formvis when a tool needs it. `formvis run mcp --check` prints the version and the number of tools.
+
+### Fixed
+
+- Windows: two ways a start could hang are closed. The engine no longer asks a part of Windows (WMI) that may never answer, and nothing it loads or starts can wait on the pipe to its window, which stopped FormWav on one PC. Neither was reported for formvis.
+- Windows: the engine no longer unpacks itself into the temporary folder at each start, which an antivirus program could hold up.
+- The agent dock's tour shows on the first opening only, also after closing the dock halfway, restarting or updating.
+- The note under API keys says when keys are kept in a sealed file because the computer has no password store.
+
 ## 2.16.1 · 2026-12-16
 
 A small fix release.
