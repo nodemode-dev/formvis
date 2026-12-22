@@ -35,6 +35,7 @@ import { toggleRow as checkRow, toggleOf, numberRow, selectRow, sliderRow, type 
 import { PagePrefsRows } from './panels/page-prefs';
 import { SIZES, atClass, generationModels, shapesFor } from './panels/generate-image';
 import { outsideAgents } from '../dock-adapter';
+import { setDockTourSeen } from '../dock-tour';
 import type { StoredChoice } from '../dock/adapter';
 
 /** New Document presets by category (Phase 21, UI_SPEC.md section 4, the target's s02 to s14): name, width, height in
@@ -631,6 +632,17 @@ export class SettingsDialog extends Dialog {
   scratch: { info(): Promise<string>; clean(): void } | null = null;
   private readonly scratchInfo = el('<p class="cv-note" role="status" style="min-height: 2.8em"></p>');
   private readonly scratchClean = el<HTMLButtonElement>('<button class="cv-btn" type="button">Clean Working Files</button>');
+  dockTour: (() => boolean) | null = null;
+  private readonly tourNote = el('<p class="cv-note" role="status" style="min-height: 1.4em"></p>');
+  private tourRow(): HTMLElement {
+    const row = el('<div class="cv-dialog-row"><span>Agent dock tour</span><button type="button" class="cv-btn">Show agent dock tour again</button></div>');
+    q<HTMLButtonElement>(row, 'button').addEventListener('click', () => {
+      setDockTourSeen(false);
+      if (this.dockTour?.()) this.close();
+      else setText(this.tourNote, t('The tour starts the next time you open the agent dock.'));
+    });
+    return row;
+  }
   /** Lock Workspace lives with the dock; the app connects it. */
   workspaceLock: { get(): boolean; set(on: boolean): void } | null = null;
   private colorRow(label: string, input: HTMLInputElement, key: 'guideColor' | 'gridColor' | 'sliceColor'): HTMLElement {
@@ -824,6 +836,7 @@ export class SettingsDialog extends Dialog {
       grp('Connected Apps', nm, this.nodemodeNote, cu, this.comfyuiNote, this.comfyAuth.el, this.recipesList.el),
       grp('Prompts', lm, tp),
       grp('Outside Agents', ag, this.agentsChanged, agNote),
+      grp('Agent Dock', this.tourRow(), this.tourNote),
       grp('Keys and Models', this.keysNote, this.apiKeys.el, this.modelFolder.el, this.hfToken.el, this.localModels.el, this.localFiles.el),
       grp('Updates', this.updates.el));
     add('Generative', grp('Models and Layers', this.genPrefs.el));
@@ -857,6 +870,16 @@ export class SettingsDialog extends Dialog {
     });
     paintRail();
     onLanguage(paintRail);
+    this.nav.setAttribute('aria-orientation', 'vertical');
+    this.nav.addEventListener('keydown', (e) => {
+      const tabs = Array.from(this.nav.children) as HTMLElement[], at = tabs.findIndex((n) => n.dataset.section === this.current);
+      const to = e.key === 'ArrowDown' ? Math.min(at + 1, tabs.length - 1) : e.key === 'ArrowUp' ? Math.max(at - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+      const next = tabs[to];
+      if (!next?.dataset.section || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      this.showSection(next.dataset.section, 'smooth');
+      next.focus();
+    });
     const rail = el('<div class="cv-prefs-rail"></div>');
     rail.append(this.nav, fold);
     const wire = el<HTMLElement>('<svg class="cv-prefs-wire" aria-hidden="true"><path class="cv-prefs-wire-shade"></path><path class="cv-prefs-wire-line"></path></svg>') as unknown as SVGSVGElement;
@@ -997,6 +1020,20 @@ export class SettingsDialog extends Dialog {
     this.queueWire();
   }
 
+  open(focus?: HTMLElement | null): void {
+    super.open(focus);
+    this.expandGears(true);
+  }
+
+  close(): void {
+    super.close();
+    this.expandGears(false);
+  }
+
+  private expandGears(on: boolean): void {
+    for (const b of Array.from(document.querySelectorAll<HTMLElement>('[data-prefs-open]'))) if (b.getAttribute('aria-expanded') !== String(on)) b.setAttribute('aria-expanded', String(on));
+  }
+
   private async refreshScratch(): Promise<void> {
     setText(this.scratchInfo, this.scratch ? await this.scratch.info() : 'Working files are shown once the app has started.');
   }
@@ -1040,7 +1077,7 @@ export class SettingsDialog extends Dialog {
     if (this.current === name) return;
     this.current = name;
     for (const [n, page] of this.sections) setClass(page, 'is-current', n === name);
-    for (const tab of Array.from(this.nav.children) as HTMLElement[]) { const on = tab.dataset.section === name; setClass(tab, 'is-active', on); tab.setAttribute('aria-selected', String(on)); }
+    for (const tab of Array.from(this.nav.children) as HTMLElement[]) { const on = tab.dataset.section === name; setClass(tab, 'is-active', on); tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; }
     this.queueWire();
   }
 

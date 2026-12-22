@@ -179,4 +179,11 @@ export const it: Record<string, string> = {
   'Clear existing guides': 'Cancella guide esistenti', 'Units': 'Unità', 'Resolution (ppi)': 'Risoluzione (ppi)', 'Constrain proportions': 'Vincola proporzioni', 'Resample': 'Ricampiona',
   'Guided Comfy Task': 'Attività Comfy guidata', 'Check the FormBridge Pack': 'Controlla il pacchetto FormBridge', 'Guided Comfy tasks': 'Attività Comfy guidate', 'Task': 'Attività', 'Retry with another seed': 'Riprova con un altro seed', 'Random': 'Casuale',
   'Still tasks': 'Attività su immagini fisse', 'Video tasks': 'Attività video', 'Strokes layer': 'Livello di tratti',
+  'Agent Dock': 'Dock degli agenti', 'Agent dock tour': 'Tour del dock degli agenti', 'Show agent dock tour again': 'Mostra di nuovo il tour del dock degli agenti',
+  'The tour starts the next time you open the agent dock.': 'Il tour parte la prossima volta che apri il dock degli agenti.', 'Skip': 'Salta', 'More looks': 'Altri aspetti',
+  'Open pictures': 'Immagini aperte', 'Agents': 'Agenti', 'Local only': 'Solo in locale', 'Your pictures stay on this computer': 'Le tue immagini restano su questo computer',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Le tue immagini e i tuoi progetti restano nelle cartelle che scegli su questo computer.',
+  'Resize the side panel': 'Ridimensiona il pannello laterale', 'Drag to resize, double-click to reset': 'Trascina per ridimensionare, fai doppio clic per ripristinare',
+  'Hide the side panel': 'Nascondi il pannello laterale', 'Show the side panel': 'Mostra il pannello laterale', 'Nothing to go back to: no picture is open': 'Niente a cui tornare: nessuna immagine è aperta',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Le chiavi sono conservate in un file cifrato su questo computer che solo tu puoi leggere; qui si vedono solo gli ultimi quattro caratteri.',
 };

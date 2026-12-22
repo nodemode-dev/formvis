@@ -179,4 +179,11 @@ export const zhCN: Record<string, string> = {
   'Clear existing guides': '清除现有参考线', 'Units': '单位', 'Resolution (ppi)': '分辨率 (ppi)', 'Constrain proportions': '约束比例', 'Resample': '重新采样',
   'Guided Comfy Task': '引导式 Comfy 任务', 'Check the FormBridge Pack': '检查 FormBridge 包', 'Guided Comfy tasks': '引导式 Comfy 任务', 'Task': '任务', 'Retry with another seed': '换一个种子重试', 'Random': '随机',
   'Still tasks': '静态图像任务', 'Video tasks': '视频任务', 'Strokes layer': '笔触图层',
+  'Agent Dock': '智能体面板', 'Agent dock tour': '智能体面板导览', 'Show agent dock tour again': '再次显示智能体面板导览',
+  'The tour starts the next time you open the agent dock.': '下次打开智能体面板时会开始导览。', 'Skip': '跳过', 'More looks': '更多外观',
+  'Open pictures': '已打开的图片', 'Agents': '智能体', 'Local only': '仅限本地', 'Your pictures stay on this computer': '您的图片保存在本机',
+  'Your pictures and projects stay in the folders you choose on this computer.': '您的图片和项目保存在您于本机选择的文件夹中。',
+  'Resize the side panel': '调整侧边面板大小', 'Drag to resize, double-click to reset': '拖动可调整大小，双击可重置',
+  'Hide the side panel': '隐藏侧边面板', 'Show the side panel': '显示侧边面板', 'Nothing to go back to: no picture is open': '没有可返回的内容：未打开任何图片',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': '密钥保存在本机的加密文件中，只有您可以读取；此处仅显示最后四个字符。',
 };

@@ -170,4 +170,11 @@ export const id: Record<string, string> = {
   'Clear existing guides': 'Hapus pemandu yang ada', 'Units': 'Satuan', 'Resolution (ppi)': 'Resolusi (ppi)', 'Constrain proportions': 'Kunci proporsi', 'Resample': 'Sampel ulang',
   'Guided Comfy Task': 'Tugas Comfy terpandu', 'Check the FormBridge Pack': 'Periksa paket FormBridge', 'Guided Comfy tasks': 'Tugas Comfy terpandu', 'Task': 'Tugas', 'Retry with another seed': 'Coba lagi dengan seed lain', 'Random': 'Acak',
   'Still tasks': 'Tugas gambar diam', 'Video tasks': 'Tugas video', 'Strokes layer': 'Layer goresan',
+  'Agent Dock': 'Dock agen', 'Agent dock tour': 'Tur dock agen', 'Show agent dock tour again': 'Tampilkan lagi tur dock agen',
+  'The tour starts the next time you open the agent dock.': 'Tur dimulai saat Anda membuka dock agen berikutnya.', 'Skip': 'Lewati', 'More looks': 'Tampilan lainnya',
+  'Open pictures': 'Gambar yang terbuka', 'Agents': 'Agen', 'Local only': 'Hanya lokal', 'Your pictures stay on this computer': 'Gambar Anda tetap di komputer ini',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Gambar dan proyek Anda tetap di folder yang Anda pilih di komputer ini.',
+  'Resize the side panel': 'Ubah ukuran panel samping', 'Drag to resize, double-click to reset': 'Seret untuk mengubah ukuran, klik dua kali untuk mengatur ulang',
+  'Hide the side panel': 'Sembunyikan panel samping', 'Show the side panel': 'Tampilkan panel samping', 'Nothing to go back to: no picture is open': 'Tidak ada tujuan kembali: tidak ada gambar yang terbuka',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Kunci disimpan dalam file terenkripsi di komputer ini yang hanya dapat Anda baca; di sini hanya empat karakter terakhir yang ditampilkan.',
 };

@@ -71,7 +71,11 @@ if [ "$(cv_os)" = macos ]; then
   mode=--onedir
   [ -z "${APPLE_SIGNING_IDENTITY:-}" ] || extra+=(--codesign-identity "$APPLE_SIGNING_IDENTITY" --osx-entitlements-file "$FORMVIS_ROOT/src-tauri/entitlements.plist")
 fi
-if [ "$(cv_os)" = windows ] && [ "${FORMVIS_ENGINE_WINDOWED:-1}" != 0 ]; then extra+=(--noconsole); fi
+if [ "$(cv_os)" = windows ]; then
+  mode=--onedir
+  extra+=(--contents-directory formvis-engine-files)
+  [ "${FORMVIS_ENGINE_WINDOWED:-1}" = 0 ] || extra+=(--noconsole)
+fi
 rm -rf build/pyinstaller dist-engine
 pyinstaller --noconfirm --clean "$mode" --name formvis-engine \
   --distpath dist-engine --workpath build/pyinstaller --specpath build/pyinstaller \
@@ -87,7 +91,7 @@ if [ "$(cv_os)" = macos ]; then
   [ -z "$gpl" ] || cv_die "GPL FFmpeg library in the engine: $gpl. Run setup/opencv_macos, which builds OpenCV from source without FFmpeg (./build_app and ./formvis install-desktop run it), then freeze again"
 fi
 python "$src/setup/heif_decode.py" --check dist-engine build/pyinstaller || cv_die "a GPL codec library (x265 or x264) is in the frozen engine; see the lines above"
-if [ "$mode" = --onedir ]; then
+if [ "$(cv_os)" = macos ]; then
   out="$FORMVIS_ROOT/src-tauri/engine"
   rm -rf "$out"
   cp -R dist-engine/formvis-engine "$out"
@@ -99,6 +103,15 @@ if [ "$mode" = --onedir ]; then
 fi
 mkdir -p "$FORMVIS_ROOT/src-tauri/binaries"
 out="$FORMVIS_ROOT/src-tauri/binaries/formvis-engine-${triple}${ext}"
+if [ "$(cv_os)" = windows ]; then
+  files="$FORMVIS_ROOT/src-tauri/binaries/formvis-engine-files"
+  "dist-engine/formvis-engine/formvis-engine${ext}" --selfcheck || cv_die "the frozen engine failed its self-check; see the line above"
+  rm -rf "$files"
+  cp "dist-engine/formvis-engine/formvis-engine${ext}" "$out"
+  cp -R dist-engine/formvis-engine/formvis-engine-files "$files"
+  cv_say "sidecar ready: $out, with its files in $files"
+  exit 0
+fi
 cp "dist-engine/formvis-engine${ext}" "$out"
 "$out" --selfcheck || cv_die "the frozen engine failed its self-check; see the line above"
 cv_say "sidecar ready: $out"

@@ -43,7 +43,8 @@ pub fn command_line() -> Option<i32> {
     let first = args.next()?;
     let mode = first.to_str()?.to_owned();
     match mode.as_str() {
-        "mcp" | "agents" => Some(hand_over(first, args.collect())),
+        "mcp" | "--mcp" | "agents" => Some(hand_over(first, args.collect())),
+        "run" if std::env::args_os().nth(2).is_some_and(|word| word == "mcp") => Some(hand_over(first, args.collect())),
         #[cfg(target_os = "linux")]
         "--add-launcher" => Some(launcher_files(true)),
         #[cfg(target_os = "linux")]

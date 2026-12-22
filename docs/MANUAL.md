@@ -71,6 +71,8 @@ ask it questions.
 - The Home screen is optional. Preferences > General has Show Home screen at launch (on) and Show Home screen when
   the last document closes (off): with it off, closing the last document leaves the empty workspace with its panels
   where they were. Both are commands too (pref-home-launch, pref-home-last-close).
+- Home's side panel can be made wider or narrower by dragging its edge (double-click puts it back), and the arrow on
+  the edge hides it and shows it again. formvis remembers both.
 - Nothing floats over the picture. Notices sit in the bottom corner, let every click through and fade away from a
   pointer that comes near them over the canvas; the menus, the panel flyouts and the dialogs open only when asked for.
 - Settings stick. Every tool's options and the last values of the dialogs (Canvas Size, Fill, Stroke, the filters,
@@ -842,13 +844,14 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
 - With `--root DIR` every `path`, `output_path`, `inputs` and `out` outside DIR is refused. The `doc.*` and command methods act
   on the open window (or a headless one). With `--token TEXT`, or `FORMVIS_SERVE_TOKEN` in the environment, every request must
   carry `"token":"TEXT"` or it is refused; without one, run the session only where the engine's own address is trusted.
-- `./formvis mcp` is the same server over MCP's stdio transport. `--headless` starts a window with no screen when none is open
+- `./formvis run mcp` (or `./formvis mcp`) is the same server over MCP's stdio transport, and `./formvis run mcp --check` prints its
+  version and number of tools. It lists its tools with formvis closed and opens formvis when a tool needs it. `--headless` starts a window with no screen when none is open
   and closes it when the client goes; `--root DIR` (repeatable) confines the file tools' `path` and `output_path` to DIR, and
   `--read-root DIR` adds folders that may be read but not written; a call outside them is refused before it reaches the engine.
   The server declares `tools.listChanged` and sends `notifications/tools/list_changed` when the engine's tool count changes or
   the engine comes back.
-- The installed app has the same server without the repository: its program takes `mcp` as the first argument (`formvis mcp`,
-  or `./formvis.AppImage mcp` for the AppImage), finds the app's engine, and starts the app when none is running. `formvis agents
+- The installed app has the same server without the repository: its program takes `run mcp` (`formvis run mcp`,
+  or `./formvis.AppImage run mcp` for the AppImage), finds the app's engine, and starts the app when none is running. `formvis agents
   install` registers that program with Claude Code, Codex, Cursor and Antigravity, and Window > Agent Connect shows the same line to paste.
   The AppImage adds itself to the applications menu on its first run, with its icon and the picture file types, and says
   so once with a Remove button; Preferences > General > Add to the applications menu (AppImage) turns it off or on at any
@@ -907,7 +910,8 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
 ## Themes
 
 - Preferences > Interface has the Theme grid: click a theme to use it, right-click one to make it a favorite. The
-  grid holds dark and light themes; AMOLED Black is a true-black theme for OLED screens. Theme
+  grid holds the 26 themes every Form app has, then formvis's own under More looks; AMOLED Black is a true-black theme
+  for OLED screens. Theme
   and accent are shared with NodeMode on this device.
 
 ## Interface languages

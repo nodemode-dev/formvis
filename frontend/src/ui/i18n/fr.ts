@@ -165,4 +165,11 @@ export const fr: Record<string, string> = {
   'Resample': 'Rééchantillonner',
   'Guided Comfy Task': 'Tâche Comfy guidée', 'Check the FormBridge Pack': 'Vérifier le pack FormBridge', 'Guided Comfy tasks': 'Tâches Comfy guidées', 'Task': 'Tâche', 'Retry with another seed': 'Réessayer avec une autre graine', 'Random': 'Aléatoire',
   'Still tasks': 'Tâches sur image fixe', 'Video tasks': 'Tâches vidéo', 'Strokes layer': 'Calque de traits',
+  'Agent Dock': 'Dock des agents', 'Agent dock tour': 'Visite guidée du dock des agents', 'Show agent dock tour again': 'Revoir la visite guidée du dock des agents',
+  'The tour starts the next time you open the agent dock.': 'La visite guidée commence à la prochaine ouverture du dock des agents.', 'Skip': 'Passer', 'More looks': 'Autres apparences',
+  'Open pictures': 'Images ouvertes', 'Agents': 'Agents', 'Local only': 'Local uniquement', 'Your pictures stay on this computer': 'Vos images restent sur cet ordinateur',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Vos images et vos projets restent dans les dossiers que vous choisissez sur cet ordinateur.',
+  'Resize the side panel': 'Redimensionner le panneau latéral', 'Drag to resize, double-click to reset': 'Faites glisser pour redimensionner, double-cliquez pour réinitialiser',
+  'Hide the side panel': 'Masquer le panneau latéral', 'Show the side panel': 'Afficher le panneau latéral', 'Nothing to go back to: no picture is open': 'Rien à retrouver : aucune image n\'est ouverte',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Les clés sont conservées dans un fichier chiffré sur cet ordinateur, que vous seul pouvez lire ; seuls les quatre derniers caractères sont affichés ici.',
 };

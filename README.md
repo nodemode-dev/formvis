@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 2.16.1" src="https://img.shields.io/badge/version-2.16.1-eef0f4?style=flat-square">
+  <img alt="version 2.17.0" src="https://img.shields.io/badge/version-2.17.0-eef0f4?style=flat-square">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python" src="https://img.shields.io/badge/Python-FastAPI-3776ab?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v2.16.1" src="https://img.shields.io/badge/status-Live%20--%20v2.16.1-2ea043?style=flat-square">
+  <img alt="Status: Live - v2.17.0" src="https://img.shields.io/badge/status-Live%20--%20v2.17.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -90,7 +90,8 @@ The window, the command line and the MCP server call the same command catalogue,
 ```sh
 ./formvis cli list                     # every command of the open window
 ./formvis cli describe adjust.apply    # what a command takes, with its parameters
-./formvis mcp                          # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
+./formvis run mcp                      # MCP server on stdio for Claude Code, Codex, OpenCode, Grok Build, Cursor and Antigravity
+./formvis run mcp --check              # its version and number of tools as one JSON line
 ```
 
 `.mcp.json` (read by Claude Code and Grok Build), `.codex/config.toml` and `.cursor/mcp.json` are already wired in this repo. In the window, the terminal dock runs Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama in tabs, installs any that are missing with one click, and has a Providers tab for the language model provider in use. See [`AGENTS.md`](AGENTS.md).

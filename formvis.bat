@@ -3,6 +3,8 @@ setlocal
 set "CMD=%~1"
 set REST=%*
 if defined REST call set REST=%%REST:*%1=%%
+if /i "%~1 %~2"=="run mcp" set "CMD=mcp"
+if /i "%~1 %~2"=="run mcp" call set REST=%%REST:*%2=%%
 set "PY=%~dp0backend\venv\Scripts\python.exe"
 if not exist "%PY%" set "PY=python"
 for %%c in (mcp cli agents headless perf corpus) do if /i "%CMD%"=="%%c" goto :py

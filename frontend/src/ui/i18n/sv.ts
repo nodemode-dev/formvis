@@ -165,4 +165,11 @@ export const sv: Record<string, string> = {
   'Resample': 'Omsampla',
   'Guided Comfy Task': 'Guidad Comfy-uppgift', 'Check the FormBridge Pack': 'Kontrollera FormBridge-paketet', 'Guided Comfy tasks': 'Guidade Comfy-uppgifter', 'Task': 'Uppgift', 'Retry with another seed': 'Försök igen med ett annat seed', 'Random': 'Slumpmässig',
   'Still tasks': 'Bilduppgifter', 'Video tasks': 'Videouppgifter', 'Strokes layer': 'Penseldragslager',
+  'Agent Dock': 'Agentdocka', 'Agent dock tour': 'Rundtur i agentdockan', 'Show agent dock tour again': 'Visa rundturen i agentdockan igen',
+  'The tour starts the next time you open the agent dock.': 'Rundturen börjar nästa gång du öppnar agentdockan.', 'Skip': 'Hoppa över', 'More looks': 'Fler utseenden',
+  'Open pictures': 'Öppna bilder', 'Agents': 'Agenter', 'Local only': 'Endast lokalt', 'Your pictures stay on this computer': 'Dina bilder stannar på den här datorn',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Dina bilder och projekt stannar i mapparna du väljer på den här datorn.',
+  'Resize the side panel': 'Ändra sidopanelens storlek', 'Drag to resize, double-click to reset': 'Dra för att ändra storlek, dubbelklicka för att återställa',
+  'Hide the side panel': 'Dölj sidopanelen', 'Show the side panel': 'Visa sidopanelen', 'Nothing to go back to: no picture is open': 'Inget att gå tillbaka till: ingen bild är öppen',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Nycklar sparas i en krypterad fil på den här datorn som bara du kan läsa; bara de fyra sista tecknen visas här.',
 };

@@ -171,4 +171,11 @@ export const tr: Record<string, string> = {
   'Clear existing guides': 'Mevcut kılavuzları temizle', 'Units': 'Birimler', 'Resolution (ppi)': 'Çözünürlük (ppi)', 'Constrain proportions': 'Oranları kısıtla', 'Resample': 'Yeniden örnekle',
   'Guided Comfy Task': 'Yönlendirmeli Comfy görevi', 'Check the FormBridge Pack': 'FormBridge paketini denetle', 'Guided Comfy tasks': 'Yönlendirmeli Comfy görevleri', 'Task': 'Görev', 'Retry with another seed': 'Başka bir tohumla yeniden dene', 'Random': 'Rastgele',
   'Still tasks': 'Durağan görüntü görevleri', 'Video tasks': 'Video görevleri', 'Strokes layer': 'Darbe katmanı',
+  'Agent Dock': 'Aracı yuvası', 'Agent dock tour': 'Aracı yuvası turu', 'Show agent dock tour again': 'Aracı yuvası turunu yeniden göster',
+  'The tour starts the next time you open the agent dock.': 'Tur, aracı yuvasını bir sonraki açışınızda başlar.', 'Skip': 'Atla', 'More looks': 'Diğer görünümler',
+  'Open pictures': 'Açık resimler', 'Agents': 'Aracılar', 'Local only': 'Yalnızca yerel', 'Your pictures stay on this computer': 'Resimleriniz bu bilgisayarda kalır',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Resimleriniz ve projeleriniz bu bilgisayarda seçtiğiniz klasörlerde kalır.',
+  'Resize the side panel': 'Yan paneli yeniden boyutlandır', 'Drag to resize, double-click to reset': 'Boyutlandırmak için sürükleyin, sıfırlamak için çift tıklayın',
+  'Hide the side panel': 'Yan paneli gizle', 'Show the side panel': 'Yan paneli göster', 'Nothing to go back to: no picture is open': 'Geri dönülecek bir şey yok: açık resim yok',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Anahtarlar bu bilgisayarda yalnızca sizin okuyabileceğiniz şifreli bir dosyada tutulur; burada yalnızca son dört karakter gösterilir.',
 };

@@ -171,4 +171,11 @@ export const ptBR: Record<string, string> = {
   'Clear existing guides': 'Limpar guias existentes', 'Units': 'Unidades', 'Resolution (ppi)': 'Resolução (ppi)', 'Constrain proportions': 'Restringir proporções', 'Resample': 'Reamostrar',
   'Guided Comfy Task': 'Tarefa guiada do Comfy', 'Check the FormBridge Pack': 'Verificar o pacote FormBridge', 'Guided Comfy tasks': 'Tarefas guiadas do Comfy', 'Task': 'Tarefa', 'Retry with another seed': 'Tentar de novo com outra semente', 'Random': 'Aleatória',
   'Still tasks': 'Tarefas de imagem estática', 'Video tasks': 'Tarefas de vídeo', 'Strokes layer': 'Camada de traços',
+  'Agent Dock': 'Painel de agentes', 'Agent dock tour': 'Tour do painel de agentes', 'Show agent dock tour again': 'Mostrar o tour do painel de agentes novamente',
+  'The tour starts the next time you open the agent dock.': 'O tour começa na próxima vez que você abrir o painel de agentes.', 'Skip': 'Pular', 'More looks': 'Mais visuais',
+  'Open pictures': 'Imagens abertas', 'Agents': 'Agentes', 'Local only': 'Somente local', 'Your pictures stay on this computer': 'Suas imagens ficam neste computador',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Suas imagens e seus projetos ficam nas pastas que você escolher neste computador.',
+  'Resize the side panel': 'Redimensionar o painel lateral', 'Drag to resize, double-click to reset': 'Arraste para redimensionar, clique duas vezes para redefinir',
+  'Hide the side panel': 'Ocultar o painel lateral', 'Show the side panel': 'Mostrar o painel lateral', 'Nothing to go back to: no picture is open': 'Não há para onde voltar: nenhuma imagem está aberta',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'As chaves ficam em um arquivo criptografado neste computador que só você pode ler; aqui aparecem apenas os quatro últimos caracteres.',
 };

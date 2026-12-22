@@ -171,4 +171,11 @@ export const cs: Record<string, string> = {
   'Clear existing guides': 'Vymazat stávající vodítka', 'Units': 'Jednotky', 'Resolution (ppi)': 'Rozlišení (ppi)', 'Constrain proportions': 'Omezit proporce', 'Resample': 'Převzorkovat',
   'Guided Comfy Task': 'Řízená úloha Comfy', 'Check the FormBridge Pack': 'Zkontrolovat balíček FormBridge', 'Guided Comfy tasks': 'Řízené úlohy Comfy', 'Task': 'Úloha', 'Retry with another seed': 'Zkusit znovu s jiným seedem', 'Random': 'Náhodně',
   'Still tasks': 'Úlohy s obrázky', 'Video tasks': 'Úlohy s videem', 'Strokes layer': 'Vrstva tahů',
+  'Agent Dock': 'Dok agentů', 'Agent dock tour': 'Prohlídka doku agentů', 'Show agent dock tour again': 'Znovu zobrazit prohlídku doku agentů',
+  'The tour starts the next time you open the agent dock.': 'Prohlídka začne, až příště otevřete dok agentů.', 'Skip': 'Přeskočit', 'More looks': 'Další vzhledy',
+  'Open pictures': 'Otevřené obrázky', 'Agents': 'Agenti', 'Local only': 'Pouze místně', 'Your pictures stay on this computer': 'Vaše obrázky zůstávají v tomto počítači',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Vaše obrázky a projekty zůstávají ve složkách, které si v tomto počítači zvolíte.',
+  'Resize the side panel': 'Změnit velikost postranního panelu', 'Drag to resize, double-click to reset': 'Tažením změníte velikost, dvojklikem ji obnovíte',
+  'Hide the side panel': 'Skrýt postranní panel', 'Show the side panel': 'Zobrazit postranní panel', 'Nothing to go back to: no picture is open': 'Není se kam vrátit: žádný obrázek není otevřený',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Klíče jsou uložené v zašifrovaném souboru v tomto počítači, který můžete číst jen vy; zde se zobrazují pouze poslední čtyři znaky.',
 };

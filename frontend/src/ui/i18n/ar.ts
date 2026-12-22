@@ -144,4 +144,11 @@ export const ar: Record<string, string> = {
   'Right margin': 'الهامش الأيمن', 'Clear existing guides': 'مسح الخطوط الإرشادية الحالية', 'Units': 'الوحدات', 'Resolution (ppi)': 'الدقة (ppi)', 'Constrain proportions': 'تقييد النسب', 'Resample': 'إعادة أخذ العينات',
   'Guided Comfy Task': 'مهمة Comfy موجَّهة', 'Check the FormBridge Pack': 'فحص حزمة FormBridge', 'Guided Comfy tasks': 'مهام Comfy الموجَّهة', 'Task': 'المهمة', 'Retry with another seed': 'إعادة المحاولة ببذرة أخرى', 'Random': 'عشوائي',
   'Still tasks': 'مهام الصور الثابتة', 'Video tasks': 'مهام الفيديو', 'Strokes layer': 'طبقة الضربات',
+  'Agent Dock': 'لوحة الوكلاء', 'Agent dock tour': 'جولة لوحة الوكلاء', 'Show agent dock tour again': 'عرض جولة لوحة الوكلاء مرة أخرى',
+  'The tour starts the next time you open the agent dock.': 'تبدأ الجولة عند فتح لوحة الوكلاء في المرة القادمة.', 'Skip': 'تخطٍّ', 'More looks': 'مظاهر أخرى',
+  'Open pictures': 'الصور المفتوحة', 'Agents': 'الوكلاء', 'Local only': 'محلي فقط', 'Your pictures stay on this computer': 'تبقى صورك على هذا الكمبيوتر',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'تبقى صورك ومشاريعك في المجلدات التي تختارها على هذا الكمبيوتر.',
+  'Resize the side panel': 'تغيير حجم اللوحة الجانبية', 'Drag to resize, double-click to reset': 'اسحب لتغيير الحجم، وانقر مرتين لإعادة الضبط',
+  'Hide the side panel': 'إخفاء اللوحة الجانبية', 'Show the side panel': 'إظهار اللوحة الجانبية', 'Nothing to go back to: no picture is open': 'لا يوجد ما يمكن الرجوع إليه: لا توجد صورة مفتوحة',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'تُحفظ المفاتيح في ملف مشفّر على هذا الكمبيوتر لا يمكن لغيرك قراءته، ولا يظهر هنا سوى آخر أربعة أحرف.',
 };

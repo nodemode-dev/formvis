@@ -165,4 +165,11 @@ export const nb: Record<string, string> = {
   'Resample': 'Prøv på nytt',
   'Guided Comfy Task': 'Veiledet Comfy-oppgave', 'Check the FormBridge Pack': 'Sjekk FormBridge-pakken', 'Guided Comfy tasks': 'Veiledede Comfy-oppgaver', 'Task': 'Oppgave', 'Retry with another seed': 'Prøv på nytt med et annet seed', 'Random': 'Tilfeldig',
   'Still tasks': 'Bildeoppgaver', 'Video tasks': 'Videooppgaver', 'Strokes layer': 'Strøklag',
+  'Agent Dock': 'Agentdokk', 'Agent dock tour': 'Omvisning i agentdokken', 'Show agent dock tour again': 'Vis omvisningen i agentdokken igjen',
+  'The tour starts the next time you open the agent dock.': 'Omvisningen starter neste gang du åpner agentdokken.', 'Skip': 'Hopp over', 'More looks': 'Flere utseender',
+  'Open pictures': 'Åpne bilder', 'Agents': 'Agenter', 'Local only': 'Bare lokalt', 'Your pictures stay on this computer': 'Bildene dine blir på denne datamaskinen',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Bildene og prosjektene dine blir i mappene du velger på denne datamaskinen.',
+  'Resize the side panel': 'Endre størrelsen på sidepanelet', 'Drag to resize, double-click to reset': 'Dra for å endre størrelse, dobbeltklikk for å tilbakestille',
+  'Hide the side panel': 'Skjul sidepanelet', 'Show the side panel': 'Vis sidepanelet', 'Nothing to go back to: no picture is open': 'Ingenting å gå tilbake til: ingen bilder er åpne',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Nøkler lagres i en kryptert fil på denne datamaskinen som bare du kan lese; bare de fire siste tegnene vises her.',
 };

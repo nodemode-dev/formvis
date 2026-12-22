@@ -171,4 +171,11 @@ export const pl: Record<string, string> = {
   'Clear existing guides': 'Wyczyść istniejące prowadnice', 'Units': 'Jednostki', 'Resolution (ppi)': 'Rozdzielczość (ppi)', 'Constrain proportions': 'Ogranicz proporcje', 'Resample': 'Ponowne próbkowanie',
   'Guided Comfy Task': 'Prowadzone zadanie Comfy', 'Check the FormBridge Pack': 'Sprawdź pakiet FormBridge', 'Guided Comfy tasks': 'Prowadzone zadania Comfy', 'Task': 'Zadanie', 'Retry with another seed': 'Spróbuj ponownie z innym ziarnem', 'Random': 'Losowo',
   'Still tasks': 'Zadania dla obrazów statycznych', 'Video tasks': 'Zadania wideo', 'Strokes layer': 'Warstwa pociągnięć',
+  'Agent Dock': 'Dok agentów', 'Agent dock tour': 'Przewodnik po doku agentów', 'Show agent dock tour again': 'Pokaż ponownie przewodnik po doku agentów',
+  'The tour starts the next time you open the agent dock.': 'Przewodnik uruchomi się przy następnym otwarciu doku agentów.', 'Skip': 'Pomiń', 'More looks': 'Więcej motywów',
+  'Open pictures': 'Otwarte obrazy', 'Agents': 'Agenci', 'Local only': 'Tylko lokalnie', 'Your pictures stay on this computer': 'Twoje obrazy pozostają na tym komputerze',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Twoje obrazy i projekty pozostają w folderach wybranych na tym komputerze.',
+  'Resize the side panel': 'Zmień rozmiar panelu bocznego', 'Drag to resize, double-click to reset': 'Przeciągnij, aby zmienić rozmiar, kliknij dwukrotnie, aby przywrócić',
+  'Hide the side panel': 'Ukryj panel boczny', 'Show the side panel': 'Pokaż panel boczny', 'Nothing to go back to: no picture is open': 'Nie ma do czego wrócić: żaden obraz nie jest otwarty',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Klucze są przechowywane w zaszyfrowanym pliku na tym komputerze, który możesz odczytać tylko Ty; tutaj widać tylko cztery ostatnie znaki.',
 };

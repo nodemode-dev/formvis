@@ -1,0 +1,5 @@
+{
+  "bundle": {
+    "resources": { "../licenses": "licenses", "binaries/formvis-engine-files": "formvis-engine-files" }
+  }
+}

@@ -183,4 +183,11 @@ export const es: Record<string, string> = {
   'Clear existing guides': 'Borrar guías existentes', 'Units': 'Unidades', 'Resolution (ppi)': 'Resolución (ppp)', 'Constrain proportions': 'Restringir proporciones', 'Resample': 'Remuestrear',
   'Guided Comfy Task': 'Tarea guiada de Comfy', 'Check the FormBridge Pack': 'Comprobar el paquete FormBridge', 'Guided Comfy tasks': 'Tareas guiadas de Comfy', 'Task': 'Tarea', 'Retry with another seed': 'Reintentar con otra semilla', 'Random': 'Aleatoria',
   'Still tasks': 'Tareas de imagen fija', 'Video tasks': 'Tareas de vídeo', 'Strokes layer': 'Capa de trazos',
+  'Agent Dock': 'Panel de agentes', 'Agent dock tour': 'Guía del panel de agentes', 'Show agent dock tour again': 'Mostrar de nuevo la guía del panel de agentes',
+  'The tour starts the next time you open the agent dock.': 'La guía empieza la próxima vez que se abra el panel de agentes.', 'Skip': 'Omitir', 'More looks': 'Más estilos',
+  'Open pictures': 'Imágenes abiertas', 'Agents': 'Agentes', 'Local only': 'Solo local', 'Your pictures stay on this computer': 'Sus imágenes se quedan en este equipo',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Sus imágenes y proyectos se quedan en las carpetas que elija en este equipo.',
+  'Resize the side panel': 'Cambiar el tamaño del panel lateral', 'Drag to resize, double-click to reset': 'Arrastre para cambiar el tamaño, haga doble clic para restablecerlo',
+  'Hide the side panel': 'Ocultar el panel lateral', 'Show the side panel': 'Mostrar el panel lateral', 'Nothing to go back to: no picture is open': 'No hay nada a lo que volver: ninguna imagen está abierta',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Las claves se guardan en un archivo cifrado en este equipo que solo usted puede leer; aquí solo se muestran los cuatro últimos caracteres.',
 };

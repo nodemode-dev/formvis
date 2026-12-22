@@ -165,4 +165,11 @@ export const da: Record<string, string> = {
   'Resample': 'Gensampl',
   'Guided Comfy Task': 'Guidet Comfy-opgave', 'Check the FormBridge Pack': 'Tjek FormBridge-pakken', 'Guided Comfy tasks': 'Guidede Comfy-opgaver', 'Task': 'Opgave', 'Retry with another seed': 'Prøv igen med et andet seed', 'Random': 'Tilfældig',
   'Still tasks': 'Billedopgaver', 'Video tasks': 'Videoopgaver', 'Strokes layer': 'Strøglag',
+  'Agent Dock': 'Agentdock', 'Agent dock tour': 'Rundvisning i agentdocken', 'Show agent dock tour again': 'Vis rundvisningen i agentdocken igen',
+  'The tour starts the next time you open the agent dock.': 'Rundvisningen starter, næste gang du åbner agentdocken.', 'Skip': 'Spring over', 'More looks': 'Flere udseender',
+  'Open pictures': 'Åbne billeder', 'Agents': 'Agenter', 'Local only': 'Kun lokalt', 'Your pictures stay on this computer': 'Dine billeder bliver på denne computer',
+  'Your pictures and projects stay in the folders you choose on this computer.': 'Dine billeder og projekter bliver i de mapper, du vælger på denne computer.',
+  'Resize the side panel': 'Tilpas sidepanelets størrelse', 'Drag to resize, double-click to reset': 'Træk for at ændre størrelse, dobbeltklik for at nulstille',
+  'Hide the side panel': 'Skjul sidepanelet', 'Show the side panel': 'Vis sidepanelet', 'Nothing to go back to: no picture is open': 'Intet at gå tilbage til: der er intet billede åbent',
+  'Keys are kept in a sealed file on this computer only you can read; only the last four characters are shown here.': 'Nøgler gemmes i en krypteret fil på denne computer, som kun du kan læse; kun de sidste fire tegn vises her.',
 };
