@@ -4,6 +4,14 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.17.1 · 2026-12-23
+
+A small fix release.
+
+### Fixed
+
+- Right-clicking the window no longer opens the browser's menu (Back, Refresh, Save as, Print), and in the desktop app neither does a right-click in a plug-in's or an extension's panel or in the ComfyUI panel. Text fields and the terminal keep Cut, Copy and Paste, and formvis's own right-click menus work as before.
+
 ## 2.17.0 · 2026-12-21
 
 ### Added
