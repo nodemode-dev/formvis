@@ -2,6 +2,14 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Right-click no longer opens the browser's menu · _v2.17.1 (ui/browser-menu.ts new; main.ts; public/splash.html; src-tauri/src/browser_menu.rs new; src-tauri/src/main.rs window builder; src-tauri/src/window_state.rs CRASH_PAGE)
+
+- Kind: fix · logged 2026-12-23. The window is a web page, so a right-click nothing answered opened the web view's own menu (Back, Refresh, Save as, Print). `ui/browser-menu.ts` is a family file, byte for byte the same in every Form app. Its one listener sits on `document` in the bubble phase, so formvis's own menus and flyouts run first, and a tool button with nothing to show falls through to it.
+- The menu stays only where text is typed: `closest("input")` alone would also keep it on sliders, checkboxes and colour swatches. The terminal keeps it because xterm moves its text box under the pointer, so the menu there is Cut, Copy, Paste. Android is skipped: a long press selects text there and no browser menu exists.
+- The splash and the plain page after two renderer stops load no bundle, so each has the listener inline. The website demos start from their own entry and keep the visitor's menu.
+- The page cannot get into a plug-in's or an extension's panel (sandboxed without `allow-same-origin`) or into ComfyUI's page (another origin), so the shell brings the rule there: `browser_menu.rs`, a family file too, runs in every frame of the window through `initialization_script_for_all_frames` and does nothing in the window's own page. No sandbox or policy changed, and a right-click menu of the framed page's own still opens.
+- No removed code.
+
 ## The new strings in every language · _v2.17.0 (ui/i18n/*.ts, the 27 full tables)
 
 - Kind: fix · logged 2026-12-21. Seventeen strings of this version (Home's panel, the dock tour, More looks, the note for the sealed key file) stood in English in every language, and `Skip` replaced the translated `Close the guide` on the tour's card. Each full table has them at its end; es-MX and fr-CA take them from es and fr. Written without a native reader.

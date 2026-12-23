@@ -1,3 +1,4 @@
+import { hideBrowserMenu } from './ui/browser-menu';
 import { bootScale } from './ui/ui-scale';
 import { applyPlatform } from './io/android';
 import { markNativeMenus } from './ui/native-menu';
@@ -9,6 +10,7 @@ import { useNativeFilePicker } from './io/native-file-picker';
 import { startLanguage, startPageTranslator } from './ui/i18n';
 import { carryUiZoom } from './ui/prefs';
 
+hideBrowserMenu();
 applyPlatform();
 markNativeMenus();
 bootScale();
