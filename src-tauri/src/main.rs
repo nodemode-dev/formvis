@@ -9,6 +9,7 @@ use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_updater::UpdaterExt;
 
+mod browser_menu;
 mod display;
 mod engine_start;
 #[cfg(target_os = "linux")]
@@ -917,6 +918,7 @@ fn main() {
                                 ),
                                 None => String::new(),
                             })
+                            .initialization_script_for_all_frames(browser_menu::FRAMES)
                             .on_navigation({
                                 let handle = handle.clone();
                                 move |url| match window_state::shell_choice(url) {
