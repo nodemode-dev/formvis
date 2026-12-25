@@ -18,7 +18,7 @@ import { fillVector, mapPath, pathBounds, samplePath, shiftPath, subdividePath, 
 import { boxMap, chosenIndices, mappedPath, mirrorAbout, pathBox, turnAbout, type PathTransformEdit } from './path-transform';
 import { simplify, smoothAnchors } from './curve-fit';
 export { PATH_OPS, type PathOp } from './paths';
-import { charStyleOf, defaultText, liveText, loadTextFont, renderText, styleOf, textKey, warpPoint as textWarpPoint, WARP_STYLES, withCharStyle, withStyle } from './text';
+import { charStyleOf, defaultText, liveText, loadTextFont, renderText, styleOf, textKey, typeOn, warpPoint as textWarpPoint, WARP_STYLES, withCharStyle, withStyle } from './text';
 import { BASIC_PARAGRAPH, CHARACTER_RESET, PARAGRAPH_RESET, basicParagraph, readTypeDefaults, saveTypeDefaults } from './type-defaults';
 import type { CharacterStyle } from './types';
 import { Emitter } from './events';
@@ -3182,6 +3182,27 @@ export class Engine {
     const at = (q: Pt): Pt => ({ x: t.x + (q.x + dx - o.x) * sx, y: t.y + (q.y + dy - o.y) * sy });
     const live = v.live ? { ...v.live, box: { x: t.x + (v.live.box.x + dx - o.x) * sx, y: t.y + (v.live.box.y + dy - o.y) * sy, w: v.live.box.w * sx, h: v.live.box.h * sy }, ...(v.live.line ? { line: { ...v.live.line, a: at(v.live.line.a), b: at(v.live.line.b) } } : {}) } : null;
     return { raster: r.raster, transform: { ...t, x: r.x, y: r.y, w: r.raster.width, h: r.raster.height }, vector: { path, fill: look.fill, stroke: look.stroke, ...(look.gradient ? { gradient: look.gradient } : {}), ...(look.pattern ? { pattern: look.pattern } : {}), ...(live ? { live } : {}), origin: { x: r.x, y: r.y } }, shape: null };
+  }
+
+  /** A vector shape layer on a resampled canvas: its outline and live settings taken into box `t`, its stroke, corners
+   *  and arrow head by `k`, and drawn afresh, turned and flipped as it was. Null when its pixels are not its outline's. */
+  private shapeResized(l: Layer, t: Transform, k: number): Partial<Layer> | null {
+    const v = l.vector, o = l.raster;
+    if (!v || !o) return null;
+    const sx = t.w / o.width, sy = t.h / o.height, at = (q: Pt): Pt => ({ x: t.x + (q.x - v.origin.x) * sx, y: t.y + (q.y - v.origin.y) * sy });
+    const tiled = (q: ShapePattern | null | undefined): ShapePattern | null => (q ? { ...q, scale: Math.max(0.05, Math.min(16, q.scale * k)) } : null);
+    const stroke = v.stroke ? { ...v.stroke, width: v.stroke.width * k, ...(v.stroke.pattern ? { pattern: tiled(v.stroke.pattern) } : {}) } : null;
+    const path = mapPath(v.path, at), pattern = tiled(v.pattern), b = pathBounds(path), r = this.renderShape(path, { fill: v.fill, stroke, gradient: v.gradient ?? null, pattern });
+    if (!r || !b) return null;
+    const w = r.raster.width, h = r.raster.height, slack = 8 + ((w - b.w) * Math.max(sx, sy)) / k;
+    if (t.w > w + slack || t.h > h + slack) return null;
+    const m = mul(placement(t, t.w, t.h), translation(-t.x, -t.y)), c = applyMat(m, r.x + w / 2, r.y + h / 2), upright = !t.rotation && !t.flipX && !t.flipY;
+    const lv = v.live, ln = lv?.line;
+    const live = lv ? { ...lv, radius: lv.radius * k, box: { ...at(lv.box), w: lv.box.w * sx, h: lv.box.h * sy }, ...(ln ? { line: { a: at(ln.a), b: at(ln.b), weight: ln.weight * k, headLength: ln.headLength * k, headWidth: ln.headWidth * k } } : {}) } : null;
+    return {
+      raster: r.raster, transform: { ...t, x: upright ? r.x : c.x - w / 2, y: upright ? r.y : c.y - h / 2, w, h },
+      vector: { path, fill: v.fill, stroke, ...(v.gradient ? { gradient: v.gradient } : {}), ...(pattern ? { pattern } : {}), ...(live ? { live } : {}), origin: { x: r.x, y: r.y } },
+    };
   }
 
   /** Brackets a pointer gesture on the selected path, so a gesture on a Shape Path is one undo step. */
@@ -10192,6 +10213,7 @@ export class Engine {
       alphasScaled: (doc, w, h, sx, sy, smooth) => alphasRedrawn(doc, w, h, (g, m) => { g.imageSmoothingEnabled = smooth; g.drawImage(m.surface(), m.x * sx, m.y * sy, m.w * sx, m.h * sy); }),
       shapeScaled: (shape, k) => { const radii = cornerRadiiOf(shape); return { ...shape, cornerRadius: (Number(shape.cornerRadius) || 0) * k, ...(radii ? { cornerRadii: radii.map((v) => v * k) } : {}) }; },
       shapeRaster: (shape, w, h) => this.shapeRaster(shape, w, h),
+      shapeResized: (l, t, k) => this.shapeResized(l, t, k),
       deepResampled: (p, l, w, h) => {
         if (!l.channels) return null;
         const ch = resampleDeep(l.channels, w, h);
@@ -12702,8 +12724,8 @@ export class Engine {
         if (!l.raster || l.isGroup || l.adjustment) return l;
         const src = l.channels ?? deepFromRaster(l.raster);
         if (depth === 32) return { ...l, channels: from === 32 ? src : deepToLinear(src) };
-        const enc = from === 32 ? deepToned(src, tone.exposure, tone.gamma, tone.method) : src;
-        return depth === 16 ? { ...l, channels: enc, raster: from === 32 ? rasterFromDeep(enc) : l.raster } : { ...l, channels: undefined, raster: from === 32 ? rasterFromDeep(enc) : l.raster };
+        const enc = from === 32 ? deepToned(src, tone.exposure, tone.gamma, tone.method) : src, raster = from === 32 ? rasterFromDeep(enc) : l.raster;
+        return { ...l, channels: depth === 16 ? enc : undefined, raster, ...typeOn(l, raster) };
       });
       pp.doc = { ...pp.doc, layers: layers.map((l) => (l.bits && l.bits >= depth ? { ...l, bits: undefined } : l)), depth: depth === 8 ? undefined : depth };
       return true;

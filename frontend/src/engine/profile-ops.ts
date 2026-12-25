@@ -5,6 +5,7 @@ import { rasterFromChannels } from './channels';
 import { rasterFromDeep } from './deep';
 import { renderLab } from './lab';
 import { Raster } from './surface';
+import { typeOn } from './text';
 import type { Project } from './project';
 import type { ChannelPixels, DocProfile } from './types';
 import type { DocMode, ID } from './types';
@@ -30,7 +31,7 @@ export function assignCmykProfile(host: ProfileHost, profile: DocProfile, lut: L
   if (!p || p.doc.mode !== 'cmyk') return false;
   const ok = host.edit('Assign Profile', (pp) => {
     // A new ink record with the same values, so derive (1.55.9) reads the inks as set, not as an 8-bit edit to undo.
-    const layers = pp.doc.layers.map((l) => (l.channels?.mode === 'cmyk' ? { ...l, channels: { ...l.channels }, raster: rasterFromChannels(l.channels, lut) } : l));
+    const layers = pp.doc.layers.map((l) => { const r = l.channels?.mode === 'cmyk' ? rasterFromChannels(l.channels, lut) : null; return l.channels && r ? { ...l, channels: { ...l.channels }, raster: r, ...typeOn(l, r) } : l; });
     pp.doc = { ...pp.doc, layers, profile };
     return true;
   });
@@ -44,7 +45,7 @@ export function convertCmykProfile(host: ProfileHost, profile: DocProfile, inks:
   const p = host.current;
   if (!p || p.doc.mode !== 'cmyk') return false;
   const ok = host.edit('Convert to Profile', (pp) => {
-    const layers = pp.doc.layers.map((l) => { const ch = inks.get(l.id); return ch ? { ...l, channels: ch, raster: rasterFromChannels(ch, lut) } : l; });
+    const layers = pp.doc.layers.map((l) => { const ch = inks.get(l.id), r = ch ? rasterFromChannels(ch, lut) : null; return ch ? { ...l, channels: ch, raster: r, ...typeOn(l, r) } : l; });
     pp.doc = { ...pp.doc, layers, profile };
     return true;
   });
@@ -62,8 +63,8 @@ export function convertToProfileLinear(host: ProfileHost, target: DocProfile | n
       if (!l.channels || l.channels.mode !== 'rgb' || l.isGroup) return l;
       const d = new Float32Array(l.channels.data);
       for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; for (let c = 0; c < 3; c++) d[i + c] = Math.max(0, m[c][0] * r + m[c][1] * g + m[c][2] * b); }
-      const ch = { ...l.channels, data: d };
-      return { ...l, channels: ch, raster: rasterFromDeep(ch, true) };
+      const ch = { ...l.channels, data: d }, r = rasterFromDeep(ch, true);
+      return { ...l, channels: ch, raster: r, ...typeOn(l, r) };
     });
     pp.doc = { ...pp.doc, layers, profile: target ?? undefined };
     return true;
@@ -79,7 +80,7 @@ export function convertToProfile(host: ProfileHost, target: DocProfile | null, l
       if (!l.raster || l.isGroup) return l;
       const r = l.raster.clone(), d = r.ctx.getImageData(0, 0, r.width, r.height);
       applyLut(d.data, lut); r.ctx.putImageData(d, 0, 0); r.touch();
-      return { ...l, raster: r };
+      return { ...l, raster: r, ...typeOn(l, r) };
     });
     pp.doc = { ...pp.doc, layers, profile: target ?? undefined };
     return true;
@@ -101,7 +102,7 @@ export function convertDeepDocument(host: ProfileHost, plan: { mode: DocMode; pr
       if (ch.mode === 'cmyk' && plan.cmyk) raster = rasterFromChannels(ch, plan.cmyk.lut);
       else if (ch.mode === 'lab') { raster = new Raster(ch.width, ch.height); const img = raster.ctx.createImageData(ch.width, ch.height); renderLab(ch.data, img.data); raster.ctx.putImageData(img, 0, 0); raster.touch(); }
       else raster = rasterFromDeep(ch);
-      return { ...l, channels: plan.depth === 8 && ch.mode === 'rgb' ? undefined : ch, raster };
+      return { ...l, channels: plan.depth === 8 && ch.mode === 'rgb' ? undefined : ch, raster, ...typeOn(l, raster) };
     });
     pp.doc = { ...pp.doc, layers, mode: plan.mode, profile: plan.profile ?? undefined, depth: plan.depth === 8 ? undefined : plan.depth, palette: undefined };
     return true;

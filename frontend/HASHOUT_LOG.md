@@ -2,6 +2,18 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Type stays live through a change of depth, colour mode or profile · _v2.17.2 (engine/text.ts typeOn; engine/index.ts setDepth; engine/mode-ops.ts setCmyk, setRgbFromCmyk, setRgbFromLab, setGrayFromLab, convertMode, deriveChannels; engine/profile-ops.ts)
+
+- Kind: fix · logged 2026-12-25. Each of these draws a layer's pixels again and left `text.rendered` naming the old raster, so type was plain pixels from then on and its words were not saved. Only Grayscale paired them again. `typeOn(l, raster)` is that pairing, spread beside every new `raster`.
+- The type's own colour follows only where the mode cannot hold it: grey from Lab by its lightness, RGB from Duotone through the inks. Elsewhere it keeps its numbers, as Convert to Profile already said it does, so setting the words again uses them.
+
+## Image Size keeps type, shapes, smart objects and clips live · _v2.17.2 (engine/document-size.ts resampleImage, keepsPixels, SizeHost.shapeResized; engine/index.ts shapeResized)
+
+- Kind: fix · logged 2026-12-25. `resampleImage` gave every layer a new raster. Type is live only while `text.rendered` names its raster, a smart object's scale is read as box over raster, and a clip's other frames have the old size, so all three broke. Their box alone is scaled now, as Free Transform does; a mask tied to the box stays as it is, since `restack` counts on it having the raster's size. They no longer count against the megapixel limit: nothing is made for them.
+- A vector shape kept its outline, live settings and stroke in the old document's pixels. `shapeResized` takes them into the new box and draws the shape afresh. It reads the scale from box over raster, so a shape turned and then scaled comes out right too. A raster much larger than its outline (a shape cut by Delete Cropped Pixels before this version) is resampled as before.
+- Type is drawn scaled, not set again at the new size: setting it needs its fonts loaded, which cannot happen inside one step.
+- Replaced: `const transform = scaleBox(l.transform, sx, sy);`, `if (l.shape) {`, `} else if (l.raster) {`, `placement: mask.placement ? scaleBox(mask.placement, sx, sy) : null`.
+
 ## Right-click no longer opens the browser's menu · _v2.17.1 (ui/browser-menu.ts new; main.ts; public/splash.html; src-tauri/src/browser_menu.rs new; src-tauri/src/main.rs window builder; src-tauri/src/window_state.rs CRASH_PAGE)
 
 - Kind: fix · logged 2026-12-23. The window is a web page, so a right-click nothing answered opened the web view's own menu (Back, Refresh, Save as, Print). `ui/browser-menu.ts` is a family file, byte for byte the same in every Form app. Its one listener sits on `document` in the bubble phase, so formvis's own menus and flyouts run first, and a tool button with nothing to show falls through to it.

@@ -7,6 +7,7 @@ import { carryMarks } from './guides-ops';
 import { resampleRaster, type ResampleMethod } from './resample';
 import { SelectionMask } from './selection';
 import { borderCoverage } from './canvas-border';
+import { liveText } from './text';
 
 export type { ResampleMethod } from './resample';
 
@@ -25,6 +26,7 @@ export interface SizeHost {
   alphasScaled(doc: Doc, w: number, h: number, sx: number, sy: number, smooth: boolean): Partial<Doc>;
   shapeScaled(shape: NonNullable<Layer['shape']>, k: number): NonNullable<Layer['shape']>;
   shapeRaster(shape: NonNullable<Layer['shape']>, w: number, h: number): Raster;
+  shapeResized(l: Layer, t: Transform, k: number): Partial<Layer> | null;
   deepResampled(p: Project, l: Layer, w: number, h: number): { channels: NonNullable<Layer['channels']>; raster: Raster } | null;
 }
 
@@ -42,6 +44,9 @@ const scaledDims = (r: Raster, sx: number, sy: number): { w: number; h: number }
   w: Math.max(1, Math.round(r.width * sx)),
   h: Math.max(1, Math.round(r.height * sy)),
 });
+
+/** Type, a smart object and a clip are drawn from something kept beside their pixels, so their box alone is scaled. */
+const keepsPixels = (l: Layer): boolean => liveText(l) || !!l.smart || !!l.video;
 
 const resampled = (src: Raster, w: number, h: number, sampling: ResampleMethod): Raster => {
   const kernel = resampleRaster(src, w, h, sampling);
@@ -121,7 +126,7 @@ export function resampleImage(
   const sy = height / old.height;
   let total = 0;
   for (const l of old.layers) {
-    if (l.raster) {
+    if (l.raster && !keepsPixels(l)) {
       const d = scaledDims(l.raster, sx, sy);
       total += d.w * d.h;
     }
@@ -135,14 +140,17 @@ export function resampleImage(
   const recorded = host.edit('Image Size', (p) => {
     const doc = p.doc;
     const scaled: Layer[] = doc.layers.map((l) => {
-      const transform = scaleBox(l.transform, sx, sy);
-      let raster = l.raster;
+      const boxed = scaleBox(l.transform, sx, sy);
+      const drawn = host.shapeResized(l, boxed, k);
+      const transform = drawn?.transform ?? boxed;
+      const settled = !!drawn || keepsPixels(l);
+      let raster = drawn?.raster ?? l.raster;
       let channels = l.channels;
       let shape = l.shape;
-      if (l.shape) {
+      if (l.shape && !settled) {
         shape = host.shapeScaled(l.shape, k);
         raster = host.shapeRaster(shape, Math.max(1, Math.round(transform.w)), Math.max(1, Math.round(transform.h)));
-      } else if (l.raster) {
+      } else if (l.raster && !settled) {
         const d = scaledDims(l.raster, sx, sy);
         const deep = host.deepResampled(p, l, d.w, d.h);
         if (deep) {
@@ -153,9 +161,9 @@ export function resampleImage(
         }
       }
       let mask = l.mask;
-      if (mask) {
+      if (mask && (mask.placement || !keepsPixels(l))) {
         const mr = mask.raster ? resampled(mask.raster, scaledDims(mask.raster, sx, sy).w, scaledDims(mask.raster, sx, sy).h, sampling) : null;
-        mask = { ...mask, raster: mr, placement: mask.placement ? scaleBox(mask.placement, sx, sy) : null };
+        mask = { ...mask, raster: mr, placement: mask.placement ? scaleBox(mask.placement, sx, sy) : drawn ? boxed : null };
       }
       const artboard = l.artboard
         ? {
@@ -167,7 +175,7 @@ export function resampleImage(
           }
         : l.artboard;
       const effects = scaleStyles && l.effects ? effectsFromData(scaledEffects(l.effects, k)) ?? l.effects : l.effects;
-      return { ...l, transform, raster, channels, shape, mask, artboard, ...(effects ? { effects } : {}) };
+      return { ...l, ...drawn, transform, raster, channels, shape, mask, artboard, ...(effects ? { effects } : {}) };
     });
     const grow = (x: number, y: number): Pt => ({ x: x * sx, y: y * sy });
     const layers = host.carryVectors(scaled, grow);
