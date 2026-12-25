@@ -6793,6 +6793,7 @@ export function startApp(): void {
       // Fresh copies first, then those they came from are removed: a crash in between loses nothing. A copy that did not open stays for the next start.
       await keepModified();
       for (const id of back) await recovery.drop(id);
+      await keepModified();   // a fresh copy that found no room beside the old ones has it now
       if (stuck.length) toast(`${stuck.join(', ')}: ${t('This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.')}`, 'error');
     };
     if (loadPrefs().restoreSession && !engine.projects.length) {
