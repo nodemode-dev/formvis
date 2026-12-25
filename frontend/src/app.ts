@@ -6850,5 +6850,7 @@ export function startApp(): void {
     updatePrefs({ whatsNewSeen: VERSION });
     whatsNew.show();
   }
+  recovery.unreadable = (why) => errorLog.add('Recovery copy', why);
+  void recovery.away().then((away) => { if (away) toast(t('The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.'), 'info', { ms: 0 }); });
   void Promise.race([faces, new Promise((r) => window.setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => { revealApp(); void offerRecovery().then(() => { offerWhatsNew(); }); }));
 }

@@ -846,6 +846,19 @@ export const api = {
     if (paths.length) files.forEach((f, i) => body.append('paths', paths[i] ?? f.name));
     return (await (await request('/projects/import', { method: 'POST', body })).json()) as OpenedProject;
   },
+  /** Recovery copies the engine keeps (routers/recovery.py): their ids, and whether this launch should keep its own there. */
+  async recoveryCopies(): Promise<{ away: boolean; copies: string[] }> {
+    return (await (await request('/recovery')).json()) as { away: boolean; copies: string[] };
+  },
+  async keepRecovery(id: string, manifest: object, files: FilePart[]): Promise<void> {
+    await request(`/recovery/${encodeURIComponent(id)}`, { method: 'POST', body: form({ manifest: JSON.stringify(manifest) }, files) });
+  },
+  async readRecovery(id: string): Promise<OpenedProject> {
+    return (await (await request(`/recovery/${encodeURIComponent(id)}`)).json()) as OpenedProject;
+  },
+  async dropRecovery(id: string): Promise<void> {
+    await request(`/recovery/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
   async fetchAsset(url: string): Promise<Blob> {
     return (await request(url.startsWith('/api') ? url.slice(4) : url)).blob();
   },

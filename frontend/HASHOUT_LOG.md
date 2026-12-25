@@ -58,6 +58,11 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - `maskTarget` is cleared when the active layer lost its mask, as Flatten All Masks does.
 - Removed: `mask: null, vectorMask: null` in bakeEffects's `alone`.
 
+## Recovery copies of a launch on another port · _v2.17.2 (io/recovery.ts held, askEngine, fromEngine, toEngine, recovery; io/api.ts recoveryCopies, keepRecovery, readRecovery, dropRecovery; app.ts startApp end)
+
+- Kind: fix · logged 2026-12-25. The why is in `backend/HASHOUT_LOG.md`. The record's fields besides the manifest and the files travel in the manifest under `recovery`, so a copy is an ordinary project file that can also be opened by hand. `clear` drops only the engine's copies this window has read: one that could not be read is reported to the error log and stays.
+- Removed: the four one-line members of `recovery`, which spoke to IndexedDB alone.
+
 ## Save As asks before it replaces a project whose ending it added · _v2.17.2 (app.ts projectPath, saveToDisk, saveCopy)
 
 - Kind: fix · logged 2026-12-25. The save panel asks only about the name it was given. On Linux it hands over `photo` as typed; formvis then added `.fvd` and wrote over `photo.fvd`. `projectPath` adds the ending and asks when that file exists; a path that came with the ending was already asked about.
