@@ -1,5 +1,7 @@
 /** Arabic, part c, plural forms only. MACHINE DRAFT: needs a native review. Arabic has six plural categories; {n} is written in the language's own digits by tn(). */
 export const ar: Record<string, string> = {
+  'Replace project?': 'هل تريد استبدال المشروع؟', '{file} already exists in {folder}.': 'الملف {file} موجود بالفعل في {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'لا يمكن الوصول هذه المرة إلى نسخ الاسترداد والفُرش المستوردة من مرات التشغيل السابقة، لأن برنامجًا آخر يستخدم العنوان الذي يحفظها formvis تحته. لم يُفقد شيء: أغلق ذلك البرنامج وشغّل formvis من جديد.',
   '{n} records.#zero': 'لا سجلات.',
   '{n} records.#one': 'سجل واحد.',
   '{n} records.#two': 'سجلان.',

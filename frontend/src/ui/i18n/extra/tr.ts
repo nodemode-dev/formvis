@@ -1,5 +1,7 @@
 /** Turkish, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const tr: Record<string, string> = {
+  'Replace project?': 'Proje değiştirilsin mi?', '{file} already exists in {folder}.': '{file} zaten {folder} klasöründe var.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Önceki açılışlardan kalan kurtarma kopyalarına ve içe aktarılan fırçalara bu kez ulaşılamıyor, çünkü formvis’in bunları sakladığı adresi başka bir program kullanıyor. Hiçbir şey kaybolmadı: o programı kapatın ve formvis’i yeniden başlatın.',
   'Working': 'İşleniyor',
   'GPU': 'GPU',
   'CPU': 'CPU',

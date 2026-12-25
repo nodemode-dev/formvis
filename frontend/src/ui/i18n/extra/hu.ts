@@ -1,5 +1,7 @@
 /** Hungarian, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const hu: Record<string, string> = {
+  'Replace project?': 'Lecseréli a projektet?', '{file} already exists in {folder}.': 'A(z) {file} már létezik itt: {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'A korábbi indítások helyreállítási másolatai és importált ecsetjei most nem érhetők el, mert egy másik program használja azt a címet, amely alatt a formvis tárolja őket. Semmi sem veszett el: zárja be azt a programot, és indítsa újra a formvist.',
   'Working': 'Feldolgozás',
   'GPU': 'GPU',
   'CPU': 'CPU',

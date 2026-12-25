@@ -1,5 +1,7 @@
 /** Swedish, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const sv: Record<string, string> = {
+  'Replace project?': 'Ersätta projektet?', '{file} already exists in {folder}.': '{file} finns redan i {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Återställningskopior och importerade penslar från tidigare starter går inte att nå den här gången, eftersom ett annat program använder adressen som formvis sparar dem under. Inget har gått förlorat: stäng det programmet och starta formvis igen.',
   'Working': 'Arbetar',
   'GPU': 'GPU',
   'CPU': 'CPU',

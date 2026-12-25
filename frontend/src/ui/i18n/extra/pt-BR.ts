@@ -1,5 +1,7 @@
 /** Brazilian Portuguese, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const ptBR: Record<string, string> = {
+  'Replace project?': 'Substituir o projeto?', '{file} already exists in {folder}.': '{file} já existe em {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'As cópias de recuperação e os pincéis importados de inicializações anteriores estão fora de alcance desta vez, porque outro programa usa o endereço em que o formvis os guarda. Nada foi perdido: feche esse programa e inicie o formvis novamente.',
   'Working': 'Processando',
   'GPU': 'GPU',
   'CPU': 'CPU',

@@ -1,5 +1,7 @@
 /** Finnish, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const fi: Record<string, string> = {
+  'Replace project?': 'Korvataanko projekti?', '{file} already exists in {folder}.': '{file} on jo kansiossa {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Aiempien käynnistysten palautuskopiot ja tuodut siveltimet eivät ole tällä kertaa käytettävissä, koska toinen ohjelma käyttää osoitetta, jonka alla formvis säilyttää niitä. Mitään ei ole kadonnut: sulje kyseinen ohjelma ja käynnistä formvis uudelleen.',
   'Working': 'Käsitellään',
   'GPU': 'GPU',
   'CPU': 'CPU',

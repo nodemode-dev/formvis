@@ -1,5 +1,7 @@
 /** Vietnamese, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const vi: Record<string, string> = {
+  'Replace project?': 'Thay thế dự án?', '{file} already exists in {folder}.': '{file} đã có trong {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Lần này không truy cập được các bản sao khôi phục và cọ đã nhập từ những lần khởi động trước, vì một chương trình khác đang dùng địa chỉ mà formvis lưu chúng. Không có gì bị mất: hãy đóng chương trình đó rồi khởi động lại formvis.',
   'Working': 'Đang xử lý',
   'GPU': 'GPU',
   'CPU': 'CPU',
