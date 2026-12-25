@@ -134,8 +134,8 @@ function withVariant(spec: AssetSpec, v: AssetVariant): AssetSpec {
 
 /** Every layer or folder whose name parses to asset specs, drawn alone (a folder with its contents), trimmed, scaled to
  *  each spec and encoded; a spec with no size of its own is written once per default variant when there are any. */
-export async function assetFiles(engine: Engine, engineUp: boolean, variants: readonly AssetVariant[] = parseVariants(loadVariantText())): Promise<Array<{ name: string; blob: Blob }>> {
-  const p = engine.current, files: Array<{ name: string; blob: Blob }> = [], used = new Set<string>();
+export async function assetFiles(engine: Engine, engineUp: boolean, variants: readonly AssetVariant[] = parseVariants(loadVariantText()), p = engine.current): Promise<Array<{ name: string; blob: Blob }>> {
+  const files: Array<{ name: string; blob: Blob }> = [], used = new Set<string>();
   if (!p) return files;
   for (const l of p.doc.layers) {
     if (l.adjustment || (!l.isGroup && !l.raster)) continue;
@@ -147,7 +147,7 @@ export async function assetFiles(engine: Engine, engineUp: boolean, variants: re
       if (blob) files.push({ name: uniqueName(spec.name, used), blob });
     }
     if (!pixel.length) continue;
-    const img = l.isGroup ? engine.renderGroupAlone(l.id) : engine.renderLayerAlone(l.id), cut = img ? trimSurface(img) : null;
+    const img = l.isGroup ? engine.renderGroupAlone(l.id, p) : engine.renderLayerAlone(l.id, p), cut = img ? trimSurface(img) : null;
     if (!cut) continue;
     for (const base of pixel) for (const spec of base.size || !variants.length ? [base] : variants.map((v) => withVariant(base, v))) files.push({ name: uniqueName(spec.name, used), blob: await encodeAsset(cut, spec, engineUp) });
   }

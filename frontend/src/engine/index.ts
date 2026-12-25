@@ -9094,8 +9094,8 @@ export class Engine {
 
   /** One layer drawn by itself at the document's size (1.51.7, for OpenRaster): its mask and effects applied, everything
    *  else hidden, at full opacity and Normal blend, as the file keeps those separately. */
-  renderLayerAlone(id: ID): Surface {
-    const p = this.current, s = createSurface(p?.doc.width ?? 1, p?.doc.height ?? 1);
+  renderLayerAlone(id: ID, p = this.current): Surface {
+    const s = createSurface(p?.doc.width ?? 1, p?.doc.height ?? 1);
     const l = p?.layer(id);
     if (!p || !l) return s;
     const keep = new Set<ID>([id]);
@@ -9136,8 +9136,8 @@ export class Engine {
 
   /** A folder drawn by itself at the document's size: its contents as authored (hidden layers stay hidden), the folder
    *  and its parents at full opacity and Normal blend, everything outside it hidden. */
-  renderGroupAlone(id: ID): Surface {
-    const p = this.current, s = createSurface(p?.doc.width ?? 1, p?.doc.height ?? 1);
+  renderGroupAlone(id: ID, p = this.current): Surface {
+    const s = createSurface(p?.doc.width ?? 1, p?.doc.height ?? 1);
     const g = p?.layer(id);
     if (!p || !g?.isGroup) return s;
     const keep = new Set<ID>([id]), inside = (x: Layer): boolean => { for (let a = x.parentId; a; a = p.layer(a)?.parentId ?? null) if (a === id) return true; return false; };
@@ -12349,8 +12349,7 @@ export class Engine {
     return true;
   }
 
-  async exportBlob(type: 'image/png' | 'image/jpeg' | 'image/webp', quality = 0.92): Promise<Blob | null> {
-    const p = this.current;
+  async exportBlob(type: 'image/png' | 'image/jpeg' | 'image/webp', quality = 0.92, p = this.current): Promise<Blob | null> {
     if (!p) return null;
     let flat: Surface | null = null;
     if (type !== 'image/jpeg') {

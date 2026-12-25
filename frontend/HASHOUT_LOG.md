@@ -32,6 +32,12 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - Type is drawn scaled, not set again at the new size: setting it needs its fonts loaded, which cannot happen inside one step.
 - Replaced: `const transform = scaleBox(l.transform, sx, sy);`, `if (l.shape) {`, `} else if (l.raster) {`, `placement: mask.placement ? scaleBox(mask.placement, sx, sy) : null`.
 
+## A save and a close stay with their document · _v2.17.2 (app.ts saveWork, generateAssets, postHostSave, fireEvent, requestClose; io/image-assets.ts assetFiles; engine/index.ts exportBlob, renderLayerAlone, renderGroupAlone)
+
+- Kind: fix · logged 2026-12-25. Editing goes on while a save runs, but what follows it read `engine.current`: with another tab chosen meanwhile, its image assets were written, or it was posted to the page around an embedded window. The document is taken before the wait and passed on; the three engine methods take it as a last argument, the active one by default. What Script Events ties to Save runs only while that document is on show, since an action works on the active one.
+- Closing a tab asks again when the document changed during its save or while its copy for Reopen Closed Tab was made. Apply to All answers the first question only.
+- Removed: `const p = engine.current;` in generateAssets, postHostSave and assetFiles.
+
 ## A recovery copy that does not open is kept · _v2.17.2 (app.ts offerRecovery; ui/i18n/more/*.ts; ../docs/MANUAL.md)
 
 - Kind: fix · logged 2026-12-25. After the restore every copy without an open document was dropped, also one that had failed to reopen, and past 512 MB in all Earlier States had not kept it either. Only the copies that did reopen are dropped now, after the fresh ones are written; the others are named and stay. Edit > Purge > Working Files deletes them. When Earlier States did not take the set, the question says that Cancel deletes the copies.

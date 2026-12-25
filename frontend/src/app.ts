@@ -1398,20 +1398,19 @@ export function startApp(): void {
   }
 
   async function saveWork(saveAs: boolean): Promise<boolean> {
-    const ok = await saveCore(saveAs);
-    if (ok) fireEvent('save');
-    if (ok && hostLink.embedded) await postHostSave();
-    if (ok && !saveAs && engine.current?.doc.assetsOnSave) await generateAssets(true).catch((err) => { toast(`The project was saved, but its image assets were not written. ${message(err)}`, 'error'); });
+    const p = engine.current, ok = await saveCore(saveAs);
+    if (ok) fireEvent('save', p);
+    if (ok && hostLink.embedded) await postHostSave(p);
+    if (ok && !saveAs && p?.doc.assetsOnSave) await generateAssets(true, false, p).catch((err) => { toast(`The project was saved, but its image assets were not written. ${message(err)}`, 'error'); });
     return ok;
   }
 
   /** Image Assets (36.14): the zip of every layer named like hero.png; `quiet` (on save) says nothing when none are named. */
-  async function generateAssets(quiet: boolean, toFolder = false): Promise<void> {
-    const p = engine.current;
+  async function generateAssets(quiet: boolean, toFolder = false, p = engine.current): Promise<void> {
     if (!p) return;
     const into = toFolder ? await pickOutFolder() : null;
     if (toFolder && !into) { toast('Choosing a folder needs a browser that can write to one; Generate Image Assets downloads a zip instead.', 'info'); }
-    const files = await assetFiles(engine, !!caps);
+    const files = await assetFiles(engine, !!caps, undefined, p);
     if (!files.length) { if (!quiet) toast('No layer names hold an asset name such as hero.png.', 'info'); return; }
     if (into) { await writeFolder(into, files); toast(`Wrote ${files.length} image asset${files.length === 1 ? '' : 's'} into ${into.name}.`, 'info'); return; }
     if (caps?.desktop && !toFolder) {
@@ -3195,15 +3194,14 @@ export function startApp(): void {
   }
 
   /** What Save posts to the parent page: the project as manifest and files, or the flat picture when a layer is tiled. */
-  async function postHostSave(): Promise<void> {
-    const p = engine.current;
+  async function postHostSave(p: typeof engine.current): Promise<void> {
     if (!p) return;
     try {
       if (p.doc.layers.some((l) => l.tiled)) throw new Error('tiled');
       const { manifest, files } = await serialize(p.doc, p.activeId, engine.pathsOf(p), engine.timelineFor(p));
       hostLink.save({ name: p.name, width: p.doc.width, height: p.doc.height, manifest, files });
     } catch {
-      const blob = await engine.exportBlob('image/png');
+      const blob = await engine.exportBlob('image/png', undefined, p);
       if (!blob) return;
       const dataUrl = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
       hostLink.save({ name: p.name, width: p.doc.width, height: p.doc.height, dataUrl });
@@ -3216,16 +3214,21 @@ export function startApp(): void {
     if (saving.size) await savesDone(id);
     const p = engine.projects.find((x) => x.id === id);
     if (!p) return true;
-    if (p.modified) {
-      // As the target's Unsaved Changes: Save closes only once the save succeeds; Cancel keeps the document open.
-      const choice = answer ?? await askSaveChanges(p.name);
-      if (choice === 'cancel') return false;
-      if (choice === 'save') {
+    for (let given = answer, discard = false; ;) {
+      // As the target's Unsaved Changes: Save closes only once the save succeeds; Cancel keeps the document open. Editing
+      // goes on while a save runs, so what was changed meanwhile is asked about again.
+      while (p.modified && !discard) {
+        const choice = given ?? await askSaveChanges(p.name);
+        given = null;
+        if (choice === 'cancel') return false;
+        if (choice === 'discard') { discard = true; break; }
         if (engine.current !== p) engine.switchTo(p.id);
-        if (!(await save(false))) return false;
+        if (engine.current !== p || !(await save(false))) return false;
       }
+      await rememberClosed(p);
+      if (discard || !p.modified) break;
+      if (closedTabs[closedTabs.length - 1]?.id === id) closedTabs.pop();
     }
-    await rememberClosed(p);
     engine.closeProject(id);
     if (!engine.projects.includes(p)) return true;
     if (closedTabs[closedTabs.length - 1]?.id === id) closedTabs.pop();
@@ -3475,8 +3478,10 @@ export function startApp(): void {
       list: () => catalogue.listCommands().map((c) => ({ id: c.id, label: c.label })),
     });
   }
-  function fireEvent(e: ScriptEvent): void {
+  /** Runs what Script Events ties to `e`; with `of`, the document it is about, only while that one is on show, as scripts and actions work on the active document. */
+  function fireEvent(e: ScriptEvent, of: typeof engine.current = null): void {
     void scriptEvents.fire(e, async (b) => {
+      if (of && engine.current !== of) return 'another document was on show';
       if (b.script !== undefined) {
         const r = await runScriptSource(b.script);
         if (!r.ok) throw new Error(r.error ?? 'The script failed.');
