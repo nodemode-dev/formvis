@@ -58,6 +58,10 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - `maskTarget` is cleared when the active layer lost its mask, as Flatten All Masks does.
 - Removed: `mask: null, vectorMask: null` in bakeEffects's `alone`.
 
+## Count marks keep their group when the canvas changes · _v2.17.2 (engine/guides-ops.ts carryMarks)
+
+- Kind: fix · logged 2026-12-25. Removed: `[{ x: q.x, y: q.y }]`, which left out `g`.
+
 ## Nested smart objects of any depth, and outlines of any length · _v2.17.2 (io/project-io.ts NAME_ROOM, serialize, deserialize; engine/paths.ts pathFrom)
 
 - Kind: fix · logged 2026-12-25. Each level of nesting puts its layer's id in front of every file name inside, and the engine takes 200 characters, so a masked layer four smart objects deep could not be saved. A name past `NAME_ROOM` is kept as `<id>.nx.<number>`, listed in the record's `smartNestedNames`. Names that fit stay as they were, so older versions open every project they could have saved themselves.
