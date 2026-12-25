@@ -1,4 +1,4 @@
-import type { BlendMode, ID, Layer, Pt, Rect, RGB } from './types';
+import type { BlendMode, ID, Layer, Pt, Rect, RGB, Transform } from './types';
 import { compositeOp, LIMITS } from './types';
 import type { Mat } from './geometry';
 import { applyMat, boundsOf, integral, invert, isAxisAligned, placement, setMat, unionRect, unitPoint, contains } from './geometry';
@@ -297,10 +297,10 @@ export function flipLayers(host: PaintHost, horizontal: boolean): void {
   host.setFlipAgain(horizontal);
 }
 
-/** A 16-bit, CMYK or Lab layer's floats, grown with its raster from `r` to `to`. */
-function grownFloats(layer: Layer, r: Raster, ox: number, oy: number, to: Raster): Partial<Layer> {
+/** A 16-bit, CMYK or Lab layer's floats, grown with its raster from `r` to `to` in `box`. */
+function grownFloats(layer: Layer, r: Raster, ox: number, oy: number, to: Raster, box: Transform): Partial<Layer> {
   const ch = layer.channels;
-  return ch && ch.width === r.width && ch.height === r.height ? { channels: growChannels(ch, ox, oy, to.width, to.height) } : {};
+  return ch && ch.width === r.width && ch.height === r.height ? { channels: growChannels(ch, ox, oy, to, box) } : {};
 }
 
 export function growLayer(p: Project, layer: Layer, want: Rect): Raster {
@@ -325,7 +325,8 @@ export function growLayer(p: Project, layer: Layer, want: Rect): Raster {
   const nr = new Raster(u.w, u.h);
   nr.ctx.drawImage(r.canvas, ox, oy);
   nr.touch();
-  const patch: Partial<Layer> = { raster: nr, transform: { ...t, x: u.x, y: u.y, w: u.w, h: u.h }, ...grownFloats(layer, r, ox, oy, nr) };
+  const to: Transform = { ...t, x: u.x, y: u.y, w: u.w, h: u.h };
+  const patch: Partial<Layer> = { raster: nr, transform: to, ...grownFloats(layer, r, ox, oy, nr, to) };
   if (apart && m) patch.mask = { ...m, placement: { ...t } };
   else if (m && mr && m.placement === null) {
     const nm = Raster.filled(u.w, u.h, '#ffffff');
@@ -351,7 +352,8 @@ function growPlaced(p: Project, layer: Layer, r: Raster, need: Rect): Raster {
   const nr = new Raster(u.w, u.h);
   nr.ctx.drawImage(r.canvas, ox, oy);
   nr.touch();
-  const patch: Partial<Layer> = { raster: nr, transform: { ...t, x: c.x - w / 2, y: c.y - h / 2, w, h }, ...grownFloats(layer, r, ox, oy, nr) };
+  const to: Transform = { ...t, x: c.x - w / 2, y: c.y - h / 2, w, h };
+  const patch: Partial<Layer> = { raster: nr, transform: to, ...grownFloats(layer, r, ox, oy, nr, to) };
   if (apart && m) patch.mask = { ...m, placement: { ...t } };
   else if (tied && m && mr) {
     const nm = Raster.filled(u.w, u.h, '#ffffff');

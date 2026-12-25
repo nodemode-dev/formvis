@@ -533,7 +533,8 @@ export function sampleOriginal(host: MoveHost, pt: Pt, composite: boolean, radiu
     const p = host.current;
     if (!p) return null;
     if (!p.maskTarget && !host.canPaint(p)) return null;
-    const was = p.doc, t = host.target(p);
+    const was = p.doc, l = p.activeLayer, own = l && !l.adjustment && !(p.maskTarget && l.mask) ? l.raster : null;
+    const t = l && own ? { raster: own, local: placement(l.transform, own.width, own.height) } : host.target(p);   // a layer is read as it is: grown to the canvas it would only add clear pixels
     p.doc = was;
     const inv = invert(t.local);
     const q = applyMat(inv, pt.x, pt.y);

@@ -1043,7 +1043,7 @@ export class Engine {
     this.measureChanged();
   }
   private marksKeep(p: Project, prior: Doc, name: string, before: { samplers: Pt[]; ruler: { a: Pt; b: Pt } | null }): void {
-    this.markSteps.set(prior, { name, after: p.doc, before, then: this.marksNow(p) });
+    this.markSteps.set(p.history.startOf(prior), { name, after: p.doc, before, then: this.marksNow(p) });
   }
   /** `more`: a perspective's plane, and what layer styles were scaled by; both for `carryKept`. */
   carryMeasure(p: Project, prior: Doc, name: string, map: (x: number, y: number) => Pt, more: Omit<CanvasChange, 'map'> = {}): void {

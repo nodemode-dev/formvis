@@ -78,6 +78,9 @@ export class History {
   /** The document the step being built started from. */
   get pendingDoc(): Doc | null { return this.pending?.before.doc ?? null; }
 
+  /** The document Undo of the step being built brings back, for the one it was opened on; any other document as it is. */
+  startOf(doc: Doc): Doc { return this.pending?.opened === doc ? this.pending.before.doc : doc; }
+
   /** True while the step being built has done nothing but take over a layer readied before it. */
   onlyGrown(doc: Doc): boolean { const p = this.pending; return !!p && p.opened === doc && p.before.doc !== doc && !p.patches.length && !p.carried.length; }
 

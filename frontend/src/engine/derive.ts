@@ -1,6 +1,7 @@
 import { applyLut4, inkOf, type Ink, type Lut3x4, type Lut4 } from './colour-lut';
 import { encodeLab, labFromRgba, renderLab, srgbToLab } from './lab';
-import type { ChannelPixels } from './types';
+import type { Raster } from './surface';
+import type { ChannelPixels, Transform } from './types';
 
 /** Generated pixels through the working table (1.55.9, DEV_PLAN 22.7, the plan's rule 2). An operation that draws
  *  8-bit pixels (text, shapes, gradients, fills, pastes, the retouching tools, the filters not yet on the float
@@ -39,15 +40,23 @@ export function deriveWhole(img: ImageData, t: DeriveTables | null, lab = false,
   return t ? { mode: 'cmyk', n: 4, width: w, height: h, data: out } : { mode: 'rgb', n: 3, width: w, height: h, data: out };
 }
 
-/** The floats a grown layer's floats were made from, so a step's end still knows them as that layer's own. */
-export const grownFrom = new WeakMap<ChannelPixels, ChannelPixels>();
+/** A layer's floats, the raster they belong to and its box, as they were when both grew. */
+interface Grown { from: ChannelPixels; raster: Raster; transform: Transform }
+const grownWith = new WeakMap<ChannelPixels, Grown>();
 
-/** The floats of a layer whose raster grew: the same pixels at `ox`, `oy` in `w` by `h`, transparent around them. */
-export function growChannels(ch: ChannelPixels, ox: number, oy: number, w: number, h: number): ChannelPixels {
-  const S = ch.n + 1, row = ch.width * S, data = new Float32Array(w * h * S);
+/** What floats `ch` grew with when they are floats `own` grown, however often; null when they are not. */
+export function grownOf(ch: ChannelPixels, own: ChannelPixels): Grown | null {
+  const g = grownWith.get(ch);
+  for (let q = g; q; q = grownWith.get(q.from)) if (q.from === own) return g ?? null;
+  return null;
+}
+
+/** The floats of a layer whose raster grew to `raster` in box `transform`: the same pixels at `ox`, `oy`, transparent around them. */
+export function growChannels(ch: ChannelPixels, ox: number, oy: number, raster: Raster, transform: Transform): ChannelPixels {
+  const S = ch.n + 1, row = ch.width * S, w = raster.width, h = raster.height, data = new Float32Array(w * h * S);
   for (let y = 0; y < ch.height; y++) data.set(ch.data.subarray(y * row, (y + 1) * row), ((y + oy) * w + ox) * S);
   const out = { ...ch, width: w, height: h, data };
-  grownFrom.set(out, grownFrom.get(ch) ?? ch);
+  grownWith.set(out, { from: ch, raster, transform });
   return out;
 }
 
