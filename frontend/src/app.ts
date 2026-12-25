@@ -1496,6 +1496,16 @@ export function startApp(): void {
     });
   }
 
+  /** A path from the save panel with the project ending. The panel asks before it replaces the file it was given, but it
+   *  never saw the name with an ending added here, so that is asked now; null when the file there is to stay. */
+  async function projectPath(path: string): Promise<string | null> {
+    if (/\.fvd$/i.test(path)) return path;
+    const full = `${path}.fvd`, [there] = await api.stat([full]);
+    if (!there?.exists) return full;
+    const text = t('{file} already exists in {folder}.').replace('{file}', () => baseName(full)).replace('{folder}', () => folderOf(full));
+    return (await confirmAction(t('Replace project?'), text, 'Replace', true)) ? full : null;
+  }
+
   /** The desktop app's Save and Save As (1.87.0): true when saved, false when cancelled or failed, null when the save
    *  panel is not available (the library prompt is used instead). */
   async function saveToDisk(p: NonNullable<typeof engine.current>, saveAs: boolean): Promise<boolean | null> {
@@ -1504,8 +1514,8 @@ export function startApp(): void {
       const folder = p.filePath ? folderOf(p.filePath) : (await api.libraryFolder())?.folder ?? '';
       const file = `${stripExt(p.name).replace(/[/\\:*?"<>|]/g, '-') || 'Untitled'}.fvd`;
       try { path = await chooseSavePath(saveAs ? 'Save As' : 'Save', folder ? `${folder}/${file}` : file, [PROJECT_FILTER]); } catch { return null; }
+      if (path) path = await projectPath(path);
       if (!path) return false;
-      if (!/\.fvd$/i.test(path)) path = `${path}.fvd`;
     }
     const target = path;
     return saveTask(p, async () => {
@@ -1542,9 +1552,10 @@ export function startApp(): void {
       const file = `${name.replace(/[/\\:*?"<>|]/g, '-') || 'Untitled'}.fvd`;
       let path: string | null | undefined;
       try { path = await chooseSavePath('Save a Copy', folder ? `${folder}/${file}` : file, [PROJECT_FILTER]); } catch { path = undefined; }
+      if (path) path = await projectPath(path);
       if (path === null) return;
       if (path) {
-        const target = /\.fvd$/i.test(path) ? path : `${path}.fvd`;
+        const target = path;
         await engine.task(async () => {
           try {
             const { manifest, files } = await serialize(doc, layers ? p.activeId : doc.layers[0]?.id ?? null, engine.pathsOf(p), layers ? engine.timelineFor(p) : null);

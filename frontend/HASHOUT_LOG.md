@@ -58,6 +58,11 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - `maskTarget` is cleared when the active layer lost its mask, as Flatten All Masks does.
 - Removed: `mask: null, vectorMask: null` in bakeEffects's `alone`.
 
+## Save As asks before it replaces a project whose ending it added · _v2.17.2 (app.ts projectPath, saveToDisk, saveCopy)
+
+- Kind: fix · logged 2026-12-25. The save panel asks only about the name it was given. On Linux it hands over `photo` as typed; formvis then added `.fvd` and wrote over `photo.fvd`. `projectPath` adds the ending and asks when that file exists; a path that came with the ending was already asked about.
+- Removed: `if (!/\.fvd$/i.test(path)) path = `${path}.fvd`;` (saveToDisk) and the same as `const target` (saveCopy).
+
 ## A step starts before its tool readies the layer · _v2.17.2 (engine/history.ts grown, noteGrown, ungrown, begin, pendingDoc, onlyGrown, end; engine/index.ts target, edit; engine/image-edit.ts regionEdit; engine/pixel-move.ts sampleOriginal; engine/derive.ts grownFrom, growChannels; engine/paint-ops.ts grownFloats, growLayer, growPlaced; engine/mode-ops.ts deriveChannels)
 
 - Kind: fix · logged 2026-12-25. `Engine.target` grows a layer to the canvas so a tool can work past its edge. The brush opens its step first; Fill, Clear, Invert, the auto adjustments, the Paint Bucket, the Gradient tool, Move Pixels and the filters call `target` first, so their step's snapshot already held the grown layer and Undo left its box as large as the canvas. `target` now tells the history (`noteGrown`), and whichever step opens next while nothing else changed starts from the document before. It is in `History.begin` and not in the callers, because a step that opened without it would take the older document as its start and Undo would lose the steps between.
