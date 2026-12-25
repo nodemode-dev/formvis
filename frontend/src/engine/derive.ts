@@ -39,6 +39,18 @@ export function deriveWhole(img: ImageData, t: DeriveTables | null, lab = false,
   return t ? { mode: 'cmyk', n: 4, width: w, height: h, data: out } : { mode: 'rgb', n: 3, width: w, height: h, data: out };
 }
 
+/** The floats a grown layer's floats were made from, so a step's end still knows them as that layer's own. */
+export const grownFrom = new WeakMap<ChannelPixels, ChannelPixels>();
+
+/** The floats of a layer whose raster grew: the same pixels at `ox`, `oy` in `w` by `h`, transparent around them. */
+export function growChannels(ch: ChannelPixels, ox: number, oy: number, w: number, h: number): ChannelPixels {
+  const S = ch.n + 1, row = ch.width * S, data = new Float32Array(w * h * S);
+  for (let y = 0; y < ch.height; y++) data.set(ch.data.subarray(y * row, (y + 1) * row), ((y + oy) * w + ox) * S);
+  const out = { ...ch, width: w, height: h, data };
+  grownFrom.set(out, grownFrom.get(ch) ?? ch);
+  return out;
+}
+
 /** A layer drawn in one colour (type): its floats with that colour taken once, in the document's own terms (the profile's
  *  separation, the foreground's ink when it is that colour, Lab, linear light, or 16-bit RGB), under the 8-bit coverage
  *  as alpha. Edge pixels so carry the colour itself and not the colour read back from premultiplied bytes, which drifts

@@ -36,7 +36,8 @@ export class History {
   revision = 0;
   private past: HistoryEntry[] = [];
   private future: HistoryEntry[] = [];
-  private pending: { name: string; before: Snapshot; patches: PixelPatch[]; carried: Carried[] } | null = null;
+  private pending: { name: string; before: Snapshot; patches: PixelPatch[]; carried: Carried[]; opened: Doc } | null = null;
+  private grown: { from: Doc; to: Doc } | null = null;
   private depth = 0;
   private counter = 0;
   private saved = 0;
@@ -57,10 +58,28 @@ export class History {
   markSaved(): void { this.saved = this.revision; }
   markUnsaved(): void { this.saved = -1; }
 
+  /** A tool readied its layer (its pixels grown to the canvas, a mask made) before opening its step: `to` is the document
+   *  since, `from` the one before. The next step starts at `from`, so Undo gives the layer its own box back. */
+  noteGrown(from: Doc, to: Doc): void {
+    if (this.depth === 0 && from !== to) this.grown = { from: this.ungrown(from), to };
+  }
+
+  /** `doc`, or the document from before a tool readied its layer when nothing else has changed since. */
+  ungrown(doc: Doc): Doc { return this.grown?.to === doc ? this.grown.from : doc; }
+
   /** Opens a step. Only the outermost call starts one; nested calls just count deeper. */
   begin(name: string, snap: Snapshot): void {
-    if (this.depth++ === 0) this.pending = { name, before: snap, patches: [], carried: [] };
+    if (this.depth++ > 0) return;
+    const from = this.ungrown(snap.doc);
+    this.pending = { name, before: from === snap.doc ? snap : { ...snap, doc: from }, patches: [], carried: [], opened: snap.doc };
+    this.grown = null;
   }
+
+  /** The document the step being built started from. */
+  get pendingDoc(): Doc | null { return this.pending?.before.doc ?? null; }
+
+  /** True while the step being built has done nothing but take over a layer readied before it. */
+  onlyGrown(doc: Doc): boolean { const p = this.pending; return !!p && p.opened === doc && p.before.doc !== doc && !p.patches.length && !p.carried.length; }
 
   addPatch(patch: PixelPatch): void { if (this.pending) this.pending.patches.push(patch); }
   addCarried(c: Carried): void { if (this.pending) this.pending.carried.push(c); }
@@ -72,9 +91,9 @@ export class History {
     if (this.depth === 0) return false;
     this.depth--;
     if (this.depth > 0 || !this.pending) return false;
-    const p = this.pending;
+    const p = this.pending, idle = this.onlyGrown(snap.doc);
     this.pending = null;
-    const hooked = History.onStepEnd ? History.onStepEnd(this, p.before, p.patches) : null;
+    const hooked = History.onStepEnd && !idle ? History.onStepEnd(this, p.before, p.patches) : null;
     if (hooked) snap = { ...hooked, ...(snap.video !== undefined ? { video: snap.video } : {}), ...(snap.frames !== undefined ? { frames: snap.frames } : {}) };   // the timelines kept (1.59.5, 1.59.8)
     if (p.patches.length) { const kept = p.patches.flatMap(shrinkPatch); p.patches.length = 0; p.patches.push(...kept); }
     const framesSame = p.before.frames === undefined || JSON.stringify(p.before.frames) === JSON.stringify(snap.frames);
@@ -82,7 +101,10 @@ export class History {
     // and a timeline edit's (it carries the video timeline, 1.59.5) when the timeline changed.
     const pathsSame = !p.before.paths || JSON.stringify(p.before.paths) === JSON.stringify(snap.paths);
     const videoSame = p.before.video === undefined || JSON.stringify(p.before.video) === JSON.stringify(snap.video);
-    if (!p.patches.length && !p.carried.length && p.before.doc === snap.doc && p.before.selection === snap.selection && pathsSame && videoSame && framesSame) return false;
+    if (!p.patches.length && !p.carried.length && p.opened === snap.doc && p.before.selection === snap.selection && pathsSame && videoSame && framesSame) {
+      this.noteGrown(p.before.doc, snap.doc);
+      return false;
+    }
     const beforeRev = this.revision, afterRev = ++this.counter;
     this.revision = afterRev;
     this.past.push({ name: p.name, before: p.before, after: snap, patches: p.patches, beforeRev, afterRev, ...(p.carried.length ? { carried: p.carried } : {}) });

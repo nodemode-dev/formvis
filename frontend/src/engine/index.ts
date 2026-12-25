@@ -1482,12 +1482,13 @@ export class Engine {
     p.history.begin(name, p.snapshot());
     let ok: boolean | void = true;
     const cmyk = p.doc.mode === 'cmyk';
-    const deepBefore = (p.doc.depth ?? 8) > 8 || cmyk || p.doc.mode === 'lab' ? new Map(p.doc.layers.map((l) => [l.id, l])) : null;
+    let deepBefore = (p.doc.depth ?? 8) > 8 || cmyk || p.doc.mode === 'lab' ? new Map((p.history.pendingDoc ?? p.doc).layers.map((l) => [l.id, l])) : null;
     try { ok = fn(p); } catch (err) {
       if (nested) throw err;
       this.rollBack(p, name, err);
       return false;
     }
+    if (p.history.onlyGrown(p.doc)) deepBefore = null;
     if (deepBefore && !nested) this.deriveChannels(p, deepBefore, p.history.pendingPatches);
     if (deepBefore && !nested && p.doc.layers.some((l) => { const o = deepBefore.get(l.id); return !!o?.channels && l.raster !== o.raster && l.channels === o.channels; })) {
       const r = p.history.rollback();
@@ -5303,11 +5304,12 @@ export class Engine {
 
   private target(p: Project, at?: Pt, hint = false): { layer: Layer; target: Target; raster: Raster; local: Mat } | null {
     if (!this.paintable(p.activeLayer)) return null;
-    const l0 = p.activeLayer;   // read after the check: a chosen folder hands over to the layer inside it
+    const l0 = p.activeLayer, was = p.doc;   // read after the check: a chosen folder hands over to the layer inside it
     // An adjustment layer paints its mask (made, revealing all, when it has none).
     if (l0.adjustment && !l0.mask) p.updateLayer(l0.id, { mask: { raster: null, enabled: true, linked: true, placement: null } });
     const la = p.layer(l0.id) as Layer, target: Target = la.adjustment || (p.maskTarget && la.mask) ? 'mask' : 'pixels';
     const raster = target === 'mask' ? this.ensureMask(p, la, at) : this.ensurePixels(p, la);
+    p.history.noteGrown(was, p.doc);
     const l = p.layer(l0.id) as Layer;
     if (hint) this.hintTarget(p, l, target);
     const t = target === 'mask' ? (l.mask?.placement ?? l.transform) : l.transform;

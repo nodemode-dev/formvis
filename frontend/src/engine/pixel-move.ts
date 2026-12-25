@@ -533,7 +533,8 @@ export function sampleOriginal(host: MoveHost, pt: Pt, composite: boolean, radiu
     const p = host.current;
     if (!p) return null;
     if (!p.maskTarget && !host.canPaint(p)) return null;
-    const t = host.target(p);
+    const was = p.doc, t = host.target(p);
+    p.doc = was;
     const inv = invert(t.local);
     const q = applyMat(inv, pt.x, pt.y);
     ctx = t.raster.ctx;

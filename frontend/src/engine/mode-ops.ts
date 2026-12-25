@@ -8,7 +8,7 @@ import { Raster, ctxOf, type Surface } from './surface';
 import { Renderer, renderDoc } from './renderer';
 import { inkOf, renditionOf, type Ink, type Lut3x4, type Lut4 } from './colour-lut';
 import { rasterFromChannels } from './channels';
-import { deriveRegion, deriveWhole, renderRegion, type DeriveTables } from './derive';
+import { deriveRegion, deriveWhole, grownFrom, renderRegion, type DeriveTables } from './derive';
 import { decodeLab, labFromFloats, labFromRgba, labToSrgb, renderLab, srgbToLab as labFromRgbBytes } from './lab';
 import { applyDuotoneLut, curveAt, DUOTONE_COUNT, duotoneLut } from './duotone';
 import { splitChannels } from './multichannel';
@@ -71,8 +71,9 @@ export function deriveChannels(host: ModeHost, p: Project, before: ReadonlyMap<I
       const ch = deriveWhole(l.raster.read(), t, lab, linear), r = shown(l.raster, ch);
       return { ...l, channels: ch, raster: r, ...typeOn(l, r) };
     }
-    if (l.channels !== o.channels) return l;
-    if (l.raster !== o.raster) {
+    const grown = !!l.channels && grownFrom.get(l.channels) === o.channels;
+    if (l.channels !== o.channels && !grown) return l;
+    if (l.raster !== o.raster && !grown) {
       changed = true;
       const same = l.raster.width === o.raster.width && l.raster.height === o.raster.height && JSON.stringify(l.transform) === JSON.stringify(o.transform);
       const ch = same ? deriveRegion(o.channels, 0, 0, o.raster.read(), l.raster.read(), t, linear) : deriveWhole(l.raster.read(), t, lab, linear), r = shown(l.raster, ch);
@@ -81,7 +82,7 @@ export function deriveChannels(host: ModeHost, p: Project, before: ReadonlyMap<I
     const mine = patches.filter((q) => q.raster === l.raster);
     if (!mine.length) return l;
     changed = true;
-    let ch = o.channels;
+    let ch = grown && l.channels ? l.channels : o.channels;
     for (const q of mine) {
       ch = deriveRegion(ch, q.x, q.y, q.before, q.after, t, linear);
       const img = renderRegion(ch, q.x, q.y, q.before.width, q.before.height, lut, linear);

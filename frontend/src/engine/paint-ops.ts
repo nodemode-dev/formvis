@@ -7,6 +7,7 @@ import { createSurface, ctxOf, Raster } from './surface';
 import { SelectionMask } from './selection';
 import type { Project } from './project';
 import { byId, hierarchy, isDescendant } from './tree';
+import { growChannels } from './derive';
 import { diamondFill, reflectStops } from './gradients';
 import { PIXEL_BLENDS, blendPixels } from './blend';
 import { fromGray, resizeMask, toGray } from './filters';
@@ -296,6 +297,12 @@ export function flipLayers(host: PaintHost, horizontal: boolean): void {
   host.setFlipAgain(horizontal);
 }
 
+/** A 16-bit, CMYK or Lab layer's floats, grown with its raster from `r` to `to`. */
+function grownFloats(layer: Layer, r: Raster, ox: number, oy: number, to: Raster): Partial<Layer> {
+  const ch = layer.channels;
+  return ch && ch.width === r.width && ch.height === r.height ? { channels: growChannels(ch, ox, oy, to.width, to.height) } : {};
+}
+
 export function growLayer(p: Project, layer: Layer, want: Rect): Raster {
   const r = layer.raster;
   const need = integral(want);
@@ -318,7 +325,7 @@ export function growLayer(p: Project, layer: Layer, want: Rect): Raster {
   const nr = new Raster(u.w, u.h);
   nr.ctx.drawImage(r.canvas, ox, oy);
   nr.touch();
-  const patch: Partial<Layer> = { raster: nr, transform: { ...t, x: u.x, y: u.y, w: u.w, h: u.h } };
+  const patch: Partial<Layer> = { raster: nr, transform: { ...t, x: u.x, y: u.y, w: u.w, h: u.h }, ...grownFloats(layer, r, ox, oy, nr) };
   if (apart && m) patch.mask = { ...m, placement: { ...t } };
   else if (m && mr && m.placement === null) {
     const nm = Raster.filled(u.w, u.h, '#ffffff');
@@ -344,7 +351,7 @@ function growPlaced(p: Project, layer: Layer, r: Raster, need: Rect): Raster {
   const nr = new Raster(u.w, u.h);
   nr.ctx.drawImage(r.canvas, ox, oy);
   nr.touch();
-  const patch: Partial<Layer> = { raster: nr, transform: { ...t, x: c.x - w / 2, y: c.y - h / 2, w, h } };
+  const patch: Partial<Layer> = { raster: nr, transform: { ...t, x: c.x - w / 2, y: c.y - h / 2, w, h }, ...grownFloats(layer, r, ox, oy, nr) };
   if (apart && m) patch.mask = { ...m, placement: { ...t } };
   else if (tied && m && mr) {
     const nm = Raster.filled(u.w, u.h, '#ffffff');
