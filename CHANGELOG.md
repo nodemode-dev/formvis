@@ -4,6 +4,31 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.17.3 · 2026-12-25
+
+A fix release: projects save and open whole, and Image Size, Crop and Undo keep layers what they are.
+
+### Fixed
+
+- A project with very many shape points opens again after saving. It was saved with success and then refused as too large; projects saved that way open now.
+- Projects with much vector data, a large color profile or 3D model, more than 1,000 pictures, very large CMYK, 16-bit or 32-bit layers, or smart objects nested more than four deep can be saved. Saving and opening large ones takes far less memory, and a project over a limit is refused with the reason before anything is written.
+- Image Size keeps type editable; every type layer became plain pixels without a word. Smart objects no longer jump to their old size when a filter is changed afterwards, nor stars, lines, arrows and drawn shapes when their color, stroke or sides change, and a shape's stroke is scaled with it.
+- Type stays editable when a document goes from 32 bits to 16 or 8, or to another color mode or profile.
+- Crop, Canvas Size, Image Size, flips and rotation take every animation frame, Position keyframe, layer comp, path and picture frame along, and Undo brings them back. Only the frame on screen was right before, so an exported GIF showed the wrong part of the others. Undoing a change of frame no longer copies one frame over another, and count marks keep their group.
+- Undo of Fill, Clear, Invert, the auto adjustments, Paint Bucket, Gradient and similar gives a layer its own size back. In 16-bit, CMYK and Lab documents the same edits, and painting, on a layer smaller than the canvas land in the right place.
+- Rasterize Layer Style and Flatten All Layer Effects keep the look of a layer with a mask; a stroke or shadow moved to the edge of the hidden part.
+- Cropping with filled edges keeps a smart object, type or shape at the bottom as it is; the new area goes on a layer of its own beneath it.
+- Opening a project brings back what was lost on the way: note authors and colors, Image Assets on Save, line, arrow and heart settings, the artboard lock, Pixel Replacement alignment and clip, the transparent entry of Indexed Color, whole measurements, paths with more than 1,000 outlines, the holes of even-odd shapes and masks, and effects that are switched off.
+- A recovery copy that cannot be opened is named and kept for the next start instead of deleted, and the question after a crash says when Cancel deletes the copies for good.
+- Desktop: when another program holds formvis's port, recovery copies and imported brushes are no longer out of reach for good. The window says so for that start, and they are back at the next one.
+- Linux: Save As and Save a Copy ask before they replace a project when the name was typed without `.fvd`.
+- Desktop: Open, Open Recent and a double click open every kind of file they offer, such as `.pef`, `.afphoto` and `.psdt`, and the pickers for LUTs, color tables, styles, actions, profiles, fonts, video and 3D models read their files again.
+- Desktop: Camera Raw settings, tool presets, Liquify meshes, color tables, prompt templates, performance reports, plug-in formats and assembled tiles ask where to save. On a Mac they could end in nothing.
+- Closing a tab asks again when the document changed while it was being saved, and Image Assets on Save writes the assets of the document that was saved, also when another tab is chosen meanwhile.
+- Agents: a save, an export, a risky command or a generation stays with the document it was asked for when another tab is chosen while the question is open, and the question names the document.
+- Agents: a file that does not open is reported as an error, and every edit that did nothing says why. Before, both were answered as done.
+- Agents: `add_adjustment` and `set_adjustment` apply their values for Curves, Levels, Hue/Saturation, Exposure, Gradient Map and Grain, and a blend mode that does not exist is refused.
+
 ## 2.17.1 · 2026-12-23
 
 A small fix release.
