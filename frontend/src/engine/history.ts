@@ -17,7 +17,10 @@ export interface PixelPatch { raster: Raster | TiledRaster; x: number; y: number
    there just before `before` is written back (a whole-layer filter's undo, halved). */
 /* paged (1.60.8, DEV_PLAN 26.3): kept in the engine's undo store under `key`, its before and after pixels (w by h)
    replaced here by a pixel's worth each until an undo or redo brings them back. */
-export interface HistoryEntry { name: string; before: Snapshot; after: Snapshot; patches: PixelPatch[]; beforeRev: number; afterRev: number; streamed?: boolean }
+/** What a step moved outside the document (the places frames and keyframes keep, the paths): `back` undoes it, `forth`
+ *  makes it again. Collected as patches are, so a step made inside another one hands it on. */
+export interface Carried { back(): void; forth(): void }
+export interface HistoryEntry { name: string; before: Snapshot; after: Snapshot; patches: PixelPatch[]; beforeRev: number; afterRev: number; streamed?: boolean; carried?: readonly Carried[] }
 /* streamed (1.62.7, DEV_PLAN 26.6e): a step whose patches keep both sides on the engine's disk (`disk`), applied a tile at
    a time by undo and redo rather than brought into memory together: a filter on a giant layer, up to 2.4 GB a side. */
 
@@ -33,7 +36,7 @@ export class History {
   revision = 0;
   private past: HistoryEntry[] = [];
   private future: HistoryEntry[] = [];
-  private pending: { name: string; before: Snapshot; patches: PixelPatch[] } | null = null;
+  private pending: { name: string; before: Snapshot; patches: PixelPatch[]; carried: Carried[] } | null = null;
   private depth = 0;
   private counter = 0;
   private saved = 0;
@@ -56,10 +59,11 @@ export class History {
 
   /** Opens a step. Only the outermost call starts one; nested calls just count deeper. */
   begin(name: string, snap: Snapshot): void {
-    if (this.depth++ === 0) this.pending = { name, before: snap, patches: [] };
+    if (this.depth++ === 0) this.pending = { name, before: snap, patches: [], carried: [] };
   }
 
   addPatch(patch: PixelPatch): void { if (this.pending) this.pending.patches.push(patch); }
+  addCarried(c: Carried): void { if (this.pending) this.pending.carried.push(c); }
 
   /** The in-place pixel patches of the step being built (1.55.9), so a 16-bit or CMYK layer's floats can follow them. */
   get pendingPatches(): readonly PixelPatch[] { return this.pending?.patches ?? []; }
@@ -78,10 +82,10 @@ export class History {
     // and a timeline edit's (it carries the video timeline, 1.59.5) when the timeline changed.
     const pathsSame = !p.before.paths || JSON.stringify(p.before.paths) === JSON.stringify(snap.paths);
     const videoSame = p.before.video === undefined || JSON.stringify(p.before.video) === JSON.stringify(snap.video);
-    if (!p.patches.length && p.before.doc === snap.doc && p.before.selection === snap.selection && pathsSame && videoSame && framesSame) return false;
+    if (!p.patches.length && !p.carried.length && p.before.doc === snap.doc && p.before.selection === snap.selection && pathsSame && videoSame && framesSame) return false;
     const beforeRev = this.revision, afterRev = ++this.counter;
     this.revision = afterRev;
-    this.past.push({ name: p.name, before: p.before, after: snap, patches: p.patches, beforeRev, afterRev });
+    this.past.push({ name: p.name, before: p.before, after: snap, patches: p.patches, beforeRev, afterRev, ...(p.carried.length ? { carried: p.carried } : {}) });
     const gone = this.future;
     this.future = [];
     for (const e of gone) History.onDrop?.(e);
@@ -97,11 +101,11 @@ export class History {
     return before;
   }
 
-  rollback(): { before: Snapshot; patches: PixelPatch[] } | null {
+  rollback(): { before: Snapshot; patches: PixelPatch[]; carried: Carried[] } | null {
     const p = this.pending;
     this.pending = null;
     this.depth = 0;
-    return p ? { before: p.before, patches: p.patches } : null;
+    return p ? { before: p.before, patches: p.patches, carried: p.carried } : null;
   }
 
   /** The last step's result replaced by `snap` while nothing is undone or open (1.66.0: a fill layer made, then set
@@ -119,7 +123,7 @@ export class History {
     const n = this.past.length;
     if (n < 2 || this.depth > 0 || this.future.length) return false;
     const a = this.past[n - 2], b = this.past[n - 1];
-    if (a.patches.length || b.patches.length || a.name !== b.name) return false;
+    if (a.patches.length || b.patches.length || a.carried || b.carried || a.name !== b.name) return false;
     this.past.splice(n - 1, 1);
     a.after = b.after;
     a.afterRev = b.afterRev;
@@ -132,7 +136,7 @@ export class History {
     const n = this.past.length;
     if (n < 2 || this.depth > 0 || this.future.length) return false;
     const a = this.past[n - 2], b = this.past[n - 1];
-    if (a.name !== first || a.patches.length || b.patches.length) return false;
+    if (a.name !== first || a.patches.length || b.patches.length || a.carried || b.carried) return false;
     this.past.splice(n - 1, 1);
     a.after = b.after;
     a.afterRev = b.afterRev;

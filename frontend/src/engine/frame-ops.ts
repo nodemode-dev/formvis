@@ -48,12 +48,14 @@ export function newFrame(host: FrameHost): void {
 export function selectFrame(host: FrameHost, id: ID): void {
   const p = host.current;
   if (!p) return;
-  const t = host.timelineOf(p), f = t.frames.find((x) => x.id === id);
-  if (!f) return;
-  host.syncFrame(p);
-  t.current = id;
-  const target = frameLayers(p.doc.layers, f.state);
+  if (!host.timelineOf(p).frames.some((x) => x.id === id)) return;
+  const choose = (q: Project, to: ID | null): void => { const t = host.timelineOf(q); t.current = t.frames.some((x) => x.id === to) ? to : null; };
   host.edit('Select Frame', (q) => {
+    host.syncFrame(q);
+    const t = host.timelineOf(q), was = t.current, before = q.doc, f = t.frames.find((x) => x.id === id);
+    if (!f) return false;
+    t.current = id;
+    const target = frameLayers(q.doc.layers, f.state);
     target.forEach((l, i) => {
       const now = q.doc.layers[i];
       if (l === now || now?.id !== l.id) return;
@@ -64,6 +66,7 @@ export function selectFrame(host: FrameHost, id: ID): void {
         ...(moved && now.vectorMask?.linked ? { vectorMask: followVector(now, l.transform) } : {}),
       });
     });
+    if (q.doc !== before) q.history.addCarried({ back: () => choose(q, was), forth: () => choose(q, id) });
   });
   host.timelineChanged();
 }

@@ -64,6 +64,7 @@ import * as IE from './image-edit';
 import { diffRegions } from './image-diff';
 import * as DS from './document-size';
 import { borderCoverage, borderFill, type BorderMode } from './canvas-border';
+import { carryBetween, carryKept, shownElsewhere, type CanvasChange, type CarryHost } from './canvas-carry';
 import * as AB from './artboard-ops';
 import { artboardCover, artboardFill } from './artboard-gpu';
 import * as GD from './guides-ops';
@@ -1044,11 +1045,24 @@ export class Engine {
   private marksKeep(p: Project, prior: Doc, name: string, before: { samplers: Pt[]; ruler: { a: Pt; b: Pt } | null }): void {
     this.markSteps.set(prior, { name, after: p.doc, before, then: this.marksNow(p) });
   }
-  carryMeasure(p: Project, prior: Doc, name: string, map: (x: number, y: number) => Pt): void {
+  /** `more`: a perspective's plane, and what layer styles were scaled by; both for `carryKept`. */
+  carryMeasure(p: Project, prior: Doc, name: string, map: (x: number, y: number) => Pt, more: Omit<CanvasChange, 'map'> = {}): void {
     const before = this.marksNow(p);
+    this.carryKept(p, prior, { ...more, map });
     this.marksMove(p, map, true);
     this.marksKeep(p, prior, name, before);
   }
+  /** The frames, Position keyframes, comps, frame shapes and paths taken along with a change of the canvas, as part of the
+   *  step being made (canvas-carry.ts). */
+  private carryKept(p: Project, prior: Doc, c: CanvasChange): void {
+    p.history.addCarried(carryKept(this.carryHost, p, prior, c));
+  }
+  private readonly carryHost: CarryHost = {
+    timelineOf: (p) => this.timelineOf(p),
+    setTimeline: (p, t) => { this.timelines.set(p, t); },
+    pathSet: (p) => this.pathSet(p),
+    changed: (p, what) => { if (what === 'paths') this.pathsChanged(p); else this.emit('timeline', null); },
+  };
   private marksBack(p: Project, e: { name: string; before: { doc: Doc }; after: { doc: Doc } }, undoing: boolean): void {
     const r = this.markSteps.get(e.before.doc);
     if (!r || (r.name !== e.name && r.after !== e.after.doc)) return;
@@ -1477,7 +1491,7 @@ export class Engine {
     if (deepBefore && !nested) this.deriveChannels(p, deepBefore, p.history.pendingPatches);
     if (deepBefore && !nested && p.doc.layers.some((l) => { const o = deepBefore.get(l.id); return !!o?.channels && l.raster !== o.raster && l.channels === o.channels; })) {
       const r = p.history.rollback();
-      if (r) { for (let i = r.patches.length - 1; i >= 0; i--) { const q = r.patches[i]; q.raster.write(q.before, q.x, q.y); } p.doc = r.before.doc; p.selection = r.before.selection; }
+      if (r) { for (let i = r.patches.length - 1; i >= 0; i--) { const q = r.patches[i]; q.raster.write(q.before, q.x, q.y); } for (const c of r.carried.reverse()) c.back(); p.doc = r.before.doc; p.selection = r.before.selection; }
       this.refresh();
       this.notice(cmyk ? `${name} does not work in CMYK yet. Image > Mode > RGB Color to use it.` : `${name} does not work in ${p.doc.depth} bits yet. Image > Mode > 8 Bits/Channel to use it.`);
       return false;
@@ -1493,6 +1507,7 @@ export class Engine {
     const r = p.history.rollback();
     if (r) {
       for (let i = r.patches.length - 1; i >= 0; i--) { const q = r.patches[i]; q.raster.write(q.before, q.x, q.y); }
+      for (const c of r.carried.reverse()) c.back();
       p.doc = r.before.doc;
       p.selection = r.before.selection;
       this.focus(p, r.before.activeId && r.before.doc.layers.some((l) => l.id === r.before.activeId) ? r.before.activeId : null);
@@ -1665,9 +1680,11 @@ export class Engine {
       if (q.lazy) { q.after = q.raster.read(q.x, q.y, q.before.width, q.before.height); q.lazy = false; }   // 1.60.9
       q.raster.write(q.before, q.x, q.y);
     }
+    for (const c of [...(e.carried ?? [])].reverse()) c.back();
+    this.matchFrame(p, e, e.before.doc);
     this.restore(p, e.before);
     this.marksBack(p, e, true);
-    this.reconcileFrame(p, e.name === 'Select Frame');
+    this.reconcileFrame(p);
   }
 
   redo(): void { this.historyOp('redo'); }
@@ -1681,9 +1698,11 @@ export class Engine {
     const e = p.history.redo();
     if (!e) return;
     if (!e.streamed) for (const q of e.patches) q.raster.write(q.redo ? q.redo() : q.after, q.x, q.y);   // a recipe's after is worked out again (36.18); a streamed step's are already in (1.62.7)
+    for (const c of e.carried ?? []) c.forth();
+    this.matchFrame(p, e, e.after.doc);
     this.restore(p, e.after);
     this.marksBack(p, e, false);
-    this.reconcileFrame(p, e.name === 'Select Frame');
+    this.reconcileFrame(p);
   }
 
   private restore(p: Project, s: Snapshot): void {
@@ -2995,15 +3014,18 @@ export class Engine {
     if (f) f.state = captureFrame(p.doc);
   }
 
-  /** After undo or redo. Undoing or redoing a frame change selects the frame the layers now show, overwriting none;
-   *  undoing or redoing any other change belongs to the selected frame, which takes the result. */
-  private reconcileFrame(p: Project, frameStep: boolean): void {
-    const t = this.timelineOf(p);
-    if (!t.frames.length) return;
-    if (frameStep) {
-      const now = JSON.stringify(captureFrame(p.doc)), match = t.frames.find((f) => JSON.stringify(f.state) === now);
-      if (match) t.current = match.id;
-    } else this.syncFrame(p);
+  /** Before undo or redo puts `doc` back. A frame change says itself which frame it was (frame-ops.ts), but one read from a
+   *  file does not: the frame `doc` shows is selected, or none, so that none is overwritten. */
+  private matchFrame(p: Project, e: HistoryEntry, doc: Doc): void {
+    if (e.name !== 'Select Frame' || e.carried) return;
+    const t = this.timelineOf(p), now = JSON.stringify(captureFrame(doc));
+    t.current = t.frames.find((f) => JSON.stringify(f.state) === now)?.id ?? null;
+  }
+
+  /** After undo or redo: what changed belongs to the selected frame, which takes the result. */
+  private reconcileFrame(p: Project): void {
+    if (!this.timelineOf(p).frames.length) return;
+    this.syncFrame(p);
     this.emit('timeline', null);
   }
 
@@ -8218,7 +8240,7 @@ export class Engine {
       const vp = this.workPath;
       this.beginPathEdit();
       const op = this.shapePathOp;
-      this.setWorkPath({ subpaths: [...(vp?.subpaths ?? []), ...path.subpaths.map((sp) => (op === 'combine' ? sp : { ...sp, op }))] });
+      this.setWorkPath({ ...vp, subpaths: [...(vp?.subpaths ?? []), ...path.subpaths.map((sp) => (op === 'combine' ? sp : { ...sp, op }))] });
       this.endPathEdit();
       return;
     }
@@ -9576,11 +9598,14 @@ export class Engine {
         if (p.doc.alphas?.length) p.doc = { ...p.doc, ...alphasRedrawn(p.doc, p.doc.width, p.doc.height, (g, m) => { g.translate(c.x, c.y); g.rotate(a); g.translate(-c.x, -c.y); g.drawImage(m.surface(), m.x, m.y); }) };
         const spin = (x: number, y: number): Pt => ({ x: c.x + (x - c.x) * cs - (y - c.y) * sn, y: c.y + (x - c.x) * sn + (y - c.y) * cs });
         p.doc = { ...p.doc, ...GD.carryMarks(p.doc, { map: spin, width: Infinity, height: Infinity, upright: false }) };
+        this.carryKept(p, prior, { map: spin });
         this.marksMove(p, spin, false);
       }
       this.resizeCanvas(r.w, r.h, -r.x, -r.y, null, 'Crop');
+      const cut = p.doc;
       if (contentAware || solid) this.fillOpenedEdges(p, contentAware ? null : solid);
       if (this.cropDeletePixels) this.deleteCroppedPixels(p);
+      if (p.doc !== cut) this.carryKept(p, cut, {});
       this.marksKeep(p, prior, turn ? 'Straighten and Crop' : 'Crop', was);
       return true;
     });
@@ -9590,12 +9615,13 @@ export class Engine {
   /** The Crop tool's Delete Cropped Pixels option: after the crop, each pixel layer reaching past
    *  the canvas keeps only what lies on it. The layer is drawn through its own placement onto a canvas-sized raster, so
    *  an unscaled, unturned layer at whole pixels is copied exactly and a scaled or turned one is resampled once to what
-   *  shows; a mask that followed the layer is pinned where it was. Smart objects, type, shapes, adjustments and folders
-   *  are left whole (pixels inside smart objects are never deleted). */
+   *  shows; a mask that followed the layer is pinned where it was. Smart objects, type, shapes, clips, adjustments and
+   *  folders are left whole (pixels inside smart objects are never deleted), and so is a layer that an animation frame, a
+   *  keyframe or a layer comp shows at another place. */
   private deleteCroppedPixels(p: Project): void {
-    const W = p.doc.width, H = p.doc.height;
+    const W = p.doc.width, H = p.doc.height, film = this.timelineOf(p);
     for (const l of p.doc.layers) {
-      if (!l.raster || l.isGroup || l.adjustment || l.smart || l.text || l.shape) continue;
+      if (!l.raster || l.isGroup || l.adjustment || l.smart || l.text || l.shape || l.vector || l.video || shownElsewhere(p, film, l)) continue;
       const b = transformBounds(l.transform);
       if (b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H) continue;
       const out = new Raster(W, H), c = out.ctx;
@@ -9609,7 +9635,7 @@ export class Engine {
 
   private fillOpenedEdges(p: Project, solid: RGB | null = null): void {
     const l = hierarchy(p.doc).find((e) => e.visible && !e.layer.isGroup && !!e.layer.raster && !e.layer.adjustment && !e.layer.vector)?.layer;
-    if (!l?.raster) return;
+    if (!l?.raster || l.fillContent) return;   // a fill layer covers the new canvas by itself (pinFills)
     const W = p.doc.width, H = p.doc.height, reach = createSurface(W, H), rc = ctxOf(reach);
     setMat(rc, placement(l.transform, l.raster.width, l.raster.height));
     rc.fillStyle = '#fff';
@@ -9623,6 +9649,14 @@ export class Engine {
       for (let i = 0; i < mask.length; i++) if (mask[i]) { const o = i * 4; img.data[o] = solid.r; img.data[o + 1] = solid.g; img.data[o + 2] = solid.b; img.data[o + 3] = 255; }
     } else contentFill(img.data, mask, W, H);
     const out = new Raster(W, H);
+    if (l.smart || l.video || l.shape || liveText(l)) {
+      // It stays what it is: the opened area goes under it, up to the pixels its own edge covers in full.
+      for (let i = 0; i < mask.length; i++) if (cov[i * 4 + 3] === 255) img.data[i * 4 + 3] = 0;
+      out.ctx.putImageData(img, 0, 0);
+      const under = newLayer('Canvas Extension', p.doc, { raster: out, parentId: l.parentId, opacity: l.opacity, blend: l.blend });
+      p.setLayers(this.normalizeClips(p.doc.layers.flatMap((x) => (x.id === l.id ? [under, x] : [x]))));
+      return;
+    }
     out.ctx.putImageData(img, 0, 0);
     p.updateLayer(l.id, { raster: out, transform: docTransform(W, H), mask: l.mask ? { ...l.mask, placement: l.mask.placement ?? l.transform } : null, shape: null });
   }
@@ -9697,7 +9731,7 @@ export class Engine {
       p.selection = null;
       const warp = (x: number, y: number): Pt => toOut({ x, y });
       p.doc = { ...p.doc, ...GD.carryMarks(prior, { map: warp, width: W, height: H, upright: false }) };
-      this.carryMeasure(p, prior, 'Perspective Crop', warp);
+      this.carryMeasure(p, prior, 'Perspective Crop', warp, { plane: back.map((v, i) => (i < 3 ? v * W : i < 6 ? v * H : v)) });
       return true;
     });
   }
@@ -10094,6 +10128,7 @@ export class Engine {
       settle: () => this.settle(),
       room: (extra, what) => this.room(extra, what),
       edit: (name, fn) => this.edit(name, fn),
+      carryBetween: (p, prior) => { const c = carryBetween(this.carryHost, p, prior); if (c) p.history.addCarried(c); },
       focus: (p, id) => this.focus(p, id),
       emit: (what) => this.emit(what, null),
     };
@@ -10208,7 +10243,7 @@ export class Engine {
       fit: () => this.fit(),
       css: (c) => rgbCss(c),
       carryVectors: (layers, map) => this.carryVectors(layers, map),
-      carryMeasure: (p, prior, name, map) => this.carryMeasure(p, prior, name, map),
+      carryMeasure: (p, prior, name, map, more) => this.carryMeasure(p, prior, name, map, more),
       alphasShifted: (doc, dx, dy, w, h) => alphasMoved(doc, (m) => m.translated(dx, dy, w, h)),
       alphasScaled: (doc, w, h, sx, sy, smooth) => alphasRedrawn(doc, w, h, (g, m) => { g.imageSmoothingEnabled = smooth; g.drawImage(m.surface(), m.x * sx, m.y * sy, m.w * sx, m.h * sy); }),
       shapeScaled: (shape, k) => { const radii = cornerRadiiOf(shape); return { ...shape, cornerRadius: (Number(shape.cornerRadius) || 0) * k, ...(radii ? { cornerRadii: radii.map((v) => v * k) } : {}) }; },

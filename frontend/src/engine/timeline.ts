@@ -51,7 +51,7 @@ export function timelineFrom(raw: unknown): Timeline | null {
     const entries = r.state && typeof r.state === 'object' ? Object.entries(r.state as Record<string, unknown>).slice(0, 5000) : [];
     for (const [id, v] of entries) {
       const s = v as Record<string, unknown> | null;
-      if (s && typeof s.visible === 'boolean' && finite(s.opacity) && finite(s.x) && finite(s.y)) state[id] = { visible: s.visible, opacity: Math.min(1, Math.max(0, s.opacity)), x: s.x, y: s.y, ...('fx' in s ? { fx: s.fx ? effectsFromData(s.fx) : null } : {}) };
+      if (s && typeof s.visible === 'boolean' && finite(s.opacity) && finite(s.x) && finite(s.y)) state[id] = { visible: s.visible, opacity: Math.min(1, Math.max(0, s.opacity)), x: s.x, y: s.y, ...('fx' in s ? { fx: s.fx ? effectsFromData(s.fx, true) : null } : {}), ...(finite(s.fill) ? { fill: Math.min(1, Math.max(0, s.fill)) } : {}) };
     }
     const id = typeof r.id === 'string' && r.id && !frames.some((x) => x.id === r.id) ? r.id.slice(0, 64) : uid();
     frames.push({ id, delay: finite(r.delay) ? Math.min(60000, Math.max(0, Math.round(r.delay))) : 100, state });
@@ -59,5 +59,5 @@ export function timelineFrom(raw: unknown): Timeline | null {
   const video = videoFrom(o.video);   // 1.59.2
   if (!frames.length && !video) return null;
   const loops = finite(o.loops) ? Math.min(65535, Math.max(0, Math.round(o.loops))) : 0;
-  return { frames, loops, current: typeof o.current === 'string' && frames.some((f) => f.id === o.current) ? o.current : frames[0]?.id ?? null, ...(video ? { video } : {}) };
+  return { frames, loops, current: typeof o.current === 'string' && frames.some((f) => f.id === o.current) ? o.current : o.current === null ? null : frames[0]?.id ?? null, ...(video ? { video } : {}) };
 }

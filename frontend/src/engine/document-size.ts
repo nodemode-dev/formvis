@@ -1,5 +1,5 @@
-import { LIMITS, effectsFromData, newLayer } from './types';
-import { scaledEffects } from './style-extras';
+import { LIMITS, newLayer } from './types';
+import { styleScaled } from './canvas-carry';
 import type { Layer, Doc, Transform, Pt } from './types';
 import { Raster } from './surface';
 import type { Project } from './project';
@@ -21,7 +21,7 @@ export interface SizeHost {
   fit(): void;
   css(c: RGB): string;
   carryVectors(layers: Layer[], map: (x: number, y: number) => Pt): Layer[];
-  carryMeasure(p: Project, prior: Doc, name: string, map: (x: number, y: number) => Pt): void;
+  carryMeasure(p: Project, prior: Doc, name: string, map: (x: number, y: number) => Pt, more?: { styles?: number }): void;
   alphasShifted(doc: Doc, dx: number, dy: number, w: number, h: number): Partial<Doc>;
   alphasScaled(doc: Doc, w: number, h: number, sx: number, sy: number, smooth: boolean): Partial<Doc>;
   shapeScaled(shape: NonNullable<Layer['shape']>, k: number): NonNullable<Layer['shape']>;
@@ -174,14 +174,14 @@ export function resampleImage(
             h: Math.max(1, Math.round(l.artboard.h * sy)),
           }
         : l.artboard;
-      const effects = scaleStyles && l.effects ? effectsFromData(scaledEffects(l.effects, k)) ?? l.effects : l.effects;
+      const effects = scaleStyles && l.effects ? styleScaled(l.effects, k) : l.effects;
       return { ...l, ...drawn, transform, raster, channels, shape, mask, artboard, ...(effects ? { effects } : {}) };
     });
     const grow = (x: number, y: number): Pt => ({ x: x * sx, y: y * sy });
     const layers = host.carryVectors(scaled, grow);
     p.doc = { ...doc, width, height, resolution, layers, ...host.alphasScaled(doc, width, height, sx, sy, smooth), ...carryMarks(doc, { map: grow, width, height }) };
     p.selection = p.selection ? p.selection.scaled(sx, sy, width, height) : null;
-    host.carryMeasure(p, doc, 'Image Size', grow);
+    host.carryMeasure(p, doc, 'Image Size', grow, scaleStyles ? { styles: k } : {});
     return true;
   });
   if (recorded) host.fit();
