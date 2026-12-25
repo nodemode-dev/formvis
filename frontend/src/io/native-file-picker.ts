@@ -45,7 +45,7 @@ async function pick(input: HTMLInputElement, fallback: () => void): Promise<void
     if (!paths.length) { input.dispatchEvent(new Event('cancel')); return; }
     const files: File[] = [];
     for (const path of input.multiple ? paths : paths.slice(0, 1)) {
-      const got = await api.readPath(path);
+      const got = await api.readPath(path, [`.${ext(path)}`]);
       files.push(new File([got], got.name, { type: TYPE[ext(got.name)] ?? '' }));
     }
     const dt = new DataTransfer();

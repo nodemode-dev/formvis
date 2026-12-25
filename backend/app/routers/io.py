@@ -843,20 +843,24 @@ def export_beside(request: Request, file: UploadFile = File(...), name: str = Fo
     return {"path": str(target)}
 
 
-#: What a file chosen in the desktop app's panels may be (1.87.0): projects, and every picture formvis reads or writes.
-DISK_KINDS = (".fvd", ".fmv", ".formvis", ".canvasor", ".comp", ".zip", ".psd", ".psb", ".ora", ".kra", ".pdn", ".png", ".jpg", ".jpeg",
-              ".webp", ".avif", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".hif", ".qoi", ".tga", ".ico", ".pcx", ".xpm", ".pbm", ".pgm", ".ppm",
-              ".pnm", ".pam", ".exr", ".hdr", ".dpx", ".fits", ".fit", ".fts", ".svg", ".pdf", ".dng", ".cr2", ".cr3", ".nef",
-              ".arw", ".raf", ".orf", ".rw2", ".abr", ".aco", ".ase", ".grd", ".ggr", ".pat", ".csh")
+#: What a file chosen in the desktop app's panels may be (1.87.0): projects, and every picture formvis reads or writes. The window's own lists are PROJECT_ACCEPT and IMAGE_ACCEPT in frontend/src/io/images.ts.
+DISK_KINDS = (".fvd", ".fmv", ".formvis", ".canvasor", ".comp", ".zip", ".psd", ".psb", ".psdt", ".ora", ".kra", ".krz", ".pdn", ".af", ".afphoto", ".afdesign", ".afpub", ".png", ".jpg", ".jpeg",
+              ".webp", ".avif", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".hif", ".qoi", ".tga", ".icb", ".vda", ".vst", ".ico", ".cur", ".pcx", ".xpm", ".pbm", ".pgm", ".ppm",
+              ".pnm", ".pam", ".pfm", ".exr", ".hdr", ".dpx", ".cin", ".dds", ".wbmp", ".fits", ".fit", ".fts", ".svg", ".svgz", ".pdf", ".dng", ".cr2", ".cr3", ".crw", ".nef", ".nrw",
+              ".arw", ".srf", ".sr2", ".raf", ".orf", ".rw2", ".pef", ".srw", ".x3f", ".3fr", ".iiq", ".rwl", ".mrw", ".kdc", ".dcr", ".erf", ".mef", ".mos",
+              ".abr", ".aco", ".ase", ".grd", ".ggr", ".pat", ".csh")
 OUTPUT_KINDS = tuple(f".{t}" for t in EXPORT_TYPES)
 
 
 @router.post("/read-path")
-def read_path(request: Request, path: str = Form(...)) -> Response:
-    """A file chosen in the desktop app's open panel, Open Recent or Home (1.87.0), sent back to the window to open."""
+def read_path(request: Request, path: str = Form(...), kinds: str = Form("")) -> Response:
+    """A file chosen in the desktop app's open panel, Open Recent or Home (1.87.0), sent back to the window to open.
+    `kinds` names further endings (".cube,.act") the window takes there: a plug-in's format, or what another picker of
+    the window was opened for."""
     from app.routers.projects import _disk_path, _local
     _local(request)
-    target = _disk_path(path, DISK_KINDS, True)
+    more = tuple(k for k in (x.strip().lower() for x in kinds.split(",")) if re.fullmatch(r"\.[a-z0-9]{1,12}", k))
+    target = _disk_path(path, (*DISK_KINDS, *more), True)
     if target.stat().st_size > 2 * 1024 * 1024 * 1024:
         raise HTTPException(status_code=413, detail=f"{target.name} is larger than 2 GB.")
     return Response(target.read_bytes(), media_type="application/octet-stream", headers={"X-Name": quote(target.name)})

@@ -881,7 +881,7 @@ export function startApp(): void {
       try {
         if (/\.(fvd|fmv|formvis|sny|sonny|canvasor|comp|zip)$/i.test(path)) {
           await engine.task(async () => { await openOpened(await api.openPath(path), null); });
-        } else others.push(await api.readPath(path));
+        } else others.push(await api.readPath(path, decodeExtensions()));
         noteRecent(path);
       } catch (err) {
         if (/no file at/i.test(message(err))) keepRecent(recent.filter((n) => n !== path));

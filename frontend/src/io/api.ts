@@ -796,9 +796,9 @@ export const api = {
   async openPath(path: string): Promise<OpenedProject> {
     return (await (await request('/projects/open-path', { method: 'POST', headers: { ...LOCAL, 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) })).json()) as OpenedProject;
   },
-  /** Any file at a path on this computer as a File, to open like one dropped on the window (1.87.0). */
-  async readPath(path: string): Promise<File> {
-    const blob = await (await request('/io/read-path', { method: 'POST', headers: LOCAL, body: form({ path }) })).blob();
+  /** Any file at a path on this computer as a File, to open like one dropped on the window (1.87.0). `kinds` are the endings, each with its dot, taken here beside the engine's own list of projects and pictures. */
+  async readPath(path: string, kinds: readonly string[] = []): Promise<File> {
+    const blob = await (await request('/io/read-path', { method: 'POST', headers: LOCAL, body: form({ path, kinds: kinds.join(',') }) })).blob();
     return new File([blob], path.split(/[\\/]/).pop() || 'file');
   },
   /** An export written at a path the person chose in the desktop app's save panel (1.87.0). */

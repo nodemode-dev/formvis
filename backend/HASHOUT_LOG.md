@@ -2,6 +2,10 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The desktop app's pickers read every kind they offer · _v2.17.2 (app/routers/io.py DISK_KINDS, read_path; ../frontend/src/io/api.ts readPath; ../frontend/src/io/native-file-picker.ts pick; ../frontend/src/app.ts openPaths)
+
+- Kind: fix · logged 2026-12-25. `DISK_KINDS` was not extended when the window learned .af, .psdt, .krz, .svgz, .dds and most camera raw kinds, so File > Open offered them and the engine refused them. Since _v2.12.1 every other picker of the desktop app (LUTs, color tables, styles, actions, shortcuts, profiles, fonts, video, 3D models) reads through the same route and met the same refusal. The list has the window's own kinds now, and `kinds` names what else the window takes there: the plug-ins' formats in Open, the ending of the chosen file in the other pickers. A file with no ending is still refused, and the route still answers only formvis's window.
+
 ## `run mcp`, and lists that answer with formvis closed · _v2.17.0 (engine_mcp.py new; formvis_engine.py main, run_mcp, answers_alone; ../setup/mcp_stdio.py ALONE, LISTS, answer_alone, source_answers, rejoin, forward, main `--check`; ../setup/agents.py launch, manifest; ../formvis; ../formvis.bat; ../src-tauri/src/packaged.rs command_line)
 
 - Kind: feature · logged 2026-12-21. The family's command is `[program] run mcp`; `mcp` and `--mcp` keep working. Before, a client that only listed the tools started the whole app and waited for its engine; now `initialize`, the lists, `prompts/get` and `ping` are answered inside the process from the same `/mcp` route (`engine_mcp.Session.ask_inside`), and the app is started at the first message that needs it.
