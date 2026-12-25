@@ -10,6 +10,8 @@ A project is a zip (`.fvd` since 1.87.0; `.fmv` before that and `.formvis` befor
 | `activeLayerID` | The selected layer |
 | `layers` | Bottom-to-top layer records |
 | `alphas` | Alpha channels (1.65.1): each `id`, `name` and `file`, a grayscale PNG the canvas's size in `images/` (white selected); absent when there are none |
+| `transparentIndex` | The Indexed Color entry whose pixels are clear (2.17.2); absent when there is none |
+| `assetsOnSave` | `true` while Image Assets on Save is on (2.17.2) |
 | `patterns` | The patterns the layer styles use that are not built in, so the project opens the same elsewhere: each `id`, `name` and `file`, a PNG in `images/`; Pattern Overlay's, from 1.65.2 Bevel & Emboss's Texture's, and from 1.66.0 pattern fill layers' |
 
 | Layer key | Meaning |
@@ -22,7 +24,7 @@ A project is a zip (`.fvd` since 1.87.0; `.fmv` before that and `.formvis` befor
 | `maskFile`, `maskEnabled`, `maskLinked`, `maskPlacement` | Grayscale mask PNG (white shows), on or off, follows the layer or not, where an unlinked mask sits |
 | `maskSourceID` | The layer this one is clipped to |
 | `linkID` | Layer > Link Layers (1.65.3): layers with the same value move and transform together; absent is unlinked, and a value no other layer holds links nothing |
-| `effects` | The layer style: each effect by name (`dropShadow`, `outerGlow`, `stroke`, `innerShadow`, `innerGlow`, `colorOverlay`, `gradientOverlay`, `patternOverlay`, `satin`, `bevel`), `extra` holding further instances; from 1.65.2 `hidden` (Hide All Effects), Bevel & Emboss's `technique`, `contour` and `texture`, and its `style` `stroke`, which older projects lack and older formvis reads as no flag, Smooth and Inner Bevel |
+| `effects` | The layer style: each effect by name (`dropShadow`, `outerGlow`, `stroke`, `innerShadow`, `innerGlow`, `colorOverlay`, `gradientOverlay`, `patternOverlay`, `satin`, `bevel`), `extra` holding further instances; from 1.65.2 `hidden` (Hide All Effects), Bevel & Emboss's `technique`, `contour` and `texture`, and its `style` `stroke`, which older projects lack and older formvis reads as no flag, Smooth and Inner Bevel; from 2.17.2 also written when every effect in it is switched off |
 | `adjustment` | Kept verbatim; `kind` is `Hue/Saturation`, `Levels`, `Curves`, `Exposure`, `Gradient Map` or `Grain` |
 | `shape` | Shape description, kept verbatim |
 | `fillContent` | A fill layer (1.66.0), its pixels as drawn in `imageFile`: `kind` `solid` with `color` `{r, g, b}`; `gradient` with `stops` (each `at` 0 to 1, `color`, `alpha`), `style` (`linear`, `radial`, `angle`, `reflected` or `diamond`), `angle` in degrees, `scale` (1 is 100 percent), `reverse`, `dither`, `align` and `offset` `{x, y}`; or `pattern` with `pattern` (a pattern id), `scale`, `angle`, `link` and `phase` `{x, y}`. Older formvis opens it as a pixel layer |
