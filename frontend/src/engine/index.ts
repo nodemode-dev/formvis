@@ -1601,7 +1601,7 @@ export class Engine {
   }
 
   /** Waits until the queued undo and redo steps have all been made. */
-  private async historyIdle(): Promise<void> {
+  async historyIdle(): Promise<void> {
     for (let i = 0; i < 500 && (this.historyOps.length || this.draining); i++) await new Promise<void>((r) => setTimeout(r, 10));
   }
 
@@ -5224,7 +5224,7 @@ export class Engine {
    *  (and is, on OK, so the next action paints). A refusal's own message stands alone: the caller's generic one is held
    *  back (lockedAt). */
   /** The topmost layer with pixels inside folder `g` that shows within it (hidden children and sub-folders skipped). */
-  private topPaintableIn(p: Project, g: Layer): Layer | null {
+  topPaintableIn(p: Project, g: Layer): Layer | null {
     const layers = p.doc.layers, byId = new Map(layers.map((x) => [x.id, x]));
     const inside = (x: Layer): boolean => {
       for (let a = x.parentId ? byId.get(x.parentId) : undefined; a; a = a.parentId ? byId.get(a.parentId) : undefined) {
@@ -5790,10 +5790,11 @@ export class Engine {
   }
 
   /** Edit > Fill with Foreground or Background: on a live type layer with nothing selected, the text itself takes the
-   *  colour (one Edit Type step, still editable); otherwise the selection or layer is filled with pixels. */
-  fill(which: 'fg' | 'bg'): void {
+   *  colour (one Edit Type step, still editable; the promise ends with it); otherwise the selection or layer is filled
+   *  with pixels. */
+  fill(which: 'fg' | 'bg'): void | Promise<void> {
     const p = this.current, l = p?.activeLayer;
-    if (p && l?.text && liveText(l) && !p.selection && !p.maskTarget) { void this.updateTextLayer(l.id, { ...l.text, color: { ...(which === 'fg' ? this.fg : this.bg) } }); return; }
+    if (p && l?.text && liveText(l) && !p.selection && !p.maskTarget) return this.updateTextLayer(l.id, { ...l.text, color: { ...(which === 'fg' ? this.fg : this.bg) } });
     if (p && l?.tiled && !p.maskTarget && !this.quickMask && !this.alphaTargeted()) {   // a layer kept in tiles: the selection or all of it, a band at a time (1.90.9)
       const c = which === 'fg' ? this.fg : this.bg;
       void this.bandedFilterTiled(which === 'fg' ? 'Fill with Foreground' : 'Fill with Background', (src) => solidImage(src.width, src.height, c), 0);

@@ -132,7 +132,7 @@ Generated from the MCP catalogue (143 tools, `TOOLS` in `backend/app/routers/mcp
 | `set_brush` | adds or changes | none |
 | `add_filter` | adds or changes | none |
 | `set_filter` | replaces or removes | none |
-| `apply_preset` | adds or changes | none |
+| `apply_preset` | adds or changes | `adjustments-and-filters` |
 | `depth_from_layer` | adds or changes | none |
 | `select_by_depth` | adds or changes | none |
 | `match_edges` | adds or changes | none |

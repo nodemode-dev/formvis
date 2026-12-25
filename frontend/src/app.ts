@@ -1071,7 +1071,9 @@ export function startApp(): void {
     syncGpu();
   })();
 
-  async function openFiles(files: File[], interactive = false): Promise<void> {
+  /** Opens project files as documents; resolves with why each file that failed did (the person was told in a notice). */
+  async function openFiles(files: File[], interactive = false): Promise<string[]> {
+    const failed: string[] = [];
     await engine.task(async () => {
       for (const f of files) {
         try {
@@ -1127,9 +1129,10 @@ export function startApp(): void {
               if (layered.notes.length) toast(layered.notes.join(' '), 'info');
             } else await openOpened(await api.importProject([f]), null);
           }
-        } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); }
+        } catch (err) { failed.push(message(err)); toast(`${f.name}: ${message(err)}`, 'error'); }
       }
     });
+    return failed;
   }
 
   async function openFolder(files: File[], paths: string[]): Promise<void> {
@@ -3713,7 +3716,7 @@ export function startApp(): void {
     ask: (title, text) => agentConfirm.ask(title, text), note: (t) => toast(t, 'info'), consent: (id, tool, client, seconds) => outsideAgents.arrive(id, tool, client, seconds),
     allow: () => { savePrefs({ ...loadPrefs(), agentsAllowed: true }); window.dispatchEvent(new CustomEvent('formvis:agents', { detail: true })); },
     // 1.53.3: what agents reach through the app, the same paths as its menus.
-    openFile: (f) => openFiles([f]),
+    openFile: async (f) => (await openFiles([f]))[0] ?? null,
     renderVideo: (c, step) => renderVideoBlob(c, step),   // 1.59.7, DEV_PLAN 25.5: timeline_render
     projectBlob: async () => { const p = engine.current; if (!p) return null; engine.settle(); const { manifest, files } = await serialize(p.doc, p.activeId, engine.pathsOf(p), engine.timelineFor(p)); return api.package(manifest, files); },
     applyFilter: (kind, settings) => {

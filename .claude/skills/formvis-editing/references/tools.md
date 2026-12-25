@@ -82,7 +82,7 @@ Changes a layer's name, visibility, opacity (0 to 1), blend mode, reference flag
 - `reference`: boolean
 - `visible`: boolean
 - `opacity`: number
-- `blend`: string
+- `blend`: string (normal | dissolve | darken | multiply | color-burn | linear-burn | darker-color | lighten | screen | color-dodge | linear-dodge | lighter-color | overlay | soft-light | hard-light | vivid-light | linear-light | pin-light | hard-mix | difference | exclusion | subtract | divide | hue | saturation | color | luminosity | negation | reflect | glow | xor)
 - `active`: boolean
 - `locks`: object
 
@@ -102,10 +102,10 @@ Fills the selection (or the whole active layer when nothing is selected) with a 
 
 ## add_adjustment
 
-Adds an adjustment layer (for example curves, levels, hsv, exposure, splitToning, halation, glow) with optional parameters. Use when colour or tone should change while staying editable.
+Adds an adjustment layer (for example curves, levels, hsv, exposure, splitToning, halation, glow) with optional parameters. A parameter the kind does not have is an error that names the ones it has; a number past its range takes the nearer end. Use when colour or tone should change while staying editable.
 
 - `kind`: string; required
-- `params`: object; The adjustment's parameters, as its Properties show them.
+- `params`: object; The adjustment's parameters by name. hsv: hue, saturation, lightness, colorize. levels: black, gamma, white, outputBlack, outputWhite. exposure: exposure (stops), offset, gamma. curves: points for all channels, red, green, blue, each a list of {x, y} from 0 to 255. gradientMap: shadows and highlights as #rrggbb, reversed. grain: amount, size, roughness, colour, speckle, seed. The others as their Properties name them.
 
 ## place_image
 
@@ -446,7 +446,7 @@ Applies a filter to the active layer (inside the selection if there is one). kin
 
 ## set_adjustment
 
-Changes an adjustment layer's parameters (id from get_document; the same parameters as add_adjustment). Takes the parametric adjustments (such as photoFilter, colorBalance, channelMixer, selectiveColor), grain and exposure; apply_preset sets gradientMap, curves and levels from a preset. Use when an adjustment layer made earlier needs different settings.
+Changes an adjustment layer's parameters (id from get_document; the same kinds and parameters as add_adjustment); what params leaves out stays as it is. apply_preset sets an adjustment from a named preset instead. Use when an adjustment layer made earlier needs different settings.
 
 - `id`: string; required; A layer id from get_document.
 - `params`: object; required
@@ -1151,7 +1151,7 @@ Changes a smart filter on a smart object layer: its settings, kind, enabled, opa
 - `settings`: object
 - `enabled`: boolean
 - `opacity`: number
-- `blend`: string
+- `blend`: string (normal | dissolve | darken | multiply | color-burn | linear-burn | darker-color | lighten | screen | color-dodge | linear-dodge | lighter-color | overlay | soft-light | hard-light | vivid-light | linear-light | pin-light | hard-mix | difference | exclusion | subtract | divide | hue | saturation | color | luminosity)
 - `remove`: boolean; default false
 
 Note: replaces or removes.

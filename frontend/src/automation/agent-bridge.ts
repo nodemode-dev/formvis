@@ -1,9 +1,8 @@
-import { Raster, SelectionMask, createSurface, ctxOf, toBlob, type BlendMode, type Engine, type Pt, type Surface } from '../engine';
+import { ADJUSTMENT_LABELS, Raster, SelectionMask, createSurface, ctxOf, toBlob, type BlendMode, type Engine, type Pt, type Surface } from '../engine';
 import { distortUsable } from '../engine/distort';
 import { api, whenServiceUp } from '../io/api';
-import { PARAM_KINDS } from '../engine/adjust-params';
 import { BOX_KINDS, MAX_BOXES, boxWarnings, boxesText } from '../engine/boxes';
-import { LIMITS, type BoxKind } from '../engine/types';
+import { BLEND_MODES, LAYER_BLEND_MODES, LIMITS, type AdjustmentKind, type BoxKind } from '../engine/types';
 import { decodeImage, rasteriseSvg, svgSize } from '../io/images';
 import { writePsdFile } from '../io/psd';
 import { writeOra } from '../io/ora';
@@ -20,6 +19,7 @@ import { allBrushPresets } from '../engine/brush-dynamics';
 import { isLibKind } from '../engine/filter-library';
 import { PACK_TOOLS, labelExport, packTool } from './pack-tools';
 import { falGenerate, falSelectByText, falUpscaler } from './fal-tools';
+import { adjustmentFrom } from './catalogue';
 import type { UiControl } from './ui-control';
 
 /** Outside agents in the window (1.52.1): while Allow outside agents is on (Preferences > Plugins), the window collects
@@ -30,7 +30,8 @@ export interface AgentDeps {
   ask(title: string, text: string): Promise<boolean>; note(text: string): void; allow(): void;
   consent?(id: string, tool: string, client: string, seconds: number): void;
   // 1.53.3: what the app does that the engine alone does not (File > Open, the .fmv file, filters without their dialog, Select Subject, Remove Background).
-  openFile?(file: File): Promise<void>; projectBlob?(): Promise<Blob | null>; applyFilter?(kind: string, settings: Record<string, unknown>): Promise<boolean> | boolean;
+  // openFile resolves with why the file did not open, or null.
+  openFile?(file: File): Promise<string | null>; projectBlob?(): Promise<Blob | null>; applyFilter?(kind: string, settings: Record<string, unknown>): Promise<boolean> | boolean;
   selectSubject?(): Promise<void>; removeBackground?(): Promise<void>;
   // 1.59.7, DEV_PLAN 25.5: Render Video's file, for timeline_render.
   renderVideo?(c: { format: 'mp4' | 'gif' | 'png'; from: number; to: number; scale: number }, step?: (done: number, total: number) => Promise<boolean> | boolean): Promise<Blob | null>;
@@ -89,6 +90,24 @@ async function inOneStep<T>(e: Engine, name: string, fn: () => Promise<T> | T): 
   p.history.begin(name, p.snapshot());
   try { return await fn(); } finally { p.history.end(p.snapshot()); for (const k of ['doc', 'selection', 'active', 'history', 'render', 'options'] as const) e.emit(k, null); }
 }
+
+type Project = NonNullable<Engine['current']>;
+/** The document a call was made for, brought forward again after a wait (a question, a model); false when it was closed or cannot come forward now. */
+const stay = (e: Engine, p: Project): boolean => { if (e.current !== p && e.projects.includes(p)) e.switchTo(p.id); return e.current === p; };
+/** Waits, ten minutes at most unless told otherwise, while a long edit (a save, a filter on a giant layer) or a stroke holds the document. */
+const free = async (e: Engine, seconds = 600): Promise<void> => { for (let i = 0; i < seconds * 40 && (e.busyWith || e.stroking); i++) await sleep(25); };
+/** Tells afterwards whether the document changed. Inside an extension's open step the history stands still, so there the document itself is compared. */
+function watchFor(p: Project): () => boolean {
+  const rev = p.history.revision, open = p.history.open, doc = p.doc, sel = p.selection, n = p.history.pendingPatches.length;
+  return () => p.history.revision !== rev || (open && (p.doc !== doc || p.selection !== sel || p.history.pendingPatches.length !== n));
+}
+/** The tools whose work is undo steps. True: the call has done nothing unless it left one. False: the document may be as asked already, so a call that left none failed only when formvis said why. */
+const EDITS: Readonly<Record<string, boolean>> = {
+  ...Object.fromEntries(['add_layer', 'delete_layer', 'fill', 'add_adjustment', 'place_image', 'flip_canvas', 'duplicate_layer', 'merge_layers', 'flatten_image', 'add_text', 'draw_shape', 'add_film_layer', 'remove_background', 'group_layers', 'move_layer'].map((n) => [n, true])),
+  ...Object.fromEntries(['select', 'set_layer', 'undo', 'redo', 'resize_image', 'resize_canvas', 'extend_canvas', 'crop', 'set_crop', 'transform_layer', 'rasterize_layer', 'set_adjustment', 'apply_preset', 'match_edges', 'realism_pass', 'color_match', 'frequency_separation',
+    'select_subject', 'select_point', 'select_by_depth', 'select_mask', 'select_shape', 'select_range', 'select_color', 'select_color_range', 'select_feather', 'select_grow', 'align_layers', 'set_group', 'set_mask', 'set_text', 'add_filter', 'set_filter', 'restore_snapshot',
+    'boxes_add', 'boxes_from_selection', 'boxes_set', 'boxes_remove', 'boxes_clear', 'timeline_create', 'timeline_delete', 'timeline_set', 'timeline_clip', 'timeline_split', 'timeline_transition', 'timeline_keyframe', 'ailabel_add', 'ailabel_remove', 'film_apply_look', 'film_add_point', 'film_paste_points'].map((n) => [n, false])),
+};
 
 /** The command catalogue (window.formvis.catalogue, DEV_PLAN 28.4's contract with the catalogue): list_commands,
  *  describe_command, run_command and run_commands go through it, and say so plainly when it is not there. */
@@ -210,7 +229,7 @@ export class AgentBridge {
         await whenServiceUp();   // with the engine service not running there is nothing to poll, and no timer either
         const res = await fetch(`/api/mcp/bridge/next?allowed=${this.on ? 1 : 0}`);
         if (res.status === 200) {
-          const item = await res.json() as { id: string; name: string; arguments: Record<string, unknown>; inapp?: boolean; once?: boolean };
+          const item = await res.json() as { id: string; name: string; arguments: Record<string, unknown>; inapp?: boolean; once?: boolean; document?: string };
           if (item.name === '__consent__' && !this.on && this.deps.consent) {
             this.deps.consent(item.id, typeof item.arguments?.tool === 'string' ? item.arguments.tool : '', typeof item.arguments?.client === 'string' ? item.arguments.client : '', typeof item.arguments?.wait === 'number' ? item.arguments.wait : 0);
             continue;
@@ -224,7 +243,11 @@ export class AgentBridge {
           this.inflight++;
           this.callId = item.id;
           let result: McpResult;
-          try { result = this.on || item.inapp === true || item.once === true ? await this.run(item.name, item.arguments ?? {}) : fail('formvis stopped taking requests.'); } finally { this.inflight--; }
+          try {
+            result = !(this.on || item.inapp === true || item.once === true) ? fail('formvis stopped taking requests.')
+              : item.document && !await this.forward(item.document) ? fail('The document this call was made for was closed, or cannot be brought forward now, so nothing was done. Call get_document to see what is open.')
+                : await this.run(item.name, item.arguments ?? {});
+          } finally { this.inflight--; }
           await fetch('/api/mcp/bridge/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, result }) });
         } else if (res.status !== 204) await sleep(2000);
       } catch { await sleep(2000); }   // the engine is not answering: try again shortly
@@ -232,8 +255,38 @@ export class AgentBridge {
     this.looping = false;
   }
 
-  /** One tool call; its MCP result. */
+  /** A call the person approved names the document it was made for: another tab chosen while the question was open does not get it. */
+  private async forward(id: string): Promise<boolean> {
+    const e = this.engine, p = e.projects.find((q) => q.id === id);
+    if (!p || e.current === p) return !!p;
+    await free(e);
+    return stay(e, p);
+  }
+
+  /** One tool call; its MCP result. A tool that edits is judged by what it left: with no undo step it has not worked, and the window's own words say why. */
   async run(name: string, a: Record<string, unknown>): Promise<McpResult> {
+    const e = this.engine, p = e.current, must = EDITS[name];
+    if (!p || must === undefined) return this.act(name, a);
+    if (e.busyWith || e.stroking) {
+      await free(e, 20);
+      if (e.busyWith) return fail(`Edits wait until ${e.busyWith} has finished in formvis, so nothing was done: call ${name} again in a moment.`);
+      if (e.stroking) return fail(`The person is drawing in the formvis window, so nothing was done: call ${name} again in a moment.`);
+      if (!stay(e, p)) return fail(`${p.name} was closed while ${name} waited for its turn, so nothing was done.`);
+    }
+    const changed = watchFor(p);
+    let said = '';
+    const off = e.on('notice', (n) => { said = (n as { text?: string } | null)?.text ?? said; });
+    let r: McpResult;
+    try {
+      r = await this.act(name, a);
+      if (!r.isError && !changed()) await free(e);
+    } finally { off?.(); }
+    if (r.isError || changed()) return r;
+    if (e.current !== p) said ||= `${p.name} was no longer the active document when ${name} was ready to change it.`;
+    return must || said ? fail(said || `${name} changed nothing: the document may be as asked already, or the layer is one this does not work on (get_document shows the layers and their kinds).`) : r;
+  }
+
+  private async act(name: string, a: Record<string, unknown>): Promise<McpResult> {
     const e = this.engine, p = e.current, num = (k: string, d: number): number => (typeof a[k] === 'number' && Number.isFinite(a[k]) ? a[k] as number : d), str = (k: string): string => (typeof a[k] === 'string' ? a[k] as string : '');
     try {
       if (name === 'new_document') {
@@ -279,12 +332,16 @@ export class AgentBridge {
           if (/\.(fmv|fvd|psd|psb|ora)$/i.test(file.name)) return fail(`into ${into} takes a picture, not a project: open ${file.name} without into.`);
         }
         if (into === 'layer') return await this.run('place_image', { data: str('data'), name: file.name.replace(/\.[^.]+$/, '').slice(0, 120), ...(a.svg_width !== undefined ? { svg_width: a.svg_width } : {}), ...(a.reference === true ? { reference: true } : {}) });
-        if (/\.(fmv|fvd|psd|psb|ora)$/i.test(file.name)) { if (!this.deps.openFile) return fail('formvis cannot open projects for agents here.'); await this.deps.openFile(file); }
+        const had = new Set(e.projects.map((x) => x.id));
+        let why: string | null = null;
+        if (/\.(fmv|fvd|psd|psb|ora)$/i.test(file.name)) { if (!this.deps.openFile) return fail('formvis cannot open projects for agents here.'); why = await this.deps.openFile(file); }
         else if (/\.svg$/i.test(file.name)) e.openImage(await rasteriseSvg(file, file.name, Math.round(num('svg_width', (await svgSize(file))?.width ?? 1024))));
         else e.openImage(await decodeImage(file, file.name));
-        if (into === 'replace' && was && e.current && e.current.id !== was) e.closeProject(was);
-        const q = e.current;
-        return text(q ? `Opened ${file.name}: ${q.doc.width} by ${q.doc.height}, ${q.doc.layers.length} layer${q.doc.layers.length === 1 ? '' : 's'}.` : `Could not open ${file.name}.`, q ? { id: q.id, width: q.doc.width, height: q.doc.height } : undefined);
+        const q = [...e.projects].reverse().find((x) => !had.has(x.id));
+        if (!q) return fail(`Could not open ${file.name}: ${why ?? 'the formvis window has the reason.'} The documents that were open are unchanged.`);
+        stay(e, q);
+        if (into === 'replace' && was) e.closeProject(was);
+        return text(`Opened ${file.name}: ${q.doc.width} by ${q.doc.height}, ${q.doc.layers.length} layer${q.doc.layers.length === 1 ? '' : 's'}.`, { id: q.id, width: q.doc.width, height: q.doc.height });
       }
       if (name === 'list_commands' || name === 'describe_command' || name === 'run_command' || name === 'run_commands' || name === 'command_job') return await catalogueTool(name, a, !!p, this.deps.ui ? () => this.deps.ui!.menuPaths() : undefined);
       if (PACK_TOOLS.has(name)) return await packTool(e, name, a);
@@ -434,6 +491,8 @@ export class AgentBridge {
         }
         case 'set_layer': {
           const l = layerOf();
+          if (typeof a.blend === 'string' && !LAYER_BLEND_MODES.some((m) => m.id === a.blend)) return fail(`${a.blend} is not a blend mode: use one of ${LAYER_BLEND_MODES.map((m) => m.id).join(', ')}.`);
+          if (l.artboard && (typeof a.opacity === 'number' || typeof a.blend === 'string')) return fail(`${l.name} is an artboard, which has no opacity or blend mode of its own: set them on the layers inside it.`);
           if (a.active === true || typeof a.opacity === 'number' || typeof a.blend === 'string') e.selectLayer(l.id);
           if (typeof a.name === 'string' && a.name !== l.name) e.renameLayer(l.id, a.name);
           if (typeof a.visible === 'boolean' && a.visible !== (l.visible !== false)) e.toggleVisibility(l.id);
@@ -451,18 +510,25 @@ export class AgentBridge {
         case 'fill': {
           const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(str('color'));
           if (!m) return fail('color must be #rrggbb.');
-          const was = e.fg;
+          const was = e.fg, top = e.activeLayer, l = top?.isGroup ? e.topPaintableIn(p, top) : top;   // a group hands the fill to a layer inside it
+          const live = !l || e.alphaTargeted() ? null : liveText(l) ? (l !== top || p.selection || p.maskTarget ? 'text' : null) : l.smart ? 'smart object' : l.vector || l.shape ? 'shape' : l.fillContent && !(l.mask && p.maskTarget) ? 'fill' : null;
+          if (l && live) return fail(`${l.name} is a ${live} layer, which holds no pixels to fill: call rasterize_layer with its id (${l.id}) first, or add_layer and fill that.`);
           e.fg = { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
-          try { e.fill('fg'); } finally { e.fg = was; }
+          let done: void | Promise<void>;
+          try { done = e.fill('fg'); } finally { e.fg = was; }
+          await done;
           return text(`Filled ${p.selection ? 'the selection' : 'the layer'} with ${str('color')}.`);
         }
         case 'add_adjustment': {
-          const kind = str('kind');
-          const id = e.addAdjustmentLayer(kind as Parameters<Engine['addAdjustmentLayer']>[0]);
-          if (!id) return fail(`${kind} is not an adjustment formvis has.`);
-          const l = e.current?.layer(id);
-          if (l?.adjustment && a.params && typeof a.params === 'object' && (PARAM_KINDS as string[]).includes(kind)) { l.adjustment.data.params = { ...(l.adjustment.data.params as object ?? {}), ...(a.params as object) }; e.emit('render', null); }
-          return text(`Added ${l?.name} (id ${id}).`, { id });
+          const kind = str('kind') as AdjustmentKind, given = (a.params && typeof a.params === 'object' ? a.params : {}) as Record<string, unknown>;
+          const v = adjustmentFrom(kind, null, given);
+          if ('error' in v) return fail(v.error);
+          const id = await inOneStep(e, `New ${ADJUSTMENT_LABELS[kind]} Layer`, () => {
+            const lid = e.addAdjustmentLayer(kind);
+            if (lid && Object.keys(given).length) e.edit('Adjustment', (q) => { q.updateLayer(lid, { adjustment: { kind, data: v.data } }); });
+            return lid;
+          });
+          return text(`Added ${p.layer(id ?? '')?.name} (id ${id}).`, { id });
         }
         case 'place_image': {
           const bytes = Uint8Array.from(atob(str('data')), (c) => c.charCodeAt(0));
@@ -474,9 +540,10 @@ export class AgentBridge {
             const bmp = await createImageBitmap(new Blob([bytes]));
             r = new Raster(bmp.width, bmp.height); r.ctx.drawImage(bmp, 0, 0); bmp.close(); r.touch();
           }
+          if (!stay(e, p)) return fail(`${p.name} was closed while the image was read; nothing was placed.`);
           let placed: string | undefined, smartFailed = '';
           await inOneStep(e, 'Place', async () => {
-            e.insertRasterLayer(r, str('name') || 'Placed Image', Math.round(num('x', 0)), Math.round(num('y', 0)), a.reference === true ? { reference: true } : {}, 'Place');
+            if (!e.insertRasterLayer(r, str('name') || 'Placed Image', Math.round(num('x', 0)), Math.round(num('y', 0)), a.reference === true ? { reference: true } : {}, 'Place')) return;
             placed = e.activeLayer?.id;
             if (placed && (typeof a.scale === 'number' || a.fit === 'contain' || a.fit === 'cover')) {
               const k = typeof a.scale === 'number' ? a.scale : Math.min(1000, Math.max(1, (a.fit === 'cover' ? Math.max : Math.min)(p.doc.width / r.width, p.doc.height / r.height) * 100));
@@ -496,9 +563,18 @@ export class AgentBridge {
           return text(`Placed a ${r.width} by ${r.height} image as ${e.activeLayer?.name} (id ${e.activeLayer?.id})${t ? ` at ${Math.round(t.x)}, ${Math.round(t.y)}, ${Math.round(t.w)} by ${Math.round(t.h)}` : ''}${a.smart_object === true ? ', a smart object' : ''}.`, { id: e.activeLayer?.id });
         }
         case 'undo': case 'redo': {
-          const n = Math.min(100, Math.max(1, Math.round(num('steps', 1))));
-          for (let i = 0; i < n; i++) name === 'undo' ? e.undo() : e.redo();
-          return text(`${name === 'undo' ? 'Undid' : 'Redid'} ${n} step${n === 1 ? '' : 's'}.`);
+          const n = Math.min(100, Math.max(1, Math.round(num('steps', 1)))), back = name === 'undo', h = p.history, can = (): boolean => (back ? h.canUndo : h.canRedo);
+          e.settle();
+          let done = 0;
+          while (done < n && can()) {
+            const at = h.steps.current;
+            if (back) e.undo(); else e.redo();
+            await e.historyIdle();
+            if (h.steps.current === at) break;
+            done++;
+          }
+          if (!done) return can() ? fail(`The step could not be ${back ? 'undone' : 'redone'} yet: call list_history in a moment to see where the document is.`) : fail(`There is nothing to ${back ? 'undo' : 'redo'}.`);
+          return text(`${back ? 'Undid' : 'Redid'} ${done} step${done === 1 ? '' : 's'}${done === n ? '' : can() ? '; the next one could not be brought back yet' : `, every step there was to ${back ? 'undo' : 'redo'}`}.`, { steps: done });
         }
         // Files (1.53.3): the engine writes what these return.
         case '__project': {
@@ -722,6 +798,7 @@ export class AgentBridge {
           if (found.length === 1) { const i = layers.findIndex((l) => l.id === found[0].id); if (i < 1) return fail(`${found[0].name} has no layer below it to merge into.`); e.selectLayer(layers[i - 1].id); e.selectLayer(found[0].id, 'toggle'); }
           else { e.selectLayer(found[0].id); for (const l of found.slice(1)) e.selectLayer(l.id, 'toggle'); }
           e.mergeLayers();
+          await free(e);
           return text(`Merged into ${e.activeLayer?.name} (id ${e.activeLayer?.id}).`, { id: e.activeLayer?.id });
         }
         case 'flatten_image': return e.flattenImage() ? text('Flattened into one layer.') : fail('Nothing to flatten.');
@@ -747,16 +824,18 @@ export class AgentBridge {
         // Selecting.
         case 'select_subject': {
           if (!this.deps.selectSubject) return fail('Select Subject is not available here.');
+          const before = p.selection;
           await this.deps.selectSubject();
-          const s = e.current?.selection;
-          return s ? text(`Selected the subject: ${s.w} by ${s.h} at ${s.x}, ${s.y}.`) : fail('No subject was found.');
+          const s = p.selection;
+          return s && s !== before ? text(`Selected the subject: ${s.w} by ${s.h} at ${s.x}, ${s.y}.`) : fail('No subject was found.');
         }
         case 'select_color_range': {
           const c = hex(a.color);
           if (!c) return fail('color must be #rrggbb.');
+          const before = p.selection;
           e.selectColorRange({ mode: 'sampled', plus: [c], minus: [], fuzziness: num('fuzziness', 40), invert: false });   // checked by TypeScript, not cast
-          const s = e.current?.selection;
-          return s ? text(`Selected ${str('color')}: ${s.w} by ${s.h} at ${s.x}, ${s.y}.`) : fail(`Nothing near ${str('color')} was found.`);
+          const s = p.selection;
+          return s && s !== before ? text(`Selected ${str('color')}: ${s.w} by ${s.h} at ${s.x}, ${s.y}.`) : fail(`Nothing near ${str('color')} was found.`);
         }
         case 'select_feather': case 'select_grow': {
           if (!p.selection) return fail('There is no selection: call select, select_subject or select_color_range first.');
@@ -794,11 +873,12 @@ export class AgentBridge {
         case 'set_adjustment': {
           const l = layerOf();
           if (!l.adjustment) return fail(`${l.name} is not an adjustment layer.`);
-          const own = ({ grain: 'grainSettings', exposure: 'exposureSettings' } as Record<string, string>)[l.adjustment.kind];
-          if (!own && !(PARAM_KINDS as string[]).includes(l.adjustment.kind)) return fail(`${l.name}'s settings are not set by parameters (${l.adjustment.kind}): set_adjustment takes the parametric adjustments, grain and exposure; apply_preset sets gradientMap, curves and levels from a preset.`);
+          const { kind, data } = l.adjustment;
+          if (kind === 'filter') return fail(`${l.name} is a filter layer: its settings are the filter's own, and the person changes them in the Properties panel.`);
           if (!a.params || typeof a.params !== 'object' || !Object.keys(a.params).length) return fail('Give params: the values to change, as add_adjustment takes them.');
-          const key = own ?? 'params';
-          e.edit('Adjustment', (q) => { const x = q.layer(l.id); if (x?.adjustment) q.updateLayer(l.id, { adjustment: { ...x.adjustment, data: { ...x.adjustment.data, [key]: { ...(x.adjustment.data[key] as object ?? {}), ...(a.params as object) } } } }); });
+          const v = adjustmentFrom(kind, data, a.params as Record<string, unknown>);
+          if ('error' in v) return fail(v.error);
+          e.edit('Adjustment', (q) => { q.updateLayer(l.id, { adjustment: { kind, data: v.data } }); });
           return text(`Updated ${l.name}.`);
         }
         case 'apply_preset': {
@@ -830,6 +910,7 @@ export class AgentBridge {
           const fine = str('quality') === 'detail';
           const d = await e.task(() => e.ensureDocDepth((i, w, h) => localDepthValues(i, w, h, fine), fine));
           if (!d) return fail('The depth could not be read: see the formvis window for the reason.');
+          if (!stay(e, p)) return fail(`${p.name} was closed or could not be brought forward while its depth was read; nothing was selected.`);
           const c = str('combine');
           const ok = e.selectByDepth({ near: num('near', 100), far: num('far', 60), feather: num('feather', 10), mode: c === 'add' || c === 'subtract' || c === 'intersect' ? c : 'replace' });
           const s = e.current?.selection;
@@ -907,6 +988,8 @@ export class AgentBridge {
             if (!fal) return fail('Nothing can generate here yet: download LaMa (any computer, no prompt) or install Krea 2 in Preferences > Plugins > Local models, or add a fal key in Edit > Generative Fill.');
             if (!await this.deps.ask(`An agent asks to run ${what}`, `${prompt ? `Prompt: "${prompt}". ` : ''}This runs on fal and costs money.`)) return fail(`The person declined ${what} on fal.`);
           }
+          await free(e);
+          if (!stay(e, p)) return fail(`${p.name} was closed or could not be brought forward, so ${what} was not started${pick === 'fal' ? ' and nothing was spent' : ''}.`);
           let notice = '';
           const gen = pick === 'lama' ? localInpaint() : pick === 'krea-2' ? localFill('local:krea-2', prompt, num('influence', 0.4), (r) => { if (r.notice) { notice = ` ${r.notice}`; this.deps.note(r.notice); } }) : (image: Blob, mask: Blob) => api.generativeFill(image, mask, prompt);
           const ok = name === 'generative_fill' ? await e.task(() => e.generativeFill(prompt, gen)) : await e.task(() => e.generativeExpand(margins, prompt, gen));
@@ -934,9 +1017,9 @@ export class AgentBridge {
           }
           const bmp = await createImageBitmap(blob), r = new Raster(p.doc.width, p.doc.height);
           r.ctx.drawImage(bmp, 0, 0, p.doc.width, p.doc.height); bmp.close(); r.touch();
-          if (e.current !== p && e.projects.includes(p)) e.switchTo(p.id);
-          if (e.current !== p) return fail(`${p.name} was closed or could not be brought forward while the picture was generated; nothing was added.`);
-          e.insertRasterLayer(r, 'Generated Image', 0, 0, generation ? { generation } : {}, 'Generate Image');
+          await free(e);
+          if (!stay(e, p)) return fail(`${p.name} was closed or could not be brought forward while the picture was generated; nothing was added.`);
+          if (!e.insertRasterLayer(r, 'Generated Image', 0, 0, generation ? { generation } : {}, 'Generate Image')) return fail('The picture was generated but could not be added: see the formvis window for the reason.');
           return text(`Generated with ${used}; the result is a new layer (id ${e.activeLayer?.id}).${notice}`, { id: e.activeLayer?.id });
         }
         case 'upscale': {
@@ -944,6 +1027,7 @@ export class AgentBridge {
           if (want.includes('/')) {
             const up = await falUpscaler((t, b) => this.deps.ask(t, b), a, want, scale);
             if ('content' in up) return up;
+            if (!stay(e, p)) return fail(`${p.name} was closed or could not be brought forward, so it was not upscaled and nothing was spent.`);
             const done = await e.task(() => e.upscaleToDocument(scale, up.run));
             return done === false ? fail('Upscale did not complete: see the formvis window.') : text(`Upscaled ${scale}x with ${up.label} on fal${up.fixed ? ' (the model sets its own factor; the result was fitted to the size asked)' : ''} into a new document, ${e.current?.doc.width} by ${e.current?.doc.height}, now the one tools act on.`, { id: e.current?.id, model: want });
           }
@@ -955,6 +1039,7 @@ export class AgentBridge {
             if (!(await api.generativeStatus())?.configured) return fail('Real-ESRGAN is not downloaded here and fal has no key: download it in Preferences > Plugins > Local models (about 67 MB).');
             if (!await this.deps.ask(`An agent asks to upscale ${scale}x`, 'This runs on fal and costs money.')) return fail('The person declined upscaling on fal.');
           }
+          if (!stay(e, p)) return fail(`${p.name} was closed or could not be brought forward, so it was not upscaled${local ? '' : ' and nothing was spent'}.`);
           const ok = await e.task(() => e.upscaleToDocument(scale, local ? localUpscale(scale) : (image) => api.upscale(image, scale)));
           return ok === false ? fail('Upscale did not complete: see the formvis window.') : text(`Upscaled ${scale}x ${local ? 'on this computer' : 'on fal'} into a new document, ${e.current?.doc.width} by ${e.current?.doc.height}, now the one tools act on.`, { id: e.current?.id });
         }
@@ -1341,6 +1426,7 @@ export class AgentBridge {
           if (!change) return text(`${cur.length} smart filter${cur.length === 1 ? '' : 's'}: ${brief(show(cur))}`, { layer: l.id, filters: show(cur) });
           const f = str('filter_id') ? cur.find((x) => x.id === str('filter_id')) : cur[cur.length - 1];
           if (!f) return fail(str('filter_id') ? `No filter has the id ${str('filter_id')}: set_filter with only id lists them.` : `${l.name} has no smart filters.`);
+          if (typeof a.blend === 'string' && !BLEND_MODES.some((m) => m.id === a.blend)) return fail(`${a.blend} is not a blend mode of a smart filter: use one of ${BLEND_MODES.map((m) => m.id).join(', ')}.`);
           if (str('kind') && !filterKnown(str('kind'))) return fail(`${str('kind')} is not a filter formvis can keep editable: use a kind from apply_filter (not average).`);
           const kind = str('kind') || f.kind, next = a.remove === true ? cur.filter((x) => x.id !== f.id)
             : cur.map((x) => (x.id !== f.id ? x : { ...x, kind, settings: a.settings && typeof a.settings === 'object' ? filterSettings(kind, a.settings as Record<string, unknown>) : kind !== f.kind ? filterSettings(kind, {}) : x.settings,
