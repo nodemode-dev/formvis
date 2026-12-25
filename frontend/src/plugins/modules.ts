@@ -6,6 +6,7 @@ import { api, type PluginManifest } from '../io/api';
 import { getTool, registerTool, unregisterTool, type Tool } from '../extensions/registry';
 import type { ToolId } from '../engine';
 import type { Commands } from '../ui/commands';
+import { delivery } from '../io/deliver';
 import { Dialog } from '../ui/dialogs';
 import { el, q, setText } from '../ui/dom';
 import { icon } from '../ui/icons';
@@ -748,9 +749,7 @@ export class FolderPlugins {
           this.addCommand(p, this.cid(p, 'format', id), `Export As: ${label}...`, [], async () => {
             const pr = e.current, flat = pr ? e.flattenedOf(pr) : null;
             if (!pr || !flat) { this.d.note('Open a document to export.', 'error'); return; }
-            const bytes = await encode(toImage(flat)), url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/octet-stream' })), link = document.createElement('a');
-            link.href = url; link.download = `${stripExt(pr.name)}.${extensions[0]}`; link.click();
-            window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+            await delivery.file(new Blob([new Uint8Array(await encode(toImage(flat)))], { type: 'application/octet-stream' }), `${stripExt(pr.name)}.${extensions[0]}`, extensions[0]);
           }, () => !!e.current);
         }
       },

@@ -135,6 +135,7 @@ import { commitPendingCrop, cropPending, startPerspectiveCrop } from './extensio
 import { HostLink } from './host';
 import { api, onServiceChange, serviceDown, serviceReady, type Capabilities, type CmykPsd, type OpenedProject } from './io/api';
 import { PROJECT_FILTER, baseName, checkForUpdate, chooseOpenPaths, chooseSavePath, confirmExit, desktopEntryStatus, dialogWatch, fileDialogReport, folderOf, hasPanels, installUpdate, isDiskPath, listenShell, setDesktopEntry } from './io/disk';
+import { delivery } from './io/deliver';
 import { flushWindowStorage } from './io/window-storage';
 import { findToRemove, installModel, localDepth, localDepth16, localDepthValues, localInpaint, modelReady, onMissingModel, skyMask, skyReady, warmLama } from './io/local-gen';
 import { needModel, offerModel, offerRecommended } from './ui/model-install';
@@ -782,7 +783,9 @@ export function startApp(): void {
   /** Hands a file over (save panel in the desktop app, a download in the browser); false when nothing was written. */
   async function deliver(blob: Blob, name: string, folder = ''): Promise<void> { await deliverFile(blob, name, folder); }
 
-  async function deliverFile(blob: Blob, name: string, folder = ''): Promise<boolean> {
+  delivery.file = (blob, name, kind = '') => deliverFile(blob, name, '', kind).catch((err: unknown) => { toast(message(err), 'error'); return false; });
+
+  async function deliverFile(blob: Blob, name: string, folder = '', kind = ''): Promise<boolean> {
     const lower = loadPrefs().lowerExtension;
     name = name.replace(/\.([A-Za-z0-9]+)$/, (_m, x: string) => `.${lower ? x.toLowerCase() : x.toUpperCase()}`);
     if (folder && caps?.desktop) {
@@ -797,16 +800,16 @@ export function startApp(): void {
       try { path = await chooseSavePath('Export', last ? `${last}/${name}` : name, ext ? [{ name: ext.toUpperCase(), extensions: [ext] }] : []); } catch { panel = false; }
       if (panel) {
         if (!path) return false;
-        try { const written = await api.writePath(path, blob); noteOutput(written); if (isDiskPath(path)) store('formvis.exportFolder', folderOf(path)); toast(`Saved ${written}`); fireEvent('export'); return true; } catch (err) { toast(message(err), 'error'); return false; }
+        try { const written = await api.writePath(path, blob, kind); noteOutput(written); if (isDiskPath(path)) store('formvis.exportFolder', folderOf(path)); toast(`Saved ${written}`); fireEvent('export'); return true; } catch (err) { toast(message(err), 'error'); return false; }
       }
     }
     if (caps?.desktop && onAndroid()) {
       // Android (contract C5): the engine writes the file into its own folder, then the system's save panel puts it where the person picks.
-      const written = await api.exportFile(blob, name), kept = await androidSave(written, name, blob.type.split(';')[0]);
+      const written = await api.exportFile(blob, name, '', kind), kept = await androidSave(written, name, blob.type.split(';')[0]);
       if (!kept) return false;
       toast(`Saved ${kept}`); fireEvent('export'); return true;
     }
-    if (caps?.desktop) { const written = await api.exportFile(blob, name); noteOutput(written); toast(`Saved to ${written}`); fireEvent('export'); return true; }
+    if (caps?.desktop) { const written = await api.exportFile(blob, name, '', kind); noteOutput(written); toast(`Saved to ${written}`); fireEvent('export'); return true; }
     const pick = (window as unknown as { showSaveFilePicker?: (o: object) => Promise<{ name: string; createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }> }).showSaveFilePicker;
     if (pick && !folder && !navigator.webdriver && window.isSecureContext && window === window.top) {
       // Chromium browsers ask where the file goes and open in the folder the last export used (the id keys that memory); Cancel writes nothing, and a browser without the picker downloads.
@@ -2953,9 +2956,14 @@ export function startApp(): void {
         }
         if (was) engine.switchTo(was);
         const r = await api.largeAssemble(source, first.width, first.height, places, parts);
-        const a = document.createElement('a');
-        a.href = r.url; a.download = r.file;
-        a.click();
+        if (hasPanels()) {
+          const last = stored('formvis.exportFolder'), path = await chooseSavePath('Export', last ? `${last}/${r.file}` : r.file, [{ name: 'PNG', extensions: ['png'] }]);
+          if (path) noteOutput(await api.largeSaveTo(r.file, path));
+        } else {
+          const a = document.createElement('a');
+          a.href = r.url; a.download = r.file;
+          a.click();
+        }
         toast(`Assembled ${mine.length} tiles into ${r.file} (${first.width.toLocaleString()} by ${first.height.toLocaleString()}); it is also in formvis's data folder, under exports.`, 'info');
       } catch (err) { if (was) engine.switchTo(was); toast(message(err), 'error'); }
     });

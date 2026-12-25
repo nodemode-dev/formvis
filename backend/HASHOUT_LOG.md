@@ -2,25 +2,30 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
-## An approved agent call stays with its document · _v2.17.2 (app/routers/mcp.py _held, _ask, _on_show, _write_back, _agent_call, _BLENDS, _LAYER_BLENDS, add_adjustment, set_adjustment, set_layer, set_filter)
+## An approved agent call stays with its document · _v2.17.3 (app/routers/mcp.py _held, _ask, _on_show, _write_back, _agent_call, _BLENDS, _LAYER_BLENDS, add_adjustment, set_adjustment, set_layer, set_filter)
 
 - Kind: fix · logged 2026-12-25. The path of a save with no path came from the document active at the call, but the window packed the one active after the approval, so another tab chosen meanwhile was written over the file. Before the person is asked, `_on_show` now reads the active document; the question names it, and `_held` sends its id with the request as `document`. The window brings it forward or refuses. This covers every tool that asks and works in the window (save, the exports, timeline_render, risky commands), not `ui_window` quit.
 - `_on_show` asks with `once`, so it also works before outside agents are allowed; the name then stays out of the question, because the words of a declined question go back to the agent.
 - `blend` is an enum in set_layer and set_filter. The lists repeat LAYER_BLEND_MODES and BLEND_MODES of `frontend/src/engine/types.ts`: change both.
 - Removed: `"blend": {"type": "string"}` (twice); from set_adjustment's text `Takes the parametric adjustments (such as photoFilter, colorBalance, channelMixer, selectiveColor), grain and exposure; apply_preset sets gradientMap, curves and levels from a preset.`
 
-## The desktop app's pickers read every kind they offer · _v2.17.2 (app/routers/io.py DISK_KINDS, read_path; ../frontend/src/io/api.ts readPath; ../frontend/src/io/native-file-picker.ts pick; ../frontend/src/app.ts openPaths)
+## The desktop app's pickers read every kind they offer · _v2.17.3 (app/routers/io.py DISK_KINDS, read_path; ../frontend/src/io/api.ts readPath; ../frontend/src/io/native-file-picker.ts pick; ../frontend/src/app.ts openPaths)
 
 - Kind: fix · logged 2026-12-25. `DISK_KINDS` was not extended when the window learned .af, .psdt, .krz, .svgz, .dds and most camera raw kinds, so File > Open offered them and the engine refused them. Since _v2.12.1 every other picker of the desktop app (LUTs, color tables, styles, actions, shortcuts, profiles, fonts, video, 3D models) reads through the same route and met the same refusal. The list has the window's own kinds now, and `kinds` names what else the window takes there: the plug-ins' formats in Open, the ending of the chosen file in the other pickers. A file with no ending is still refused, and the route still answers only formvis's window.
 
-## The window's port is not given up when another program holds it · _v2.17.2 (app/core/window_origin.py STATE, kept_ports, _bind_if_free, listen; app/routers/recovery.py new; app/main.py)
+## Exports through the save panel for every file kind · _v2.17.3 (app/routers/io.py EXPORT_TYPES, PLUGIN_KIND, export, write_path; app/routers/large.py _assembled, save_assembled)
+
+- Kind: fix · logged 2026-12-25. The page side is in `frontend/HASHOUT_LOG.md`. `.xmp` and `.md` join `EXPORT_TYPES`. A format a plug-in added has an ending no list can know, so the window names it in `kind`; the ending must still be the file's own, and the plain lists stay as they were for everything else. `save_assembled` copies an assembled picture to the chosen path on the engine's side, since such a picture is never held in the page.
+- No removed code.
+
+## The window's port is not given up when another program holds it · _v2.17.3 (app/core/window_origin.py STATE, kept_ports, _bind_if_free, listen; app/routers/recovery.py new; app/main.py)
 
 - Kind: fix · logged 2026-12-25. `listen` wrote the port it had to take instead into `window.port`, so one busy start moved the window to another origin for good, and the recovery copies, Earlier States, imported brushes and file links in the web view's IndexedDB stayed behind the old one. `window.port` now keeps `port`, the window's own, and `spare`, used only while the first is busy; the spare is kept too, so a port that stays busy does not give a new origin at every start.
 - Keeping the port alone would lose the other half: work done in a launch on the spare port is in the spare origin, and the next launch goes home. So in such a launch (`STATE["away"]`) the window keeps its recovery copies with the engine, as project files in `Recovery` in the data folder, and every launch lists what is there. Launches on the window's own port keep using IndexedDB, unchanged.
 - `/api/recovery` answers only the desktop's own window, reads included: a copy is somebody's open document.
 - Removed: `def last_port(data: Path) -> int | None:` (replaced by `kept_ports`), `_write(data / PORT_NAME, json.dumps({"port": port}))`.
 
-## A project that is saved opens again · _v2.17.2 (app/core/config.py MAX_MANIFEST_BYTES, MAX_MANIFEST_VALUES, MAX_ASSET_BYTES, MAX_PROJECT_FILES; app/core/runtime.py allow_open_files; app/main.py lifespan; app/services/project_format.py Asset, parse_manifest, check_sizes, _collect, open_zip, write_zip; app/services/sessions.py create, _kept_as; app/routers/projects.py _form, _sent, _opened, _atomic, _write_project)
+## A project that is saved opens again · _v2.17.3 (app/core/config.py MAX_MANIFEST_BYTES, MAX_MANIFEST_VALUES, MAX_ASSET_BYTES, MAX_PROJECT_FILES; app/core/runtime.py allow_open_files; app/main.py lifespan; app/services/project_format.py Asset, parse_manifest, check_sizes, _collect, open_zip, write_zip; app/services/sessions.py create, _kept_as; app/routers/projects.py _form, _sent, _opened, _atomic, _write_project)
 
 - Kind: fix · logged 2026-12-25. The save measured the compact text the window sent, then wrote it indented (3.5 to 8 times larger, more in nested smart objects), and the open measured that against the same 4 MiB. The text is now written as it was sent and checked, and both ways use one `parse_manifest`, `check_sizes` and `validate`: never give one side a check or a limit of its own. Indented manifests of older versions are far below the new ceiling and open.
 - The framework's form reader stops a field at 1 MiB and a request at 1,000 files, long before formvis's own limits. `_form` reads the form with the project limits; do not put `Form` or `File` parameters back on these routes.

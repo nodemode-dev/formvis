@@ -58,6 +58,12 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - `maskTarget` is cleared when the active layer lost its mask, as Flatten All Masks does.
 - Removed: `mask: null, vectorMask: null` in bakeEffects's `alone`.
 
+## Every export goes through the app's hand-over · _v2.17.2 (io/deliver.ts new; app.ts deliverFile, delivery.file, assembleTiles; io/api.ts writePath, exportFile, largeSaveTo; ui/panels/filter-panel.ts, tool-presets-dialog.ts, liquify-dialog.ts, color-table-dialog.ts, connection-settings.ts write; ui/perf-recorder.ts save; plugins/host.ts exportAs; plugins/modules.ts formats)
+
+- Kind: fix · logged 2026-12-25. Nine places wrote their file through a hidden download link. The shell sets no download handler, and wry's macOS web view then answers `shouldPerformDownload` with Cancel (wry 0.55.1, wkwebview/navigation.rs navigation_policy), so on a Mac nothing was written and nothing said so. `delivery.file` is the app's `deliverFile` for code built without the app's `deliver` argument. Do not click a download link anywhere but in `deliverFile`'s browser branch.
+- Read in the source of the web view crate, not run on a Mac.
+- Removed: the eight `document.createElement('a')` links with `a.download`, `a.click()` and `URL.revokeObjectURL` in the files named.
+
 ## Recovery copies of a launch on another port · _v2.17.2 (io/recovery.ts held, askEngine, fromEngine, toEngine, recovery; io/api.ts recoveryCopies, keepRecovery, readRecovery, dropRecovery; app.ts startApp end)
 
 - Kind: fix · logged 2026-12-25. The why is in `backend/HASHOUT_LOG.md`. The record's fields besides the manifest and the files travel in the manifest under `recovery`, so a copy is an ordinary project file that can also be opened by hand. `clear` drops only the engine's copies this window has read: one that could not be read is reported to the error log and stays.

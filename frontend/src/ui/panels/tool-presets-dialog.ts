@@ -1,5 +1,6 @@
 import type { Engine, RGB } from '../../engine';
 import { toolList, type OptionSpec, type Tool } from '../../extensions/registry';
+import { delivery } from '../../io/deliver';
 import { Dialog, promptName } from '../dialogs';
 import { el, q } from '../dom';
 import { skipped } from '../option-memory';
@@ -183,11 +184,7 @@ export class ToolPresetsDialog extends Dialog {
   private exportFile(): void {
     if (!this.presets.length) { toast('There are no tool presets to export.', 'info'); return; }
     const blob = new Blob([JSON.stringify({ formvis: 'tool-presets', version: 1, presets: this.presets }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a'), url = URL.createObjectURL(blob);
-    a.href = url;
-    a.download = 'formvis-tool-presets.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    void delivery.file(blob, 'formvis-tool-presets.json');
   }
 
   /** Reads a tool presets file and merges it by name; a same-named preset is replaced, unknown tools are skipped and counted. */

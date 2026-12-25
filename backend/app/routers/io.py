@@ -18,8 +18,10 @@ router = APIRouter(tags=["io"])
 EXPORT_TYPES = ("png", "jpg", "jpeg", "webp", "avif", "tif", "tiff", "bmp", "gif", "pdf", "svg", "ai", "eps", "qoi", "tga", "ico", "dpx",
                 "pbm", "pgm", "ppm", "pnm", "pam", "exr", "hdr", "pfm", "psd", "psb", "ora", "fvd", "fmv", "formvis", "mp4", "webm", "zip",
                 "cube", "3dl", "csp", "look", "lut", "json", "csv", "txt", "atn", "abr", "grd", "aco", "ase", "act", "pat", "csh",
-                "asl", "sh", "fits", "wbmp")
+                "asl", "sh", "fits", "wbmp", "xmp", "md")
 EXPORT_NAME = re.compile(r"^[^/\\:*?\"<>|\x00-\x1f]{1,160}\.(" + "|".join(EXPORT_TYPES) + r")$", re.IGNORECASE)
+#: The ending of a format a plug-in added, which the window names with the file.
+PLUGIN_KIND = re.compile(r"[a-z0-9]{1,8}")
 EXPORT_FOLDER = re.compile(r"^[^/\\:*?\"<>|\x00-\x1f. ][^/\\:*?\"<>|\x00-\x1f]{0,99}$")
 
 
@@ -803,9 +805,10 @@ def pdf_pages(file: list[UploadFile] = File(...), dpi: int = Form(72), jpeg: boo
 
 
 @router.post("/export")
-def export(file: UploadFile = File(...), name: str = Form(...), folder: str = Form("")) -> dict:
+def export(file: UploadFile = File(...), name: str = Form(...), folder: str = Form(""), kind: str = Form("")) -> dict:
     base = Path(name.replace("\\", "/")).name.strip()
-    if base.startswith(".") or not EXPORT_NAME.match(base):
+    added = PLUGIN_KIND.fullmatch(kind) and base.lower().endswith(f".{kind}")
+    if base.startswith(".") or not EXPORT_NAME.match(f"{base[:-len(kind)]}json" if added else base):
         raise HTTPException(status_code=400, detail="Invalid export file name.")
     root = config.exports_dir()
     sub = folder.strip()
@@ -867,12 +870,12 @@ def read_path(request: Request, path: str = Form(...), kinds: str = Form("")) ->
 
 
 @router.post("/write-path")
-def write_path(request: Request, file: UploadFile = File(...), path: str = Form(...)) -> dict:
+def write_path(request: Request, file: UploadFile = File(...), path: str = Form(...), kind: str = Form("")) -> dict:
     """An export written where the person chose in the desktop app's save panel (1.87.0), replacing a file there (the
     panel has already asked)."""
     from app.routers.projects import _disk_path, _local, _write_atomic
     _local(request)
-    target = _disk_path(path, OUTPUT_KINDS, False)
+    target = _disk_path(path, (*OUTPUT_KINDS, f".{kind}") if PLUGIN_KIND.fullmatch(kind) else OUTPUT_KINDS, False)
     try:
         _write_atomic(target, file.file.read())
     except OSError as exc:

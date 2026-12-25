@@ -203,6 +203,10 @@ export const api = {
   async largeAssemble(name: string, width: number, height: number, places: Array<{ x: number; y: number }>, parts: FilePart[]): Promise<{ file: string; url: string; bytes: number }> {
     return (await (await request('/large/assemble', { method: 'POST', body: form({ name, width: String(width), height: String(height), places: JSON.stringify(places) }, parts) })).json()) as { file: string; url: string; bytes: number };
   },
+  /** A copy of an assembled picture at a path chosen in the save panel, made by the engine; the path written. */
+  async largeSaveTo(file: string, path: string): Promise<string> {
+    return ((await (await request(`/large/exports/${encodeURIComponent(file)}/save-to`, { method: 'POST', headers: LOCAL, body: form({ path }) })).json()) as { path: string }).path;
+  },
   async largeForget(id: string): Promise<void> { try { await request(`/large/${id}`, { method: 'DELETE' }); } catch { /* gone */ } },
 
   /** Plugins (1.52.6): the plugins folder's files. */
@@ -801,9 +805,10 @@ export const api = {
     const blob = await (await request('/io/read-path', { method: 'POST', headers: LOCAL, body: form({ path, kinds: kinds.join(',') }) })).blob();
     return new File([blob], path.split(/[\\/]/).pop() || 'file');
   },
-  /** An export written at a path the person chose in the desktop app's save panel (1.87.0). */
-  async writePath(path: string, blob: Blob): Promise<string> {
-    const r = await request('/io/write-path', { method: 'POST', headers: LOCAL, body: form({ path }, [{ name: 'file', blob }], 'file') });
+  /** An export written at a path the person chose in the desktop app's save panel (1.87.0); `kind` is the ending of a
+   *  format a plug-in added. */
+  async writePath(path: string, blob: Blob, kind = ''): Promise<string> {
+    const r = await request('/io/write-path', { method: 'POST', headers: LOCAL, body: form({ path, ...(kind ? { kind } : {}) }, [{ name: 'file', blob }], 'file') });
     return ((await r.json()) as { path: string }).path;
   },
   /** Size and modification time of files on this computer (1.87.1), for Home's recent files. */
@@ -901,8 +906,8 @@ export const api = {
     if (icc) body.append('icc', new Blob([icc as Uint8Array<ArrayBuffer>], { type: 'application/vnd.iccprofile' }), 'profile.icc');
     return (await request('/io/pdf-pages', { method: 'POST', body })).blob();
   },
-  async exportFile(blob: Blob, name: string, folder = ''): Promise<string> {
-    const r = await request('/io/export', { method: 'POST', body: form(folder ? { name, folder } : { name }, [{ name, blob }], 'file') });
+  async exportFile(blob: Blob, name: string, folder = '', kind = ''): Promise<string> {
+    const r = await request('/io/export', { method: 'POST', body: form({ name, ...(folder ? { folder } : {}), ...(kind ? { kind } : {}) }, [{ name, blob }], 'file') });
     return ((await r.json()) as { path: string }).path;
   },
   /** A file written into `folder` beside the document at `document` (Image Assets on save); the path written. */
