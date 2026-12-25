@@ -23,6 +23,8 @@ import type { Snapshot } from '../engine/history';
 
 export const FORMAT = 'com.nodemode.formvis';
 export const FORMAT_VERSION = 1;
+/** The longest a picture's name may grow by nesting: the engine takes 200 characters, and a kept history step adds four. */
+const NAME_ROOM = 196;
 
 type Json = Record<string, unknown>;
 const KINDS: Record<string, AdjustmentKind> = { 'Hue/Saturation': 'hsv', Levels: 'levels', Curves: 'curves', Exposure: 'exposure', 'Gradient Map': 'gradientMap', Grain: 'grain', Filter: 'filter', ...Object.fromEntries(PARAM_KINDS.map((k) => [PARAM_ADJUSTMENTS[k].label, k])) };
@@ -209,7 +211,15 @@ export async function serialize(doc: Doc, activeId: ID | null, paths: PathSet | 
       const inner = l.smart.nested;
       if (inner) {
         const prefix = `${l.id}.n.`;
-        nests.push(serialize({ id: uid(), width: inner.width, height: inner.height, resolution: inner.resolution ?? doc.resolution, layers: inner.layers }, null).then((s) => { for (const f of s.files) files.push({ name: prefix + f.name, blob: f.blob }); r.smartNested = s.manifest; }));
+        nests.push(serialize({ id: uid(), width: inner.width, height: inner.height, resolution: inner.resolution ?? doc.resolution, layers: inner.layers }, null).then((s) => {
+          const short: Record<string, string> = {};
+          for (const [i, f] of s.files.entries()) {
+            if ((prefix + f.name).length > NAME_ROOM) short[f.name] = `${l.id}.nx.${i}`;
+            files.push({ name: short[f.name] ?? prefix + f.name, blob: f.blob });
+          }
+          r.smartNested = s.manifest;
+          if (Object.keys(short).length) r.smartNestedNames = short;
+        }));
       }
     }
     if (l.parentId) r.parentID = l.parentId;
@@ -443,9 +453,9 @@ export async function deserialize(manifest: Json, fetchImage: (name: string) => 
   await Promise.all(records.map(async (r) => { const n = str(r.inkFile); if (n) inks.set(n, new Float32Array(await (await fetchImage(n)).arrayBuffer())); }));
   const nestedById = new Map<string, NestedContents>();
   await Promise.all(records.map(async (r) => {
-    const inner = obj(r.smartNested), id = str(r.id);
+    const inner = obj(r.smartNested), short = obj(r.smartNestedNames), id = str(r.id);
     if (!id || !Array.isArray(inner.layers)) return;
-    const d = await deserialize(inner, (n) => fetchImage(`${id}.n.${n}`));
+    const d = await deserialize(inner, (n) => fetchImage(str(short[n]) ?? `${id}.n.${n}`));
     nestedById.set(id, { width: d.doc.width, height: d.doc.height, resolution: d.doc.resolution, layers: [...d.doc.layers] });
   }));
   const originals = new Map<string, SmartOriginal>();

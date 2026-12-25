@@ -46,6 +46,25 @@ def apply_switches(argv: list[str]) -> list[str]:
     return rest
 
 
+def allow_open_files() -> None:
+    """A save arrives as one temporary file for each picture over a megabyte, and a system may start a program with room
+    for 256 open files (macOS) or 1,024 (Linux); the room is raised as far as the system lets a program raise it."""
+    try:
+        import resource
+    except ImportError:
+        return
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    for wanted in (65536, 10240, 4096):
+        wanted = wanted if hard == resource.RLIM_INFINITY else min(wanted, hard)
+        if soft == resource.RLIM_INFINITY or soft >= wanted:
+            return
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (wanted, hard))
+            return
+        except (ValueError, OSError):
+            continue
+
+
 def switches() -> dict:
     """The switches in effect, for Help > System Info and the agents."""
     return {

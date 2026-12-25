@@ -7,7 +7,7 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - Kind: fix · logged 2026-12-25. The writer and the reader list every field by name, so a field added to the engine alone is lost without a sign. Now written and read: a note's author and color, Image Assets on Save, the clear entry of Indexed Color, an artboard's preset, the footage view of a clip (Show Altered Video off). Written before and now read too: the live settings of a line, arrow or heart (a level line's box has no height), the lock against leaving an artboard, a Pixel Replacement variable's alignment and clip choice, a measurement's gray values, density, center and histogram, a converted frame's Fill Opacity. Older files lack the new keys and open as before; older formvis passes over them.
 - A path's fill rule was left out for shapes and vector masks, which filled the holes of an even-odd one. The pieces that joined, transformed or cut a path dropped it too.
 - A layer style with every effect switched off was neither written nor read. `effectsFromData(raw, true)` keeps it, for layers and for frames; dialogs and presets still ask for one that shows something. Patterns named by a switched-off effect travel with the file.
-- `pathFrom` stopped at 1,000 outlines of 10,000 points; both are 200,000 now. The bound only guards against a damaged file: the engine service limits the manifest itself.
+- `pathFrom` stopped at 1,000 outlines of 10,000 points; both are 1,000,000 now, more than the engine service's limit on a manifest's values lets through. The bound only guards against a damaged file.
 
 ## Animation frames, keyframes, comps, frame folders and paths follow the canvas · _v2.17.2 (engine/canvas-carry.ts new; engine/history.ts Carried, addCarried; engine/snapshot-ops.ts revertToSnapshot; engine/types.ts Doc.canvas; engine/index.ts carryMeasure, carryKept, undoNow, redoNow, matchFrame, reconcileFrame, straightenCrop, deleteCroppedPixels, fillOpenedEdges, perspectiveCrop; engine/document-size.ts; engine/frame-ops.ts selectFrame; engine/artboard-ops.ts moveArtboard; engine/timeline.ts timelineFrom)
 
@@ -57,6 +57,12 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - Kind: fix · logged 2026-12-25. The style was drawn from the layer without its masks and the old mask was put back over it, so a stroke or shadow moved from the masked outline to the hidden full one. The layer is now drawn with the masks that are on, and those go into the pixels: outside its own box a mask shows everything, so it could not have been kept over a style that reaches past it. A mask that is off, or has no pixels, stays on the layer as before; a layer without a mask gives the same bytes as before.
 - `maskTarget` is cleared when the active layer lost its mask, as Flatten All Masks does.
 - Removed: `mask: null, vectorMask: null` in bakeEffects's `alone`.
+
+## Nested smart objects of any depth, and outlines of any length · _v2.17.2 (io/project-io.ts NAME_ROOM, serialize, deserialize; engine/paths.ts pathFrom)
+
+- Kind: fix · logged 2026-12-25. Each level of nesting puts its layer's id in front of every file name inside, and the engine takes 200 characters, so a masked layer four smart objects deep could not be saved. A name past `NAME_ROOM` is kept as `<id>.nx.<number>`, listed in the record's `smartNestedNames`. Names that fit stay as they were, so older versions open every project they could have saved themselves.
+- `pathFrom` stopped at 10,000 points an outline and dropped the rest without a word; it stops at 1,000,000.
+- Removed: `for (const f of s.files) files.push({ name: prefix + f.name, blob: f.blob });`, `.anchors.slice(0, 10000)`.
 
 ## Right-click no longer opens the browser's menu · _v2.17.1 (ui/browser-menu.ts new; main.ts; public/splash.html; src-tauri/src/browser_menu.rs new; src-tauri/src/main.rs window builder; src-tauri/src/window_state.rs CRASH_PAGE)
 

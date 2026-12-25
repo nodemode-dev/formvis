@@ -94,10 +94,10 @@ export function pathData(vp: VectorPath | null): { subpaths: Array<{ closed: boo
 export function pathFrom(raw: unknown): VectorPath | null {
   const list = raw && typeof raw === 'object' && Array.isArray((raw as { subpaths?: unknown }).subpaths) ? (raw as { subpaths: unknown[] }).subpaths : [];
   const subpaths: SubPath[] = [];
-  for (const s of list.slice(0, 200000)) {
+  for (const s of list.slice(0, 1_000_000)) {
     if (!s || typeof s !== 'object' || !Array.isArray((s as { anchors?: unknown }).anchors)) continue;
     const anchors: Anchor[] = [];
-    for (const a of (s as { anchors: unknown[] }).anchors.slice(0, 200000)) {
+    for (const a of (s as { anchors: unknown[] }).anchors.slice(0, 1_000_000)) {
       if (!Array.isArray(a) || a.length !== 6 || !a.every((v) => typeof v === 'number' && Number.isFinite(v))) continue;
       const [x, y, inX, inY, outX, outY] = a as number[];
       anchors.push({ x, y, inX, inY, outX, outY });
