@@ -4233,6 +4233,7 @@ export class Engine {
       const { patches, rasterized } = FS.bakeEffects(p.doc, this.work);
       if (!patches.size) { this.notice('No layer has a shown layer style to flatten.'); return false; }
       for (const [id, patch] of patches) p.updateLayer(id, patch);
+      if (!p.activeLayer?.mask) p.maskTarget = false;
       count = patches.size;
       this.notice(`Flattened the layer styles of ${count} layer${count === 1 ? '' : 's'}${rasterized ? `, rasterizing ${rasterized} type, shape or fill layer${rasterized === 1 ? '' : 's'}` : ''}.`);
     });
@@ -4247,6 +4248,7 @@ export class Engine {
       const { patches } = FS.bakeEffects(p.doc, this.work, ids);
       if (!patches.size) { this.notice('The selected layers have no shown layer style to rasterize.'); return false; }
       for (const [id, patch] of patches) p.updateLayer(id, patch);
+      if (!p.activeLayer?.mask) p.maskTarget = false;
       count = patches.size;
     });
     return count;

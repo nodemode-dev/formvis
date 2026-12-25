@@ -115,8 +115,9 @@ ask it questions.
 - File > Scripts holds housekeeping scripts, each one undoable step: Delete All Empty Layers (pixel layers
   with nothing visible and empty groups; the Background and adjustment, fill, type, shape and smart object layers, and
   artboards, stay; it says how many went), Flatten All Layer Effects (every layer style drawn into its layer's pixels;
-  a type, shape or fill layer that has one is rasterized) and Flatten All Masks (every layer mask and vector mask
-  applied into the pixels and removed). Layers to Files and Artboards to Files are in the same menu.
+  a mask that is on goes into them too, so the picture looks the same, and a type, shape or fill layer that has a style
+  is rasterized) and Flatten All Masks (every layer mask and vector mask applied into the pixels and removed). Layers to
+  Files and Artboards to Files are in the same menu.
 - The Layer menu arranges layers: Arrange > Bring to Front and Send to Back (Shift+Ctrl+] and
   Shift+Ctrl+[) and Reverse, Group from Layers and Ungroup Layers, Hide Layers, Delete > Delete Hidden Layers, Merge
   Down, Merge Visible (hidden layers stay) and Flatten Image; Layer > New > Layer via Copy and Layer via Cut (Ctrl+J,

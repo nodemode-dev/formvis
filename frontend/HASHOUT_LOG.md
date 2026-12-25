@@ -32,6 +32,12 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - Type is drawn scaled, not set again at the new size: setting it needs its fonts loaded, which cannot happen inside one step.
 - Replaced: `const transform = scaleBox(l.transform, sx, sy);`, `if (l.shape) {`, `} else if (l.raster) {`, `placement: mask.placement ? scaleBox(mask.placement, sx, sy) : null`.
 
+## Rasterizing a layer style takes the layer's masks into the pixels · _v2.17.2 (engine/file-scripts.ts bakeEffects; engine/index.ts flattenAllEffects, rasterizeLayerStyle; ../docs/MANUAL.md)
+
+- Kind: fix · logged 2026-12-25. The style was drawn from the layer without its masks and the old mask was put back over it, so a stroke or shadow moved from the masked outline to the hidden full one. The layer is now drawn with the masks that are on, and those go into the pixels: outside its own box a mask shows everything, so it could not have been kept over a style that reaches past it. A mask that is off, or has no pixels, stays on the layer as before; a layer without a mask gives the same bytes as before.
+- `maskTarget` is cleared when the active layer lost its mask, as Flatten All Masks does.
+- Removed: `mask: null, vectorMask: null` in bakeEffects's `alone`.
+
 ## Right-click no longer opens the browser's menu · _v2.17.1 (ui/browser-menu.ts new; main.ts; public/splash.html; src-tauri/src/browser_menu.rs new; src-tauri/src/main.rs window builder; src-tauri/src/window_state.rs CRASH_PAGE)
 
 - Kind: fix · logged 2026-12-23. The window is a web page, so a right-click nothing answered opened the web view's own menu (Back, Refresh, Save as, Print). `ui/browser-menu.ts` is a family file, byte for byte the same in every Form app. Its one listener sits on `document` in the bubble phase, so formvis's own menus and flyouts run first, and a tool button with nothing to show falls through to it.
