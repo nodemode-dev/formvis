@@ -378,5 +378,7 @@ export const vi: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Không thể thay đổi mục trong menu ứng dụng.',
   'Interface size': 'Kích thước giao diện',
   'Custom size (%)': 'Kích thước tùy chỉnh (%)',
+  'Cancel deletes these copies for good.': 'Nút Hủy sẽ xóa vĩnh viễn các bản sao này.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Không thể mở bản sao khôi phục này nên nó đã được giữ lại. formvis sẽ thử lại vào lần khởi động tiếp theo.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Cỡ chữ thay đổi kích thước chữ của giao diện. Kích thước giao diện phóng to cả cửa sổ, từ 50 đến 200%; các lệnh phóng to và thu nhỏ giao diện trong menu Xem thay đổi nó theo từng bước 10%.',
 };

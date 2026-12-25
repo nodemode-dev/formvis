@@ -1458,5 +1458,7 @@ export const sv: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Posten i programmenyn kunde inte ändras.',
   'Interface size': 'Gränssnittsstorlek',
   'Custom size (%)': 'Egen storlek (%)',
+  'Cancel deletes these copies for good.': 'Avbryt raderar de här kopiorna för gott.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Den här återställningskopian kunde inte öppnas och har därför behållits. formvis försöker igen vid nästa start.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Textstorlek skalar gränssnittets texter. Gränssnittsstorlek zoomar hela fönstret, från 50 till 200 %; Visa-menyns kommandon för att zooma in och ut gränssnittet ändrar den i steg om 10 %.',
 };

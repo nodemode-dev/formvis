@@ -1458,5 +1458,7 @@ export const tr: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Uygulamalar menüsü girdisi değiştirilemedi.',
   'Interface size': 'Arayüz boyutu',
   'Custom size (%)': 'Özel boyut (%)',
+  'Cancel deletes these copies for good.': 'İptal, bu kopyaları kalıcı olarak siler.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Bu kurtarma kopyası açılamadığı için saklandı. formvis bir sonraki başlangıçta yeniden deneyecek.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Metin boyutu arayüzün yazılarını ölçekler. Arayüz boyutu tüm pencereyi %50 ile %200 arasında yakınlaştırır; Görünüm menüsündeki arayüzü yakınlaştırma ve uzaklaştırma komutları onu %10\'luk adımlarla değiştirir.',
 };

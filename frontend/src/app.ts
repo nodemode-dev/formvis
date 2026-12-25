@@ -6760,19 +6760,24 @@ export function startApp(): void {
   async function offerRecovery(): Promise<void> {
     const found = await recovery.list();
     if (!found.length) return;
-    await earlier.add(found);   // kept for File > Earlier States before the copies are reopened, offered or cleared
+    const safe = await earlier.add(found);   // kept for File > Earlier States before the copies are reopened, offered or cleared
+    const back: string[] = [], stuck: string[] = [];
+    const settle = async (): Promise<void> => {
+      // Fresh copies first, then those they came from are removed: a crash in between loses nothing. A copy that did not open stays for the next start.
+      await keepModified();
+      for (const id of back) await recovery.drop(id);
+      if (stuck.length) toast(`${stuck.join(', ')}: ${t('This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.')}`, 'error');
+    };
     if (loadPrefs().restoreSession && !engine.projects.length) {
       let meta: { order?: string[]; active?: string | null } = {};
       try { meta = JSON.parse(localStorage.getItem(SESSION) ?? '{}') as typeof meta; } catch { /* by age */ }
       const at = (id: string): number => { const i = meta.order?.indexOf(id) ?? -1; return i < 0 ? 1e9 : i; };
       const ordered = [...found].sort((a, b) => at(a.id) - at(b.id) || a.savedAt - b.savedAt);
       let active: string | null = null, n = 0;
-      for (const r of ordered) { const p = await reopen(r, r.name); if (p) { n++; if (r.id === meta.active) active = p.id; } }
+      for (const r of ordered) { const p = await reopen(r, r.name); if (p) { n++; back.push(r.id); if (r.id === meta.active) active = p.id; } else stuck.push(r.name); }
       if (active) engine.switchTo(active);
       engine.emit('projects', null);
-      // Fresh copies first, then the last session's removed: a crash in between loses nothing.
-      await keepModified();
-      for (const r of await recovery.list()) if (!engine.projects.some((p) => p.id === r.id)) await recovery.drop(r.id);
+      await settle();
       if (n) toast(`Reopened ${n === 1 ? 'the document' : `${n} documents`} from last time.`, 'info');
       return;
     }
@@ -6780,10 +6785,10 @@ export function startApp(): void {
     for (const r of found) if (r.modified === false) await recovery.drop(r.id);
     if (!lost.length) return;
     const names = lost.map((r) => r.name).join(', ');
-    if (!(await confirmAction('Recover unsaved work?', `formvis closed with unsaved changes in ${names}. Open them again?`, 'Recover'))) { await recovery.clear(); return; }
-    for (const r of lost) await reopen(r, `${r.name} (recovered)`);
+    if (!(await confirmAction('Recover unsaved work?', `formvis closed with unsaved changes in ${names}. Open them again?${safe ? '' : ` ${t('Cancel deletes these copies for good.')}`}`, 'Recover'))) { await recovery.clear(); return; }
+    for (const r of lost) if (await reopen(r, `${r.name} (recovered)`)) back.push(r.id); else stuck.push(r.name);
     engine.emit('projects', null);
-    await recovery.clear();
+    await settle();
   }
   if (import.meta.env.DEV) Object.assign((window as unknown as { formvis: object }).formvis, { errorLog, comfyDot, keepModified, finalSave, offerRecovery, setRecoveryDelay: (ms: number) => { recoveryDelay = ms; } });
 

@@ -379,5 +379,7 @@ export const id: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Entri menu aplikasi tidak dapat diubah.',
   'Interface size': 'Ukuran antarmuka',
   'Custom size (%)': 'Ukuran khusus (%)',
+  'Cancel deletes these copies for good.': 'Batal menghapus salinan ini secara permanen.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Salinan pemulihan ini tidak dapat dibuka, jadi tetap disimpan. formvis akan mencobanya lagi saat dijalankan berikutnya.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Ukuran teks menskalakan teks antarmuka. Ukuran antarmuka memperbesar seluruh jendela, dari 50 hingga 200%; perintah perbesar dan perkecil antarmuka di menu Tampilan mengubahnya dengan langkah 10%.',
 };

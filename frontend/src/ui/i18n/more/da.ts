@@ -1458,5 +1458,7 @@ export const da: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Posten i programmenuen kunne ikke ændres.',
   'Interface size': 'Grænsefladestørrelse',
   'Custom size (%)': 'Egen størrelse (%)',
+  'Cancel deletes these copies for good.': 'Annuller sletter disse kopier permanent.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Denne gendannelseskopi kunne ikke åbnes, så den er beholdt. formvis prøver igen ved næste start.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Tekststørrelse skalerer grænsefladens tekst. Grænsefladestørrelse zoomer hele vinduet, fra 50 til 200 %; Vis-menuens kommandoer til at zoome grænsefladen ind og ud ændrer den i trin på 10 %.',
 };

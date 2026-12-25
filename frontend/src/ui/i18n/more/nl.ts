@@ -1458,5 +1458,7 @@ export const nl: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Het item in het toepassingenmenu kon niet worden gewijzigd.',
   'Interface size': 'Interfacegrootte',
   'Custom size (%)': 'Eigen grootte (%)',
+  'Cancel deletes these copies for good.': 'Annuleren verwijdert deze kopieën definitief.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Deze herstelkopie kon niet worden geopend en is daarom bewaard. formvis probeert het bij de volgende start opnieuw.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Tekstgrootte schaalt de teksten van de interface. Interfacegrootte zoomt het hele venster, van 50 tot 200%; de opdrachten voor in- en uitzoomen van de interface in het menu Weergave veranderen haar in stappen van 10%.',
 };

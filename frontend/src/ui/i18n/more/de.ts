@@ -1458,5 +1458,7 @@ export const de: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Der Eintrag im Anwendungsmenü konnte nicht geändert werden.',
   'Interface size': 'Oberflächengröße',
   'Custom size (%)': 'Eigene Größe (%)',
+  'Cancel deletes these copies for good.': '„Abbrechen“ löscht diese Kopien endgültig.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Diese Wiederherstellungskopie konnte nicht geöffnet werden und wurde deshalb behalten. formvis versucht es beim nächsten Start erneut.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Die Textgröße skaliert die Texte der Oberfläche. Die Oberflächengröße zoomt das ganze Fenster, von 50 bis 200 %; Ansicht > Oberfläche vergrößern und verkleinern ändern sie in Schritten von 10 %.',
 };

@@ -32,6 +32,12 @@ Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entri
 - Type is drawn scaled, not set again at the new size: setting it needs its fonts loaded, which cannot happen inside one step.
 - Replaced: `const transform = scaleBox(l.transform, sx, sy);`, `if (l.shape) {`, `} else if (l.raster) {`, `placement: mask.placement ? scaleBox(mask.placement, sx, sy) : null`.
 
+## A recovery copy that does not open is kept · _v2.17.2 (app.ts offerRecovery; ui/i18n/more/*.ts; ../docs/MANUAL.md)
+
+- Kind: fix · logged 2026-12-25. After the restore every copy without an open document was dropped, also one that had failed to reopen, and past 512 MB in all Earlier States had not kept it either. Only the copies that did reopen are dropped now, after the fresh ones are written; the others are named and stay. Edit > Purge > Working Files deletes them. When Earlier States did not take the set, the question says that Cancel deletes the copies.
+- Two strings, in the 27 full tables. Written without a native reader.
+- Removed: `for (const r of await recovery.list()) if (!engine.projects.some((p) => p.id === r.id)) await recovery.drop(r.id);`, `await recovery.clear();` after the reopening.
+
 ## Rasterizing a layer style takes the layer's masks into the pixels · _v2.17.2 (engine/file-scripts.ts bakeEffects; engine/index.ts flattenAllEffects, rasterizeLayerStyle; ../docs/MANUAL.md)
 
 - Kind: fix · logged 2026-12-25. The style was drawn from the layer without its masks and the old mask was put back over it, so a stroke or shadow moved from the masked outline to the hidden full one. The layer is now drawn with the masks that are on, and those go into the pixels: outside its own box a mask shows everything, so it could not have been kept over a style that reaches past it. A mask that is off, or has no pixels, stays on the layer as before; a layer without a mask gives the same bytes as before.

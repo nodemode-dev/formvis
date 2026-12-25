@@ -379,5 +379,7 @@ export const th: Record<string, string> = {
   'The applications menu entry could not be changed.': 'ไม่สามารถเปลี่ยนรายการในเมนูแอปพลิเคชันได้',
   'Interface size': 'ขนาดอินเทอร์เฟซ',
   'Custom size (%)': 'ขนาดกำหนดเอง (%)',
+  'Cancel deletes these copies for good.': 'การกด “ยกเลิก” จะลบสำเนาเหล่านี้อย่างถาวร',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'ไม่สามารถเปิดสำเนากู้คืนนี้ได้ จึงเก็บไว้ formvis จะลองอีกครั้งเมื่อเริ่มโปรแกรมครั้งถัดไป',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'ขนาดข้อความปรับขนาดตัวอักษรของอินเทอร์เฟซ ขนาดอินเทอร์เฟซซูมทั้งหน้าต่าง ตั้งแต่ 50 ถึง 200% คำสั่งขยายและย่ออินเทอร์เฟซในเมนูมุมมองจะเปลี่ยนครั้งละ 10%',
 };

@@ -28,7 +28,8 @@ ask it questions.
   one step that Undo takes back (F12 in the desktop app). File > Close All and Close Others close every document, or
   every one but the current, asking about each one with unsaved changes; Apply to All answers for the rest.
 - The documents open when formvis closes reopen at the next start, saved or not, in their tab order (Preferences >
-  File Handling). With that off, only unsaved work is kept, and formvis asks to recover it after a crash.
+  File Handling). With that off, only unsaved work is kept, and formvis asks to recover it after a crash. A copy that
+  cannot be opened is named and kept for the next start; Edit > Purge > Working Files deletes such copies.
 - The engine: some features (library saves, HEIC and TIFF import, background removal, generative tools, sending to
   other apps, the assistant) need the formvis engine. If a message says it is offline, start it with `./formvis boot`.
 
