@@ -30,7 +30,6 @@ async function svgOf(doc: Doc, board: number, name: string): Promise<SmartOrigin
   return svgFile(name, await exportSvg(p, { artboard: board, precision: 4, sized: true }));
 }
 
-/** The artwork's drawing: its pictures decoded once, then drawn from its paths at any size. */
 export async function paintArtwork(art: VectorArt): Promise<ArtPainter> {
   const doc = asDoc(art), pictures = new Map<string, ImageBitmap>();
   await Promise.all(Object.keys(doc.images ?? {}).map(async (key) => {

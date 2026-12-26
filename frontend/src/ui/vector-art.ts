@@ -27,7 +27,6 @@ async function svgPainter(o: SmartOriginal): Promise<ArtPainter> {
   return { width: size.width, height: size.height, draw: (ctx) => { (ctx as CanvasRenderingContext2D).drawImage(img, 0, 0, size.width, size.height); } };
 }
 
-/** Vector artwork layers: their drawings, the full-window editor, and turning files and shapes into artwork. */
 export class VectorArtwork {
   private readonly painters = new WeakMap<object, ArtPainter | 'loading' | 'failed'>();
   private readonly waits = new WeakMap<object, Promise<void>>();
@@ -83,7 +82,6 @@ export class VectorArtwork {
     return false;
   }
 
-  /** Layer > New > Vector Layer: an empty artboard the size of the canvas opens in the editor; Done makes the layer. */
   async create(): Promise<boolean> {
     const p = this.engine.current;
     if (!p || !this.allowed()) return false;
@@ -96,7 +94,6 @@ export class VectorArtwork {
     });
   }
 
-  /** Layer > Vector Artwork > Edit Vector Artwork, and a double-click on the layer's picture. */
   async editLayer(id: ID | null = this.engine.current?.activeId ?? null): Promise<boolean> {
     const l = id ? this.engine.current?.layer(id) : null, sm = l?.smart;
     if (!l || !sm || !isArtwork(l)) { toast(t('Select a vector artwork layer first.'), 'info'); return false; }
@@ -166,7 +163,6 @@ export class VectorArtwork {
     return this.engine.addArtwork(name, content, at && 'w' in at ? at : this.box(content, painter, at), step);
   }
 
-  /** An .svg or .fpth file placed as vector artwork; a FormPath project gives a layer for each artboard. */
   async placeFile(f: File, at: { x: number; y: number } | null = null, fresh = false): Promise<number> {
     const name = f.name.replace(/\.[^.]+$/, '');
     if (isVectorProject(f)) {
@@ -178,7 +174,6 @@ export class VectorArtwork {
     return (await this.place(svgContent(await svgSource(f), name), name, at, undefined, fresh)) ? 1 : 0;
   }
 
-  /** Layer > Vector Artwork > Convert Shape Layer to Vector Artwork, for every selected shape layer. */
   async convertShapes(): Promise<boolean> {
     const e = this.engine, p = e.current;
     if (!p || !this.allowed()) return false;
@@ -200,7 +195,6 @@ export class VectorArtwork {
     } catch (err) { toast(message(err), 'error'); return false; }
   }
 
-  /** New contents for an artwork layer without the editor, for agents and actions. */
   async replace(id: ID, svg: string): Promise<boolean> {
     const l = this.engine.current?.layer(id);
     if (!l?.smart || !isArtwork(l)) return false;

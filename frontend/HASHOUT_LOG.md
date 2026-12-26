@@ -2,6 +2,19 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Vector artwork layers · after _v2.17.1, no release (engine/vector-art.ts new; ui/vector-art.ts new; vector/library.ts new; ui/i18n/vector-art.ts new; engine/types.ts VectorArt, SmartObject.art; engine/index.ts artSource, artLoad, flattenedAt, artFollowing, artPixels, addArtwork, setArtwork, shapeContent, shapesToArtwork; engine/renderer.ts sharp, squares; stage.ts; io/project-io.ts smartArtwork; io/psd.ts svgRaster, uprightQuad, sniffLinked; io/images.ts svgPicture; ui/dialogs.ts holdDialogs; app.ts new-vector-layer, edit-vector-artwork, place-vector-artwork, convert-shape-artwork, rasterize-artwork; formvector.json new)
+
+- Kind: feature · logged 2026-12-26. The family's vector library (`@formai/vector`, fetched by `setup/formvector.py` into `vendor/formvector`, pinned in `formvector.json`) gives FormVis its editor and its drawing.
+- An artwork layer is a smart object, not a new layer kind: masks, styles, blend modes, clipping, groups, transforms, PSD and older projects all know smart objects already. `SmartObject.original` holds the SVG and `SmartObject.art` the library's document and the artboard that is the layer. The document is never changed in place, so history shares it between steps. An SVG placed as a smart object has no document and counts as artwork too.
+- Sharp at any size: `ArtSharp` draws only the part of the layer in view, from its paths, when the view scale passes the layer's pixel density. What it drew is kept until the view leaves it; a drawing that took over 24 ms waits 90 ms after the last view change, with the older drawing scaled meanwhile. Exports, Save for Web and rasterizing draw at the size of the file, never from that cache. A layer with a warp, live smart filters or a non-color document keeps its pixels.
+- Start-up: only `vector/library.ts` imports the library and only `ui/vector-art.ts` imports that, on demand. Built: index 3,462,918 to 3,476,540 bytes, engine 711,339 to 714,860; the library, its styles and paper are chunks of 1,447,378 and 58,658 bytes that no start asks for.
+- The project format stays at version 1: a new key, `smartArtwork`, that an older FormVis ignores.
+- PSD: contents that are an SVG came back as pixels with a note. `sniffLinked` knows an SVG by its first bytes. Corners that are a plain box, also turned or flipped, become the layer's transform instead of a warp, because a warped smart object is drawn from pixels; `walk` cannot wait, so those layers are drawn at their placed size after it.
+- `holdDialogs` keeps the app's own shortcuts and dialogs out while the editor covers the window, so Escape and the tool letters are the editor's.
+- The demos carry a small stand-in for `vector/library` (demo/HASHOUT_LOG.md).
+- No removed code.
+- Verified in headless Chrome with the processor slowed four times: an ellipse drawn with the pointer and Done, reopened with a double-click; save and reopen, and a PSD written and read for five placements, each with no pixel changed; an `.fpth` with two artboards and a picture; no layout shift as the editor opens. Not run: a GPU, macOS, Windows, the desktop shell.
+
 ## Right-click no longer opens the browser's menu · _v2.17.1 (ui/browser-menu.ts new; main.ts; public/splash.html; src-tauri/src/browser_menu.rs new; src-tauri/src/main.rs window builder; src-tauri/src/window_state.rs CRASH_PAGE)
 
 - Kind: fix · logged 2026-12-23. The window is a web page, so a right-click nothing answered opened the web view's own menu (Back, Refresh, Save as, Print). `ui/browser-menu.ts` is a family file, byte for byte the same in every Form app. Its one listener sits on `document` in the bubble phase, so formvis's own menus and flyouts run first, and a tool button with nothing to show falls through to it.
