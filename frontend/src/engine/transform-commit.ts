@@ -27,6 +27,8 @@ export interface CommitHost {
   shapeRaster(shape: NonNullable<Layer['shape']>, w: number, h: number): Raster;
   /** A vector shape layer scaled to `t`: its path carried across and redrawn, or null when the layer is moved only. */
   shapeFollowing(l: Layer, t: Transform): Partial<Layer> | null;
+  /** Vector artwork scaled to `t`, drawn afresh at that size, or null when its pixels stay as they are. */
+  artFollowing(l: Layer, t: Transform): Partial<Layer> | null;
   selectedRoots(p: Project): ID[];
   artboardFrom(data: object): Layer['artboard'] | null;
   keyMove(layerId: ID, dx: number, dy: number, label: string): boolean;
@@ -51,6 +53,7 @@ const followPatch = (host: CommitHost, l: Layer, t: Transform): Partial<Layer> =
     return { ...drawn, mask: host.maskFollowing(l, at), vectorMask: host.vectorFollowing(l, at) };
   }
   const patch: Partial<Layer> = {
+    ...host.artFollowing(l, t),
     transform: t,
     mask: host.maskFollowing(l, t),
     vectorMask: host.vectorFollowing(l, t),

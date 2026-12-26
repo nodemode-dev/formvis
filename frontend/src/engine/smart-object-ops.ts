@@ -378,7 +378,7 @@ export function restack(host: SmartObjectHost, p: Project, id: ID, source: Raste
     const l = p.layer(id);
     if (!l?.smart) return false;
     const src = source ?? l.smart.source;
-    if (source && !(extra && 'original' in extra)) extra = { ...extra, original: null };
+    if (source && !(extra && 'original' in extra)) extra = { ...extra, original: null, art: null };
     const fm = maskChange ?? { filterMask: l.smart.filterMask ?? null, filterMaskEnabled: l.smart.filterMaskEnabled !== false };
     const stack = structuredClone(filters ?? l.smart.filters), raster = rendered ?? renderSmart(host, src, stack, fm.filterMaskEnabled ? fm.filterMask : null), old = l.raster as Raster, t = l.transform;
     const live = deformNow(l);

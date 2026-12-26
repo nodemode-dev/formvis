@@ -3,7 +3,8 @@ import { distortUsable } from '../engine/distort';
 import { api, whenServiceUp } from '../io/api';
 import { PARAM_KINDS } from '../engine/adjust-params';
 import { BOX_KINDS, MAX_BOXES, boxWarnings, boxesText } from '../engine/boxes';
-import { LIMITS, type BoxKind } from '../engine/types';
+import { LIMITS, type BoxKind, type SmartOriginal } from '../engine/types';
+import { isArtwork } from '../engine/vector-art';
 import { decodeImage, rasteriseSvg, svgSize } from '../io/images';
 import { writePsdFile } from '../io/psd';
 import { writeOra } from '../io/ora';
@@ -393,7 +394,7 @@ export class AgentBridge {
             selection: s ? { x: s.x, y: s.y, width: s.w, height: s.h } : null,
             history: { steps: e.historySteps.names.length, done: e.historySteps.current, canUndo: p.history.canUndo, canRedo: p.history.canRedo, last: e.historySteps.current ? e.historySteps.names[e.historySteps.current - 1] : null },
             documents: e.projects.map((q) => ({ id: q.id, name: q.name, active: q === p, width: q.doc.width, height: q.doc.height, layers: q.doc.layers.length, modified: q.modified })),
-            layers: d.layers.map((l) => ({ id: l.id, name: l.name, kind: l.isGroup ? 'group' : l.adjustment ? `adjustment:${l.adjustment.kind}` : l.fillContent ? `fill:${l.fillContent.kind}` : l.text ? 'text' : l.shape ? 'shape' : l.smart ? 'smart object' : 'pixels',
+            layers: d.layers.map((l) => ({ id: l.id, name: l.name, kind: l.isGroup ? 'group' : l.adjustment ? `adjustment:${l.adjustment.kind}` : l.fillContent ? `fill:${l.fillContent.kind}` : l.text ? 'text' : l.shape ? 'shape' : isArtwork(l) ? 'vector artwork' : l.smart ? 'smart object' : 'pixels',
               visible: l.visible !== false, opacity: l.opacity, blend: l.blend ?? 'normal', parentId: l.parentId ?? null, ...(l.reference ? { reference: true } : {}) })) };
           return text(JSON.stringify(data), data);
         }
@@ -466,17 +467,18 @@ export class AgentBridge {
         }
         case 'place_image': {
           const bytes = Uint8Array.from(atob(str('data')), (c) => c.charCodeAt(0));
-          let r: Raster;
+          let r: Raster, svg: SmartOriginal | null = null;
           if (/<svg\b/i.test(new TextDecoder().decode(bytes.subarray(0, 4096)))) {
             const blob = new Blob([bytes], { type: 'image/svg+xml' }), size = await svgSize(blob), img = await rasteriseSvg(blob, str('name') || 'Image', Math.round(num('svg_width', size?.width ?? 1024)));
             r = Raster.from(img.source, img.width, img.height);
+            if (a.smart_object === true) svg = { name: `${str('name') || 'Artwork'}.svg`, mime: 'image/svg+xml', data: bytes };
           } else {
             const bmp = await createImageBitmap(new Blob([bytes]));
             r = new Raster(bmp.width, bmp.height); r.ctx.drawImage(bmp, 0, 0); bmp.close(); r.touch();
           }
           let placed: string | undefined, smartFailed = '';
           await inOneStep(e, 'Place', async () => {
-            e.insertRasterLayer(r, str('name') || 'Placed Image', Math.round(num('x', 0)), Math.round(num('y', 0)), a.reference === true ? { reference: true } : {}, 'Place');
+            e.insertRasterLayer(r, str('name') || 'Placed Image', Math.round(num('x', 0)), Math.round(num('y', 0)), { ...(a.reference === true ? { reference: true } : {}), ...(svg ? { smart: { source: r, filters: [], original: svg } } : {}) }, 'Place');
             placed = e.activeLayer?.id;
             if (placed && (typeof a.scale === 'number' || a.fit === 'contain' || a.fit === 'cover')) {
               const k = typeof a.scale === 'number' ? a.scale : Math.min(1000, Math.max(1, (a.fit === 'cover' ? Math.max : Math.min)(p.doc.width / r.width, p.doc.height / r.height) * 100));
@@ -486,14 +488,14 @@ export class AgentBridge {
               const t = e.current?.layer(placed)?.transform;
               if (t) e.setLayerTransform({ x: Math.round((p.doc.width - t.w) / 2), y: Math.round((p.doc.height - t.h) / 2) }, 'Place');
             }
-            if (placed && a.smart_object === true) {
+            if (placed && a.smart_object === true && !svg) {
               const cat = catalogueOf(), r2 = cat ? await cat.runCommand('convert-smart', {}) : null;
               if (!r2?.ok) smartFailed = r2?.error ?? NO_CATALOGUE;
             }
           });
           if (smartFailed) return fail(`The image was placed as a pixel layer (id ${placed}), but it could not become a smart object: ${smartFailed}`);
           const t = e.current?.layer(placed ?? '')?.transform;
-          return text(`Placed a ${r.width} by ${r.height} image as ${e.activeLayer?.name} (id ${e.activeLayer?.id})${t ? ` at ${Math.round(t.x)}, ${Math.round(t.y)}, ${Math.round(t.w)} by ${Math.round(t.h)}` : ''}${a.smart_object === true ? ', a smart object' : ''}.`, { id: e.activeLayer?.id });
+          return text(`Placed a ${r.width} by ${r.height} image as ${e.activeLayer?.name} (id ${e.activeLayer?.id})${t ? ` at ${Math.round(t.x)}, ${Math.round(t.y)}, ${Math.round(t.w)} by ${Math.round(t.h)}` : ''}${svg ? ', vector artwork that stays editable and sharp at any size' : a.smart_object === true ? ', a smart object' : ''}.`, { id: e.activeLayer?.id });
         }
         case 'undo': case 'redo': {
           const n = Math.min(100, Math.max(1, Math.round(num('steps', 1))));

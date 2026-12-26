@@ -5,6 +5,7 @@ import { effectsActive, blendIfActive, type BlendMode, type Doc, type Layer, typ
 import type { Mat } from './geometry';
 import { deepFromRaster } from './deep';
 import type { FloatComposite } from './compose-float';
+import { artShort } from './vector-art';
 
 /** The CPU composite in horizontal bands on workers (PC-AU-0145, SC-ED-0259, PC-AU-0152). A worker holds the pixels of
  *  each layer it was sent, keyed by raster and version (a shared buffer when the page is cross-origin isolated, one
@@ -93,7 +94,7 @@ export function compositeStats(): { workers: number; shared: boolean; runs: numb
 }
 
 const plain = (l: Layer): boolean =>
-  !l.adjustment && !l.clipId && !l.tiled && !l.artboard && !l.vectorMask && !l.blendIf && !(l.knockout && l.knockout !== 'none') && !l.blendClipped && !l.blendChannels && !l.frame && !l.fillContent && !l.relight && !l.video && !l.channels &&
+  !l.adjustment && !l.clipId && !l.tiled && !l.artboard && !l.vectorMask && !l.blendIf && !(l.knockout && l.knockout !== 'none') && !l.blendClipped && !l.blendChannels && !l.frame && !l.fillContent && !l.relight && !l.video && !l.channels && !artShort(l, 1) &&
   !effectsActive(l.effects) && !blendIfActive(l.blendIf) && !(l.isGroup && (l.isolate === true || l.blend !== 'normal' || l.opacity < 1 || l.mask));
 
 /** Drawn square on the pixel grid: a band edge cannot change a pixel the canvas would have sampled between two. */

@@ -6,7 +6,7 @@ import { readDuotone, type Duotone } from '../engine/duotone';
 import {
   Raster, SAMPLING_LABELS, blendFromLabel, blendLabel, clamp, createSurface, ctxOf, samplingFromLabel, toBlob, uid, type AdjustmentKind, type Doc, type ID, type Layer, type Mask, type Transform, effectsPresent, effectsFromData, liveText, textFromData, paragraphStylesFrom, characterStylesFrom,smartFiltersFrom, pathSetData, pathSetFrom, pathData, pathFrom, type PathSet, type RGB, timelineData, timelineFrom, type Timeline, addPattern, patternById, projectPatterns, SelectionMask, type AlphaChannel,
 } from '../engine';
-import { artboardFromData, isLayerRole, LAYER_LABELS, type LayerLabel, type NestedContents, type SmartOriginal, type SmartStack } from '../engine/types';
+import { artboardFromData, isLayerRole, LAYER_LABELS, type LayerLabel, type NestedContents, type SmartOriginal, type SmartStack, type VectorArt } from '../engine/types';
 import { deformFrom } from '../engine/smart-deform';
 import { isStackMode } from '../engine/stack-modes';
 import { cleanMeta } from '../engine/doc-meta';
@@ -190,6 +190,12 @@ export async function serialize(doc: Doc, activeId: ID | null, paths: PathSet | 
         const on = originalFiles.get(kept.data) ?? `${l.id}.original${/\.[A-Za-z0-9]{1,8}$/.exec(kept.name)?.[0] ?? ''}`;
         if (!originalFiles.has(kept.data)) { originalFiles.set(kept.data, on); put(on, Promise.resolve(new Blob([kept.data.slice()], { type: kept.mime }))); }
         r.smartOriginal = { file: on, name: kept.name, mime: kept.mime };
+      }
+      const art = l.smart.art;
+      if (art) {
+        const an = `${l.id}.artwork.json`;
+        put(an, Promise.resolve(new Blob([JSON.stringify(art.doc)], { type: 'application/json' })));
+        r.smartArtwork = { file: an, box: [art.box.x, art.box.y, art.box.w, art.box.h] };
       }
       if (l.smart.stack) {
         const stackFiles: string[] = [];
@@ -452,6 +458,15 @@ export async function deserialize(manifest: Json, fetchImage: (name: string) => 
     const blob = await fetchImage(file).catch(() => null);
     if (blob) originals.set(id, { name: str(o.name) ?? file, mime: str(o.mime) ?? '', data: new Uint8Array(await blob.arrayBuffer()) });
   }));
+  const artworks = new Map<string, VectorArt>();
+  await Promise.all(records.map(async (r) => {
+    const o = obj(r.smartArtwork), file = str(o.file), id = str(r.id), b = Array.isArray(o.box) && o.box.length === 4 && o.box.every(finite) ? (o.box as number[]) : null;
+    if (!file || !id || !b || b[2] <= 0 || b[3] <= 0) return;
+    try {
+      const doc = obj(JSON.parse(await (await fetchImage(file)).text()));
+      if (Array.isArray(doc.layers) && Array.isArray(doc.artboards)) artworks.set(id, { doc: { ...doc, images: obj(doc.images) }, box: { x: b[0], y: b[1], w: b[2], h: b[3] } });
+    } catch { /* the layer opens with its pixels and its SVG */ }
+  }));
   const stackFrom = (raw: unknown): SmartStack | null => {
     const o = obj(raw), list = Array.isArray(o.files) ? o.files : [];
     const pics = list.map((n) => bitmaps.get(typeof n === 'string' ? n : ''));
@@ -478,7 +493,7 @@ export async function deserialize(manifest: Json, fetchImage: (name: string) => 
     const sw = obj(r.smart), warpPts = Array.isArray(sw.warp) && sw.warp.length === 4 && sw.warp.every((q) => finite(obj(q).x) && finite(obj(q).y)) ? (sw.warp as Array<{ x: number; y: number }>).map((q) => ({ x: q.x, y: q.y })) : null;
     const fmImage = bitmaps.get(str(r.smartFilterMaskFile) ?? ''), fmOk = !!fmImage && !!sourceImage && fmImage.width === sourceImage.width && fmImage.height === sourceImage.height;
     const lk = obj(sw.link), link = str(lk.id) && str(lk.name) && finite(lk.size) && finite(lk.lastModified) ? { id: str(lk.id) as string, name: str(lk.name) as string, size: lk.size as number, lastModified: lk.lastModified as number, ...(typeof lk.path === 'string' && lk.path ? { path: lk.path.slice(0, 1024) } : {}) } : null;
-    const smart = raster && sourceImage ? { source: Raster.from(sourceImage, sourceImage.width, sourceImage.height), filters: smartFiltersFrom(r.smart), stack: stackFrom(r.smartStack), warp: warpPts, warpAt: warpPts && sw.warpAt ? transformFrom(sw.warpAt, raster.width, raster.height) : null, deform: deformFrom(sw.deform, sw.deform && obj(sw.deform).at ? transformFrom(obj(sw.deform).at, raster.width, raster.height) : null), filterMask: fmOk && fmImage ? Raster.from(fmImage, fmImage.width, fmImage.height) : null, filterMaskEnabled: sw.filterMaskEnabled !== false, link, ...(nestedById.has(str(r.id) ?? '') ? { nested: nestedById.get(str(r.id) ?? '') } : {}), ...(originals.has(str(r.id) ?? '') ? { original: originals.get(str(r.id) ?? '') } : {}) } : null;
+    const smart = raster && sourceImage ? { source: Raster.from(sourceImage, sourceImage.width, sourceImage.height), filters: smartFiltersFrom(r.smart), stack: stackFrom(r.smartStack), warp: warpPts, warpAt: warpPts && sw.warpAt ? transformFrom(sw.warpAt, raster.width, raster.height) : null, deform: deformFrom(sw.deform, sw.deform && obj(sw.deform).at ? transformFrom(obj(sw.deform).at, raster.width, raster.height) : null), filterMask: fmOk && fmImage ? Raster.from(fmImage, fmImage.width, fmImage.height) : null, filterMaskEnabled: sw.filterMaskEnabled !== false, link, ...(nestedById.has(str(r.id) ?? '') ? { nested: nestedById.get(str(r.id) ?? '') } : {}), ...(originals.has(str(r.id) ?? '') ? { original: originals.get(str(r.id) ?? '') } : {}), ...(artworks.has(str(r.id) ?? '') ? { art: artworks.get(str(r.id) ?? '') } : {}) } : null;
     const maskPicture = bitmaps.get(str(r.maskFile) ?? '');
     const mask: Mask | null = maskPicture
       ? { raster: grayToMask(maskPicture), enabled: r.maskEnabled !== false, linked: r.maskLinked !== false, placement: r.maskPlacement ? transformFrom(r.maskPlacement, maskPicture.width, maskPicture.height) : null, ...(typeof r.maskDensity === 'number' ? { density: r.maskDensity } : {}), ...(typeof r.maskFeather === 'number' ? { feather: r.maskFeather } : {}) }

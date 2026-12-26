@@ -25,6 +25,7 @@ export interface SizeHost {
   alphasScaled(doc: Doc, w: number, h: number, sx: number, sy: number, smooth: boolean): Partial<Doc>;
   shapeScaled(shape: NonNullable<Layer['shape']>, k: number): NonNullable<Layer['shape']>;
   shapeRaster(shape: NonNullable<Layer['shape']>, w: number, h: number): Raster;
+  artFollowing(l: Layer, t: Transform): Partial<Layer> | null;
   deepResampled(p: Project, l: Layer, w: number, h: number): { channels: NonNullable<Layer['channels']>; raster: Raster } | null;
 }
 
@@ -139,7 +140,9 @@ export function resampleImage(
       let raster = l.raster;
       let channels = l.channels;
       let shape = l.shape;
-      if (l.shape) {
+      const art = host.artFollowing(l, transform);
+      if (art?.raster) raster = art.raster;
+      else if (l.shape) {
         shape = host.shapeScaled(l.shape, k);
         raster = host.shapeRaster(shape, Math.max(1, Math.round(transform.w)), Math.max(1, Math.round(transform.h)));
       } else if (l.raster) {
@@ -167,7 +170,7 @@ export function resampleImage(
           }
         : l.artboard;
       const effects = scaleStyles && l.effects ? effectsFromData(scaledEffects(l.effects, k)) ?? l.effects : l.effects;
-      return { ...l, transform, raster, channels, shape, mask, artboard, ...(effects ? { effects } : {}) };
+      return { ...l, transform, raster, channels, shape, mask, artboard, ...(art?.smart ? { smart: art.smart } : {}), ...(effects ? { effects } : {}) };
     });
     const grow = (x: number, y: number): Pt => ({ x: x * sx, y: y * sy });
     const layers = host.carryVectors(scaled, grow);
