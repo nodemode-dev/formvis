@@ -11,7 +11,7 @@ from fastapi import APIRouter, Body, File, Form, HTTPException, Request, UploadF
 from fastapi.responses import Response
 
 from app.core import config
-from app.services import camera_profiles, cin, dpx, fits, imaging, pnm, raw_develop, tga
+from app.services import camera_profiles, cin, dpx, drawing as _drawing, fits, imaging, pnm, raw_develop, tga
 
 router = APIRouter(tags=["io"])
 #: Every file type the app writes: pictures, projects, video, deep formats, archives, tables, presets and scripts.
@@ -45,6 +45,25 @@ def image_pages(file: UploadFile = File(...)) -> dict:
         return {"pages": imaging.pages(file.file.read(), file.filename or "")}
     except imaging.DecodeError as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
+
+
+@router.post("/drawing")
+def drawing(file: UploadFile = File(...)) -> dict:
+    """A .cdr or .cmx drawing's pages as SVG. 424 says the drawing reader is not installed."""
+    try:
+        return _drawing.read_bytes(file.file, file.filename or "")
+    except _drawing.DrawingError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from None
+
+
+@router.post("/drawing/install")
+def drawing_install() -> dict:
+    """Downloads the drawing reader named in app/data/vectorimport.json into the data folder, checked against its record."""
+    try:
+        _drawing.install()
+    except _drawing.DrawingError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from None
+    return {"installed": True}
 
 
 @router.post("/decode-deep")
@@ -847,7 +866,7 @@ def export_beside(request: Request, file: UploadFile = File(...), name: str = Fo
 DISK_KINDS = (".fvd", ".fmv", ".formvis", ".canvasor", ".comp", ".zip", ".psd", ".psb", ".ora", ".kra", ".pdn", ".png", ".jpg", ".jpeg",
               ".webp", ".avif", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".hif", ".qoi", ".tga", ".ico", ".pcx", ".xpm", ".pbm", ".pgm", ".ppm",
               ".pnm", ".pam", ".exr", ".hdr", ".dpx", ".fits", ".fit", ".fts", ".svg", ".pdf", ".dng", ".cr2", ".cr3", ".nef",
-              ".arw", ".raf", ".orf", ".rw2", ".abr", ".aco", ".ase", ".grd", ".ggr", ".pat", ".csh")
+              ".arw", ".raf", ".orf", ".rw2", ".abr", ".aco", ".ase", ".grd", ".ggr", ".pat", ".csh", ".cdr", ".cmx")
 OUTPUT_KINDS = tuple(f".{t}" for t in EXPORT_TYPES)
 
 
