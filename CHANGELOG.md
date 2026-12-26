@@ -4,6 +4,15 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.17.2 · 2026-12-26
+
+A small fix release.
+
+### Fixed
+
+- The canvas moves again when you drag it with Space, the Hand tool, the middle mouse button or two fingers. Since 2.13.0 a picture that fits the window jumped back to the middle at once, so on a new canvas nothing moved, on every system. It now rests where you let go, with part of it always in view, and Fit on Screen puts it back in the middle. Scrolling and zooming still keep an untouched picture centred.
+- Desktop app on Linux (X11): a new canvas shows at once instead of staying black until the pointer moves over it, and a layer you drag no longer trails behind its box.
+
 ## 2.17.1 · 2026-12-23
 
 A small fix release.

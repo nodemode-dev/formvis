@@ -231,7 +231,7 @@ export class SelectMaskWorkspace {
 
   private move(ctx: ToolContext, p: ToolPointer): void {
     this.at = p.screen;
-    if (this.panning) { ctx.engine.pan(p.screen.x - this.panning.x, p.screen.y - this.panning.y); this.panning = p.screen; return; }
+    if (this.panning) { ctx.engine.grabPan(p.screen.x - this.panning.x, p.screen.y - this.panning.y); this.panning = p.screen; return; }
     const st = this.stroke;
     if (!st) return;
     const r = Math.max(1, (this.brushSize / 2) * this.scale), gap = Math.max(1, r * 0.25) / this.scale;

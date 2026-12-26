@@ -110,7 +110,7 @@ export interface PagePrefs {
   channelsColour: boolean; canvasBorder: CanvasBorder; dynamicSliders: boolean;
   /** Preferences > Interface: the scroll indicators over the canvas, and how far past the picture's edge the view scrolls (percent of the view). */
   canvasScrollbarsShown: boolean; canvasOverscroll: number;
-  /** Preferences > Interface: the picture cannot be panned off the view (it stays centred while it fits). Preferences > Tools: when the Move tool shows its transform box, and whether changing tools drops the selection. */
+  /** Preferences > Interface: the picture cannot be panned off the view (it stays centred while it fits, until it is dragged by hand). Preferences > Tools: when the Move tool shows its transform box, and whether changing tools drops the selection. */
   keepViewOnCanvas: boolean; transformBox: TransformBoxShow; toolSwitchSelection: ToolSwitchSelection;
   /** Preferences > File Handling: ask before a TIFF export keeps layers. Preferences > Type: type sizes are shown in points or pixels. */
   askLayeredTiff: boolean; typeUnits: TypeUnits;

@@ -2,6 +2,32 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The canvas follows the hand again · _v2.17.2 (engine/viewport.ts held; engine/index.ts panRange, settleView, grabPan, flick, KEEP_SHARE; ui/stage.ts bindTouch, bindPointer; extensions/tools/hand.ts move; ui/select-mask-workspace.ts move; ui/panels/page-prefs.ts note)
+
+- Kind: fix · logged 2026-12-26. The owner's recording from Linux, 2.17.1: on a new canvas, Space and drag closed the hand and nothing moved. The same on every system, since 2.13.0: Keep View on Canvas, on by default, ran `settleView` after each pan, and a picture that fits the view was put back in the middle in the same call. The Hand tool, the middle button and two fingers went the same way. Two tests of the repository, `test_middle_button_drag_pans_and_space_drag_pans_with_any_tool` and `test_hand_tool_drag_pans_the_view`, had failed on main since then.
+- Now a drag that takes hold of the picture goes through `grabPan`, which sets `Viewport.held`. While `held` is set, `settleView` only keeps `KEEP_SHARE` (a quarter) of the visible part on the picture, or the whole of a smaller picture, so it cannot be lost. `held` goes when the picture is fitted or filled, and by itself once the view is back within the range it settles to.
+- What 2.13.0 was asked for stays: scrolling, zooming, the scrollbars, the Navigator and a resized window keep an untouched picture centred, and Flick Panning never carries the picture past where it settles by itself, so it does not drift away after a quick drag. A picture that fits does not coast at all.
+- `flick` took a negative time step when the first frame's own time lay before the release, and jumped back a few pixels; the step is now never below zero.
+- Verified: in the Linux desktop shell (debug build, X11, WebKitGTK 2.52) beside 2.17.1's window, and in Chromium: Space, the middle button, the Hand tool and two fingers move a fresh 1152 by 896 canvas and it stays; a drag far past the window leaves a quarter in view; Fit centres it; a plain Move drag moves the Background layer; zoom and window resize keep a hand-placed picture in place and centre an untouched one.
+
+```text
+engine/index.ts settleView:
+    const v = p?.viewport;
+    if (!p || !v || !this.keepOnCanvas || v.rotation || p.doc.layers.some((l) => l.artboard)) return;
+    const m = Engine.KEEP_MARGIN, axis = (pan: number, size: number, docPx: number): number => (docPx <= size ? Math.round((size - docPx) / 2) : Math.min(m, Math.max(size - docPx - m, pan)));
+    v.panX = axis(v.panX, v.width - ViewLimits.insetRight, p.doc.width * v.zoom);
+    v.panY = axis(v.panY, v.height, p.doc.height * v.zoom);
+engine/index.ts flick:
+      const dt = Math.min(50, now - last);
+      this.pan(vx * dt, vy * dt);
+```
+
+## Linux: the last WebGL frame shows at once · _v2.17.2 (ui/stage.ts LATE_WEBGL, repeat, queue)
+
+- Kind: fix · logged 2026-12-26. Found while reproducing the entry above. Under X11 the desktop app turns WebKitGTK's DMA-BUF renderer off (`apply_display_server`), and there the web view shows a WebGL canvas one frame late. A new document stayed black until the pointer moved over it, and while a layer was dragged its pixels trailed the transform box by one step, for as long as the pointer rested. A small page with one WebGL and one 2D canvas does the same; `gl.finish()` does not help, one more draw does, and with the DMA-BUF renderer on there is no delay.
+- `queue` now draws the last WebGL frame once more when nothing newer is asked for. Only for WebKitGTK (`LATE_WEBGL` reads the user agent) and only with the WebGL2 display, so other systems and the CPU renderer draw as before.
+- No removed code.
+
 ## Right-click no longer opens the browser's menu · _v2.17.1 (ui/browser-menu.ts new; main.ts; public/splash.html; src-tauri/src/browser_menu.rs new; src-tauri/src/main.rs window builder; src-tauri/src/window_state.rs CRASH_PAGE)
 
 - Kind: fix · logged 2026-12-23. The window is a web page, so a right-click nothing answered opened the web view's own menu (Back, Refresh, Save as, Print). `ui/browser-menu.ts` is a family file, byte for byte the same in every Form app. Its one listener sits on `document` in the bubble phase, so formvis's own menus and flyouts run first, and a tool button with nothing to show falls through to it.

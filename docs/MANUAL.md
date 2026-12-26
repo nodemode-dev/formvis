@@ -55,9 +55,13 @@ ask it questions.
   every document; Consolidate All to Tabs closes the frames again. Limits: a second view or a floating frame pans,
   zooms and rotates but takes no tool input (paint in the main view); Float keeps the document's tab; extra views and
   tile sizes are not saved with the project. Cascade and Tile are not built.
-- The view stays on the picture: while it fits the window it stays centred, and zoomed in its edges stop just inside
-  the window, however far you pan. Preferences > Interface > Keep View on Canvas turns this off, and Canvas Overscroll
-  then sets how far past the edge the view may go. Preferences > Tools > When Changing Tools can drop the selection
+- To move the canvas in the window, hold Space and drag with any tool, drag with the Hand tool or the middle mouse
+  button, or drag two fingers on a touch screen. The canvas follows the hand and rests where you let go, with part of it
+  always in view; Fit on Screen puts it back in the middle. A plain drag with the Move tool moves the layer instead, the
+  Background too.
+- Scrolling and zooming keep the view on the picture: while it fits the window it stays centred until you drag it, and
+  zoomed in its edges stop just inside the window. Preferences > Interface > Keep View on Canvas turns this off, and
+  Canvas Overscroll then sets how far past the edge the view may go. Preferences > Tools > When Changing Tools can drop the selection
   whenever a tool other than a selection tool is chosen; Keep the Selection is the default.
 - The task bar under the canvas (Generate, Select Subject and the rest) starts pinned at the bottom centre. Drag its
   grip to pin it elsewhere; in its ••• menu, Pin Task Bar off lets it follow the selection, and Reset Task Bar Position
