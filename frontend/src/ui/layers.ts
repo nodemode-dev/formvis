@@ -1,4 +1,5 @@
 import { LAYER_BLEND_MODES, byId, hierarchy, type Engine, type HierarchyEntry, type ID, type Layer, type LayerEffects, type Project, type Raster, defaultEffects, effectsPresent, instances, MULTI_EFFECTS } from '../engine';
+import { isArtwork } from '../engine/vector-art';
 import { PanelGroup } from './panel-group';
 import type { ChannelsPanel } from './channels';
 import type { LayerLocks } from '../engine/types';
@@ -370,7 +371,7 @@ export class LayersPanel {
   }
 
   private createRow(e: HierarchyEntry): HTMLElement {
-    const row = el(`<div class="cv-layer" role="option"><button class="cv-layer-eye" type="button" tabindex="-1" aria-label="Show or hide"><span class="cv-eye-on">${icon('eye', 14)}</span><span class="cv-eye-off">${icon('eyeOff', 14)}</span></button><span class="cv-layer-indent"></span><button class="cv-layer-disclose" type="button" tabindex="-1" aria-label="Expand or collapse"><span class="cv-open">${icon('chevronDown', 12)}</span><span class="cv-shut">${icon('chevronRight', 12)}</span></button><canvas class="cv-layer-thumb" width="${THUMB}" height="${THUMB}"></canvas><span class="cv-layer-kind"></span><span class="cv-layer-masks"><canvas class="cv-layer-mask" width="${THUMB}" height="${THUMB}"></canvas><canvas class="cv-layer-vmask" width="${THUMB}" height="${THUMB}"></canvas></span><span class="cv-layer-name"><button class="cv-layer-chain" type="button" tabindex="-1" hidden aria-label="Link the mask to the layer" aria-pressed="true">${icon('link', 12)}</button><span class="cv-layer-clip">${icon('clipMask', 12)}</span><span class="cv-layer-label"></span><span class="cv-layer-role" hidden></span><span class="cv-layer-size" hidden></span><span class="cv-layer-fx" hidden title="Layer style: click to list its effects, double-click to edit">fx</span><span class="cv-layer-smart" hidden title="Smart object: double-click for its filters">${icon('smartObject', 12)}</span><span class="cv-layer-vector" hidden title="Shape layer: double-click for its fill and stroke">${icon('penTool', 12)}</span><span class="cv-layer-linked" hidden title="Linked: moves with the layers linked to it">${icon('link', 12)}</span><span class="cv-layer-locked" hidden title="Locked">${icon('lock', 12)}</span></span><div class="cv-layer-fxlist" hidden></div><div class="cv-layer-sflist" hidden></div></div>`);
+    const row = el(`<div class="cv-layer" role="option"><button class="cv-layer-eye" type="button" tabindex="-1" aria-label="Show or hide"><span class="cv-eye-on">${icon('eye', 14)}</span><span class="cv-eye-off">${icon('eyeOff', 14)}</span></button><span class="cv-layer-indent"></span><button class="cv-layer-disclose" type="button" tabindex="-1" aria-label="Expand or collapse"><span class="cv-open">${icon('chevronDown', 12)}</span><span class="cv-shut">${icon('chevronRight', 12)}</span></button><canvas class="cv-layer-thumb" width="${THUMB}" height="${THUMB}"></canvas><span class="cv-layer-kind"></span><span class="cv-layer-masks"><canvas class="cv-layer-mask" width="${THUMB}" height="${THUMB}"></canvas><canvas class="cv-layer-vmask" width="${THUMB}" height="${THUMB}"></canvas></span><span class="cv-layer-name"><button class="cv-layer-chain" type="button" tabindex="-1" hidden aria-label="Link the mask to the layer" aria-pressed="true">${icon('link', 12)}</button><span class="cv-layer-clip">${icon('clipMask', 12)}</span><span class="cv-layer-label"></span><span class="cv-layer-role" hidden></span><span class="cv-layer-size" hidden></span><span class="cv-layer-fx" hidden title="Layer style: click to list its effects, double-click to edit">fx</span><span class="cv-layer-smart" hidden title="Smart object: double-click for its filters">${icon('smartObject', 12)}</span><span class="cv-layer-artwork" hidden title="Vector artwork: double-click to edit it">${icon('vectorArt', 12)}</span><span class="cv-layer-vector" hidden title="Shape layer: double-click for its fill and stroke">${icon('penTool', 12)}</span><span class="cv-layer-linked" hidden title="Linked: moves with the layers linked to it">${icon('link', 12)}</span><span class="cv-layer-locked" hidden title="Locked">${icon('lock', 12)}</span></span><div class="cv-layer-fxlist" hidden></div><div class="cv-layer-sflist" hidden></div></div>`);
     row.dataset.id = e.layer.id;
     this.updateRow(row, e);
     return row;
@@ -401,7 +402,9 @@ export class LayersPanel {
     setHidden(q(row, '.cv-layer-fx'), !listed.length);
     setClass(q(row, '.cv-layer-fx'), 'is-off', !!l.effects?.hidden || !effectsPresent(l.effects));
     this.syncFxList(row, l, listed);
-    setHidden(q(row, '.cv-layer-smart'), !l.smart);
+    const drawn = isArtwork(l);
+    setHidden(q(row, '.cv-layer-smart'), !l.smart || (drawn && !l.smart.filters.length));
+    setHidden(q(row, '.cv-layer-artwork'), !drawn);
     setClass(row, 'is-smart', !!l.smart);
     this.syncSmartList(row, l);
     setHidden(q(row, '.cv-layer-vector'), !l.vector);
@@ -950,7 +953,7 @@ export class LayersPanel {
       const fxr = t.closest<HTMLElement>('.cv-fxrow');
       if (fxr && !t.closest('.cv-fx-eye, .cv-fx-del')) { row.dispatchEvent(new CustomEvent('cv:edit-layer-effect', { bubbles: true, detail: { id: row.dataset.id, key: fxr.dataset.key } })); return; }
       if (t.closest('.cv-layer-mask, .cv-layer-vmask')) { row.dispatchEvent(new CustomEvent('cv:mask-properties', { bubbles: true, detail: { id: row.dataset.id, vector: !!t.closest('.cv-layer-vmask') } })); return; }
-      if (t.closest('.cv-layer-thumb') && row.classList.contains('is-smart')) { this.engine.selectLayer(row.dataset.id); row.dispatchEvent(new CustomEvent('cv:edit-contents', { bubbles: true, detail: row.dataset.id })); return; }
+      if (t.closest('.cv-layer-artwork') || (t.closest('.cv-layer-thumb') && row.classList.contains('is-smart'))) { this.engine.selectLayer(row.dataset.id); row.dispatchEvent(new CustomEvent('cv:edit-contents', { bubbles: true, detail: row.dataset.id })); return; }
       if (t.closest('.cv-layer-fx')) row.dispatchEvent(new CustomEvent('cv:edit-layer-style', { bubbles: true, detail: row.dataset.id }));
       if (t.closest('.cv-layer-smart')) row.dispatchEvent(new CustomEvent('cv:smart-filters', { bubbles: true, detail: row.dataset.id }));
       if (t.closest('.cv-layer-vector')) row.dispatchEvent(new CustomEvent('cv:shape-style', { bubbles: true, detail: row.dataset.id }));

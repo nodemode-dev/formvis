@@ -10,6 +10,7 @@ Building a picture from layers, and choosing which part of it a tool or command 
 | Type | Editable text | The Type tool ([[Manual-Type-and-Shapes]]) |
 | Shape | Editable vector shape | A shape tool or the Pen in Shape mode |
 | Smart object | Keeps its original, with filters that stay editable | Layer > Smart Objects > Convert to Smart Object, or File > Place Embedded... |
+| Vector artwork | A whole drawing, sharp at any size | Layer > New > Vector Layer... ([[Manual-Type-and-Shapes]]) |
 | Fill layer | Solid Color, Gradient or Pattern covering the canvas | Layer > New Fill Layer |
 | Adjustment layer | Changes what is below without changing its pixels | Layer > New Adjustment Layer ([[Manual-Adjustments-and-Filters]]) |
 | Group | A folder that passes its contents through | Layer > New > Group from Layers... or Group Layers (Ctrl+G) |

@@ -306,6 +306,8 @@ import { ViewTiles, type ArrangeLayout } from './ui/view-tiles';
 import { FloatViews } from './ui/float-views';
 import { TaskBar } from './ui/task-bar';
 import { toast } from './ui/toast';
+import { VectorArtwork, isVectorProject, svgContent } from './ui/vector-art';
+import { isArtwork } from './engine/vector-art';
 import { chooseKys } from './ui/kys-import';
 
 /** Each tab's own group, where Reset Panels returns it. */
@@ -894,7 +896,7 @@ export function startApp(): void {
   /** File > Open in the desktop app (1.87.0): the system's open panel for any project or picture formvis reads. */
   async function openFromPanel(): Promise<boolean> {
     let paths: string[];
-    try { paths = await chooseOpenPaths('Open', [{ name: 'Projects and pictures', extensions: [...PROJECT_ACCEPT.split(','), ...IMAGE_ACCEPT.split(','), ...decodeExtensions(), ...PRESET_ACCEPT.split(',')].filter((x) => x.startsWith('.')).map((x) => x.slice(1)) }]); } catch { return false; }
+    try { paths = await chooseOpenPaths('Open', [{ name: 'Projects and pictures', extensions: [...PROJECT_ACCEPT.split(','), '.fpth', ...IMAGE_ACCEPT.split(','), ...decodeExtensions(), ...PRESET_ACCEPT.split(',')].filter((x) => x.startsWith('.')).map((x) => x.slice(1)) }]); } catch { return false; }
     if (paths.length) await openPaths(paths);
     return true;
   }
@@ -1196,10 +1198,12 @@ export function startApp(): void {
     }
     const projects = files.filter((f) => isProjectFile(f) || layeredTiffs.has(f));
     const images = files.filter((f) => !isProjectFile(f) && !layeredTiffs.has(f) && isImageFile(f));
-    const presets = files.filter((f) => !isProjectFile(f) && !isImageFile(f) && presetKindOf(f.name));
-    const skipped = files.length - projects.length - images.length - presets.length;
+    const drawings = files.filter(isVectorProject);
+    const presets = files.filter((f) => !isProjectFile(f) && !isImageFile(f) && !isVectorProject(f) && presetKindOf(f.name));
+    const skipped = files.length - projects.length - images.length - presets.length - drawings.length;
     if (projects.length) await openFiles(projects, true);
     if (presets.length) await dialogs.presetManager.loadPresetFiles(presets);
+    if (drawings.length) await engine.task(async () => { for (const f of drawings) try { await vectorArt.placeFile(f, at ?? null, how === 'documents'); } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); } });
     const fresh = how === 'documents', noDoc = (): boolean => fresh || !engine.current;
     if (fresh && images.length > 1) { for (const f of images) await importFiles([f], at, how); }
     else if (images.length) {
@@ -1698,11 +1702,12 @@ export function startApp(): void {
         const alone = io.layerId ? engine.renderLayerAlone(io.layerId) : null;
         const base = alone ? await toBlob(alone, 'image/png') : await engine.exportBlob('image/png');
         if (!base) return;
+        const drawn = alone ? null : (() => { const at = exportLayout(p.doc.width, p.doc.height, s); return engine.flattenedAt(at.dw, at.dh); })();   // vector artwork drawn at the size of the file
         // By Scale, Fit Within or a Frame (1.51.8): a frame's margins are transparent, or white in JPEG.
         const bmp = await createImageBitmap(base), L = exportLayout(bmp.width, bmp.height, s), z = { w: L.w, h: L.h }, c = createSurface(z.w, z.h), x = ctxOf(c);
         if (s.format === 'jpg' || s.matte || (s.canvas && s.canvasFill)) { x.fillStyle = (s.matte ?? (s.canvas ? s.canvasFill : undefined)) === 'black' ? '#000000' : '#ffffff'; x.fillRect(0, 0, z.w, z.h); }
         x.imageSmoothingQuality = 'high';
-        x.drawImage(bmp, L.dx, L.dy, L.dw, L.dh);
+        if (drawn) x.drawImage(drawn as CanvasImageSource, L.dx, L.dy); else x.drawImage(bmp, L.dx, L.dy, L.dw, L.dh);
         bmp.close();
         const inks = await cmykTarget(s);
         if (inks && (s.format === 'jpg' || s.format === 'tiff')) {
@@ -3861,6 +3866,26 @@ export function startApp(): void {
   const largePicture = new LargePictureDialog(engine);
   const tiffPages = new TiffPagesDialog(engine);
   const svgImport = new SvgImportDialog();
+  const pickVector = (): Promise<File | null> => new Promise((resolve) => {
+    const i = el<HTMLInputElement>('<input type="file" accept=".svg,.svgz,.fpth,image/svg+xml" data-role="vector-artwork-file" hidden>');
+    const done = (f: File | null): void => { resolve(f); i.remove(); };
+    i.addEventListener('change', () => done(i.files?.[0] ?? null), { once: true });
+    i.addEventListener('cancel', () => done(null), { once: true });
+    document.body.appendChild(i);
+    i.click();
+  });
+  const vectorArt = new VectorArtwork(engine);
+  const placeSvgArtwork = async (svg: string, a: Record<string, unknown>): Promise<boolean> => {
+    const n = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null), d = engine.current?.doc;
+    if (!d) return false;
+    const size = (await svgSize(new Blob([svg]))) ?? { width: 1024, height: 1024 }, fit = Math.min(1, d.width / size.width, d.height / size.height);
+    const w = Math.max(1, n(a.width) ?? (n(a.height) !== null ? (n(a.height) as number) * size.width / size.height : size.width * fit)), h = Math.max(1, n(a.height) ?? w * size.height / size.width);
+    try {
+      return !!(await vectorArt.place(svgContent(svg, String(a.name ?? 'Artwork')), typeof a.name === 'string' && a.name.trim() ? a.name.trim().slice(0, 255) : vectorArt.name('Vector Layer'), { x: n(a.x) ?? Math.round((d.width - w) / 2), y: n(a.y) ?? Math.round((d.height - h) / 2), w, h }, 'New Vector Layer'));
+    } catch (err) { toast(message(err), 'error'); return false; }
+  };
+  /** `run` after the drawings of the document's vector artwork are ready, at once when there is none to wait for. */
+  const withArtwork = (run: () => void): void | Promise<void> => (engine.current?.doc.layers.some((l) => isArtwork(l)) ? vectorArt.ready().then(run) : run());
   engine.svgDraw = async (svg, w, h) => {
     try {
       const img = await rasteriseSvg(new Blob([svg.data.slice()], { type: svg.mime }), svg.name, w, h), r = new Raster(img.width, img.height);
@@ -5200,7 +5225,8 @@ export function startApp(): void {
     { id: 'rasterize-type', label: 'Rasterize Type', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => !!engine.current?.layer(id)?.text), run: () => engine.rasterizeLayers('type') },
     { id: 'rasterize-shape', label: 'Rasterize Shape', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => { const l = engine.current?.layer(id); return !!(l?.vector || l?.shape); }), run: () => engine.rasterizeLayers('shape') },
     { id: 'rasterize-fill', label: 'Rasterize Fill Content', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => !!engine.current?.layer(id)?.fillContent), run: () => engine.rasterizeLayers('fill') },
-    { id: 'rasterize-smart', label: 'Rasterize Smart Object', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => !!engine.current?.layer(id)?.smart), run: () => engine.rasterizeLayers('smart') },
+    { id: 'rasterize-smart', label: 'Rasterize Smart Object', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => !!engine.current?.layer(id)?.smart), run: () => withArtwork(() => engine.rasterizeLayers('smart')) },
+    { id: 'rasterize-artwork', label: 'Rasterize Vector Artwork', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => isArtwork(engine.current?.layer(id))), run: () => withArtwork(() => engine.rasterizeLayers('artwork')) },
     { id: 'mask-all-objects', label: 'Mask All Objects', enabled: () => !!layer(), run: () => void maskAllObjects() },
     { id: 'reselect', label: 'Reselect', enabled: () => engine.canReselect, run: () => engine.reselect() },
     { id: 'grow', label: 'Grow', enabled: selected, run: () => engine.growSelection(true) },
@@ -5297,7 +5323,7 @@ export function startApp(): void {
         if (!engine.copyLayersToProject(ids, target.id, x === undefined && y === undefined ? false : { dx: x ?? 0, dy: y ?? 0 })) toast('The layers could not be copied.', 'error');
       } },
     { id: 'select-linked', label: 'Select Linked Layers', enabled: () => { const p = engine.current; return !!p && [...p.selectedIds].some((id) => { const k = p.layer(id)?.link; return !!k && p.doc.layers.some((l) => l.id !== id && l.link === k); }); }, run: () => engine.selectLinkedLayers() },
-    { id: 'rasterize-all', label: 'Rasterize All Layers', enabled: () => !!engine.current?.doc.layers.some((l) => l.smart || l.text || l.vector || l.shape || l.fillContent), run: () => engine.rasterizeLayers('all') },
+    { id: 'rasterize-all', label: 'Rasterize All Layers', enabled: () => !!engine.current?.doc.layers.some((l) => l.smart || l.text || l.vector || l.shape || l.fillContent), run: () => withArtwork(() => engine.rasterizeLayers('all')) },
     { id: 'blend-next', label: 'Next Blend Mode', keys: ['Shift+='], enabled: pixel, run: () => engine.cycleBlend(true) },
     { id: 'blend-prev', label: 'Previous Blend Mode', keys: ['Shift+-'], enabled: pixel, run: () => engine.cycleBlend(false) },
     { id: 'select-all', label: 'All', keys: ['Mod+A'], enabled: has, run: () => engine.selectAll() },
@@ -5893,7 +5919,7 @@ export function startApp(): void {
     { id: 'layer-comp-previous', label: 'Previous Layer Comp', enabled: () => !!engine.current?.doc.comps?.length, run: () => engine.nextLayerComp(-1) },
     { id: 'edit-text', label: 'Edit Type...', enabled: () => engine.liveText(engine.current?.activeLayer), run: () => { const id = engine.current?.activeId; if (id) dialogs.text.showEdit(id); } },
     { id: 'convert-smart', label: 'Convert to Smart Object', enabled: () => { const l = engine.current?.activeLayer; return !!l && ((engine.current?.selectedIds.size ?? 0) > 1 || (l.isGroup ? !!engine.current?.doc.layers.some((x) => x.parentId === l.id) : !l.adjustment && !l.smart && !!l.raster)); }, run: () => { engine.convertToSmartObject(); } },
-    { id: 'rasterize', label: 'Rasterize Layer', enabled: () => { const l = engine.current?.activeLayer; return !!l && (!!l.smart || !!l.vector || !!l.shape || !!l.fillContent || liveText(l)); }, run: () => engine.rasterizeLayer() },
+    { id: 'rasterize', label: 'Rasterize Layer', enabled: () => { const l = engine.current?.activeLayer; return !!l && (!!l.smart || !!l.vector || !!l.shape || !!l.fillContent || liveText(l)); }, run: () => withArtwork(() => engine.rasterizeLayer()) },
     { id: 'smart-filters', label: 'Smart Filters...', enabled: () => !!engine.current?.activeLayer?.smart, run: () => dialogs.smartFilters.show() },
     { id: 'smart-warp-reset', label: 'Reset Warp', enabled: () => !!engine.current?.activeLayer?.smart?.deform, run: () => { engine.resetSmartDeform(); } },
     { id: 'filter-convert-smart', label: 'Convert for Smart Filters', enabled: () => commands.enabled(commands.get('convert-smart') as Command), run: () => commands.run('convert-smart') },
@@ -5915,7 +5941,26 @@ export function startApp(): void {
     { id: 'smart-convert-to-linked', label: 'Convert to Linked...', enabled: () => { const s = engine.current?.activeLayer?.smart; return !!s && !s.link; }, run: () => { void (async () => { try { await convertToLinked(engine); } catch (err) { linkError(err); } })(); } },
     { id: 'smart-filters-disable', label: () => (engine.smartFiltersOff ? 'Enable Smart Filters' : 'Disable Smart Filters'), enabled: () => !!engine.current?.activeLayer?.smart?.filters.length, run: () => engine.toggleSmartFilters() },
     { id: 'smart-filters-clear', label: 'Clear Smart Filters', enabled: () => !!engine.current?.activeLayer?.smart?.filters.length, run: () => engine.clearSmartFilters() },
-    { id: 'edit-contents', label: 'Edit Contents', enabled: () => !!engine.current?.activeLayer?.smart, run: () => engine.editContents() },
+    { id: 'edit-contents', label: 'Edit Contents', enabled: () => !!engine.current?.activeLayer?.smart, run: () => (isArtwork(engine.current?.activeLayer) ? vectorArt.editLayer() : engine.editContents()) },
+    {
+      id: 'new-vector-layer', label: 'Vector Layer...', icon: 'vectorArt', enabled: has,
+      params: {
+        svg: { type: 'string', description: 'SVG text for the artwork; the layer is made at once and the editor stays closed. Left out, an empty artboard opens in the editor.' },
+        name: { type: 'string', description: 'The layer\'s name; Vector Layer and a number when left out.' },
+        x: { type: 'number', description: 'Left edge in document pixels; centered when left out.' },
+        y: { type: 'number', description: 'Top edge in document pixels; centered when left out.' },
+        width: { type: 'number', min: 1, description: 'Width in document pixels; the height follows the artwork when only this is given.' },
+        height: { type: 'number', min: 1, description: 'Height in document pixels.' },
+      },
+      run: (a) => (typeof a?.svg === 'string' && a.svg.trim() ? placeSvgArtwork(a.svg, a) : vectorArt.create()),
+    },
+    {
+      id: 'edit-vector-artwork', label: 'Edit Vector Artwork...', icon: 'vectorArt', enabled: () => isArtwork(engine.current?.activeLayer),
+      params: { svg: { type: 'string', description: 'SVG text that takes the place of the artwork, keeping the layer\'s place, mask and style. Left out, the artwork opens in the editor.' } },
+      run: (a) => (typeof a?.svg === 'string' && a.svg.trim() ? vectorArt.replace(engine.current?.activeId ?? '', a.svg) : vectorArt.editLayer()),
+    },
+    { id: 'convert-shape-artwork', label: 'Convert Shape Layer to Vector Artwork', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => { const l = engine.current?.layer(id); return !!(l?.vector || l?.shape); }), run: () => vectorArt.convertShapes() },
+    { id: 'place-vector-artwork', label: 'Place Vector Artwork...', enabled: has, run: () => { void (async () => { const f = await pickVector(); if (!f) return; const was = layersOf(); await engine.task(async () => { try { await vectorArt.placeFile(f); } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); } }); enterPlacedTransform(was); })(); } },
     { id: 'replace-contents', label: 'Replace Contents...', enabled: () => !!engine.current?.activeLayer?.smart, run: () => replaceInput.click() },
     { id: 'place-embedded', label: 'Place Embedded...', enabled: has, run: () => { void (async () => { const f = await pickOnce(); if (!f) return; const was = layersOf(); await engine.task(() => placeEmbedded(engine, f)); enterPlacedTransform(was); })(); } },
     { id: 'place-linked', label: 'Place Linked...', enabled: has, run: () => { void (async () => { try { const got = await pickLinkSource(pickOnce); if (got) await engine.task(() => placeLinked(engine, got.id, got.source)); } catch (err) { linkError(err); } })(); } },
@@ -6244,7 +6289,7 @@ export function startApp(): void {
   const filterGroup = (group: LibGroup, core: string[]): string[] => [...core, ...libInGroup(group).map((f) => `filter-${f.id}`)].sort((a, b) => filterName(a).localeCompare(filterName(b)));
   const drawnFirst = ['filter-flame', 'filter-pictureFrame', 'filter-tree'];
   const menus: MenuDef[] = [
-    { label: 'File', items: () => ['new', 'new-from-clipboard', 'open', 'open-as', 'import', 'import-folder', 'import-notes', 'import-video', 'create-video-timeline', 'place-embedded', 'place-linked', 'place-3d', 'open-svg-layers', ...(recent.length ? [{ label: 'Open Recent', items: [...recent.slice(0, loadPrefs().recentFileCount).map((_, i) => `recent-${i}`), '-', 'clear-recent'] }] : []), '-', 'save', 'save-as', 'save-as-history', 'save-copy', 'revert', 'earlier-states', 'download-project', 'package', '-',
+    { label: 'File', items: () => ['new', 'new-from-clipboard', 'open', 'open-as', 'import', 'import-folder', 'import-notes', 'import-video', 'create-video-timeline', 'place-embedded', 'place-linked', 'place-vector-artwork', 'place-3d', 'open-svg-layers', ...(recent.length ? [{ label: 'Open Recent', items: [...recent.slice(0, loadPrefs().recentFileCount).map((_, i) => `recent-${i}`), '-', 'clear-recent'] }] : []), '-', 'save', 'save-as', 'save-as-history', 'save-copy', 'revert', 'earlier-states', 'download-project', 'package', '-',
       { label: 'Export', items: ['quick-export', 'export-as', 'export-preferences', 'save-for-web', '-', 'export-png', 'export-jpg', 'export-webp', 'export-avif', 'export-tiff', 'export-tiff-layers', 'export-hdr', 'export-exr', 'export-exr-half', 'export-exr-piz', 'export-exr-none', 'export-pfm', 'export-pdf', 'export-gif', 'export-mp4', 'render-video', '-', 'export-psd', 'export-psb', 'export-ora', 'export-paths-ai', 'assemble-tiles', '-', 'export-layers', 'export-layer-comps', 'export-selection-mask', 'generate-image-assets', 'generate-image-assets-folder', 'image-asset-variants', 'image-assets-on-save', 'export-luts', 'export-artboards-files', 'export-data-sets', 'export-artboards'] },
       { label: 'Automate', items: ['actions', 'action-stop', 'insert-conditional', 'insert-action-step', 'action-options', '-', 'load-actions', 'export-actions-atn', '-', 'batch', 'create-droplet', '-', 'lens-correction-batch', 'fit-image', 'conditional-mode-change', 'contact-sheet', 'crop-straighten-photos', 'photomerge', 'merge-hdr'] },
       { label: 'Scripts', items: ['script-delete-empty-layers', 'script-flatten-effects', 'script-flatten-masks', '-', 'script-browse', 'image-processor', 'script-events', 'load-files-stack', 'stack-statistics', '-', 'export-layers', 'export-artboards-files'] }, 'file-info', ...(hostLink.embedded ? ['send-host'] : ['send-nodemode']), 'send-comfyui', 'comfyui-run', '-', 'print', 'print-one-copy', '-', 'close-tab', 'reopen-closed-tab', 'close-all', 'close-others', 'close-tabs-right', 'pin-tab', '-', 'exit'] },
@@ -6258,7 +6303,7 @@ export function startApp(): void {
       { label: 'Mode', items: ['mode-bitmap', 'mode-grayscale', 'mode-grayscale-from', 'mode-duotone', 'mode-indexed', 'mode-multichannel', 'color-table', 'mode-rgb', 'mode-cmyk', 'mode-lab', 'mode-convert', '-', 'split-channels', 'merge-channels', '-', 'depth-8', 'depth-16', 'depth-32'] }, '-',
       'image-size', 'canvas-size', { label: 'Pixel Aspect Ratio', items: ['par-square', 'par-d1-ntsc', 'par-d1-pal', 'par-d1-ntsc-wide', 'par-d1-pal-wide', 'par-anamorphic', 'par-hdv', 'par-dvcpro-hd', '-', 'par-custom'] }, { label: 'Image Rotation', items: ['rotate-180', 'rotate-90-cw', 'rotate-90-ccw', 'rotate-arbitrary', '-', 'flip-canvas-h', 'flip-canvas-v'] }, '-', 'image-crop', 'perspective-crop', 'trim', 'reveal-all', 'trap', '-', 'frequency-separation', 'duplicate-image', '-', { label: 'Variables', items: ['variables-define', 'data-sets-import', 'data-set-apply'] }, '-', 'generative-expand', { label: 'Upscale', items: ['upscale-2x', 'upscale-4x'] }, '-', { label: 'Analysis', items: ['measure-scale', 'measure-ruler', 'measure-color-sampler', { label: 'Color Samplers', items: ['sampler-add', 'sampler-move', 'sampler-delete', 'sampler-clear'] }, 'measure-count', { label: 'Count Groups', items: ['count-new-group', 'count-set-group'] }, 'measure-record', 'measure-record-features', 'measure-data-points', 'measure-scale-marker', 'measure-log'] }] },
     { label: 'Layer', items: [
-      { label: 'New', items: ['new-layer-dialog', 'new-type-layer', 'new-shape-layer', 'new-dodge-burn-layer', 'layer-from-background', 'background-from-layer', 'new-folder-dialog', 'group-from-layers', '-', 'new-artboard-dialog', 'artboard-from-group', 'artboard-from-layers-dialog', 'frame-from-layers', '-', 'duplicate', 'layer-via-cut', '-', 'new-relight-layer', 'new-filter-layer', 'set-filter-layer'] }, 'artboard-options', '-',
+      { label: 'New', items: ['new-layer-dialog', 'new-type-layer', 'new-shape-layer', 'new-vector-layer', 'new-dodge-burn-layer', 'layer-from-background', 'background-from-layer', 'new-folder-dialog', 'group-from-layers', '-', 'new-artboard-dialog', 'artboard-from-group', 'artboard-from-layers-dialog', 'frame-from-layers', '-', 'duplicate', 'layer-via-cut', '-', 'new-relight-layer', 'new-filter-layer', 'set-filter-layer'] }, 'artboard-options', '-',
       { label: 'New Fill Layer', items: ['new-fill-solid', 'new-fill-gradient', 'new-fill-pattern'] }, 'new-fill-adjustment', { label: 'Video Layers', items: ['video-layer-from-file', 'video-layer-blank', '-', 'video-insert-blank-frame', 'video-duplicate-frame', 'video-delete-frame', '-', 'video-restore-frame', 'video-reload-frame', 'video-restore-all', 'video-show-altered', 'video-replace-footage', 'video-interpret-footage', 'video-rasterize'] },{ label: 'New Adjustment Layer', items: ADJUSTMENT_KINDS.map((k) => `new-adj-${k}`) }, 'edit-relight', 'layer-content-options', 'color-match', { label: 'New Film Layer', items: ['film-leak', 'film-frame'] }, { label: 'Film Pack', items: ['film-apply-look', 'new-adj-filmLook', 'new-adj-chromaticShift', '-', 'film-copy-points', 'film-paste-points'] }, { label: 'EU AI Label', items: ['ai-label-add', 'ai-label-remove', 'ai-label-info'] }, '-',
       'duplicate-dialog', 'copy-layers', 'paste-layers', 'copy-layers-to-document', { label: 'Delete', items: ['delete-layer', 'delete-hidden'] }, 'rename', 'layer-quick-export-png', 'layer-export-as', '-',
       { label: 'Layer Style', items: ['style-blending', 'style-bevel', 'style-stroke', 'style-inner-shadow', 'style-inner-glow', 'style-satin', 'style-color-overlay', 'style-gradient-overlay', 'style-pattern-overlay', 'style-outer-glow', 'style-drop-shadow', '-',
@@ -6266,7 +6311,8 @@ export function startApp(): void {
       { label: '3D', items: ['extrude-3d', 'place-3d', '-', 'panorama-view', 'panorama-apply-view'] },
       { label: 'Smart Objects', items: ['convert-smart', 'smart-new-via-copy', 'smart-convert-to-layers', 'edit-contents', 'replace-contents', 'smart-export-contents', { label: 'Stack Mode', items: STACK_MODES.map((m) => `stack-mode-${m.id}`) }, '-', 'transform-warp', 'perspective-warp', 'puppet-warp', 'smart-warp-reset', '-', 'smart-convert-to-linked', 'update-linked', 'relink', 'embed-linked', 'smart-reveal-linked', '-', 'smart-filters', 'add-filter-mask', 'toggle-filter-mask', 'delete-filter-mask'] },
       { label: 'Smart Filter', items: ['smart-filters-disable', 'smart-filters-clear'] },
-      { label: 'Rasterize', items: ['rasterize-type', 'rasterize-shape', 'rasterize-fill', 'rasterize-smart', 'rasterize-vmask', 'rasterize-style', '-', 'rasterize', 'rasterize-all'] }, 'layer-bits-8', 'layer-bits-16', { label: 'Type', items: ['check-spelling', 'find-replace-text', 'paste-lorem-ipsum', '-', { label: 'Orientation', items: ['type-horizontal', 'type-vertical'] }, { label: 'Language Options', items: ['language-default', 'language-east-asian', 'language-middle-eastern', 'language-south-asian'] }, { label: 'Text Direction', items: ['type-direction-auto', 'type-direction-ltr', 'type-direction-rtl'] }, { label: 'Anti-Alias', items: ['none', 'sharp', 'crisp', 'strong', 'smooth', 'windows-lcd', 'windows'].map((how) => `type-aa-${how}`) }, { label: 'Style', items: ['type-all-caps', 'type-small-caps', 'type-underline', 'type-strikethrough', '-', 'reset-character', 'reset-paragraph'] }, { label: 'OpenType', items: ['liga', 'calt', 'dlig', 'swsh', 'onum', 'salt', 'titl', 'ornm', 'ordn', 'frac'].map((tag) => `type-ot-${tag}`) }, 'convert-point-text', 'convert-paragraph-text', '-', 'type-work-path', 'type-to-shape', '-', 'type-angle', 'type-range-style', 'type-range-character-style', '-', 'update-all-text', 'resolve-missing-fonts', 'replace-missing-fonts', 'save-default-type-styles', 'load-default-type-styles', 'add-font-files', 'add-web-font', '-', { label: 'Font Preview Size', items: FONT_PREVIEWS.map((v) => `font-preview-${v}`) }, '-', 'type-on-arc', 'type-on-circle', 'type-path-flip', 'type-path-release', '-', 'type-in-shape', 'type-shape-release'] }, 'edit-text', 'warp-text', 'type-on-path', 'type-in-shape', { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] }, '-',
+      { label: 'Vector Artwork', items: ['new-vector-layer', 'edit-vector-artwork', 'place-vector-artwork', '-', 'convert-shape-artwork', 'rasterize-artwork'] },
+      { label: 'Rasterize', items: ['rasterize-type', 'rasterize-shape', 'rasterize-fill', 'rasterize-smart', 'rasterize-artwork', 'rasterize-vmask', 'rasterize-style', '-', 'rasterize', 'rasterize-all'] }, 'layer-bits-8', 'layer-bits-16', { label: 'Type', items: ['check-spelling', 'find-replace-text', 'paste-lorem-ipsum', '-', { label: 'Orientation', items: ['type-horizontal', 'type-vertical'] }, { label: 'Language Options', items: ['language-default', 'language-east-asian', 'language-middle-eastern', 'language-south-asian'] }, { label: 'Text Direction', items: ['type-direction-auto', 'type-direction-ltr', 'type-direction-rtl'] }, { label: 'Anti-Alias', items: ['none', 'sharp', 'crisp', 'strong', 'smooth', 'windows-lcd', 'windows'].map((how) => `type-aa-${how}`) }, { label: 'Style', items: ['type-all-caps', 'type-small-caps', 'type-underline', 'type-strikethrough', '-', 'reset-character', 'reset-paragraph'] }, { label: 'OpenType', items: ['liga', 'calt', 'dlig', 'swsh', 'onum', 'salt', 'titl', 'ornm', 'ordn', 'frac'].map((tag) => `type-ot-${tag}`) }, 'convert-point-text', 'convert-paragraph-text', '-', 'type-work-path', 'type-to-shape', '-', 'type-angle', 'type-range-style', 'type-range-character-style', '-', 'update-all-text', 'resolve-missing-fonts', 'replace-missing-fonts', 'save-default-type-styles', 'load-default-type-styles', 'add-font-files', 'add-web-font', '-', { label: 'Font Preview Size', items: FONT_PREVIEWS.map((v) => `font-preview-${v}`) }, '-', 'type-on-arc', 'type-on-circle', 'type-path-flip', 'type-path-release', '-', 'type-in-shape', 'type-shape-release'] }, 'edit-text', 'warp-text', 'type-on-path', 'type-in-shape', { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] }, '-',
       { label: 'Layer Mask', items: ['mask-reveal-all', 'mask-hide-all', 'mask-reveal-selection', 'mask-hide-selection', 'mask-from-transparency', '-', 'delete-mask', 'apply-mask', '-', 'toggle-mask', 'link-mask', 'mask-invert', 'mask-properties', '-', 'mask-view-alone', 'mask-view-red'] },
       { label: 'Vector Mask', items: ['vmask-reveal-all', 'vmask-hide-all', 'vmask-current-path', 'vmask-delete', '-', 'vmask-enable', 'vmask-link', 'vmask-invert'] }, 'clip', 'mask-all-objects', '-',
       'group', 'ungroup', 'move-out', 'hide-layers', '-',
@@ -6314,7 +6360,8 @@ export function startApp(): void {
   }
   contextMenu.setItems(['duplicate-dialog', 'delete-layer', 'rename', 'edit-text', 'warp-text', 'type-in-shape', '-',
     { label: 'Smart Objects', items: ['convert-smart', 'smart-new-via-copy', 'smart-convert-to-layers', 'smart-export-contents', { label: 'Stack Mode', items: STACK_MODES.map((m) => `stack-mode-${m.id}`) }, 'rasterize', 'edit-contents', 'replace-contents', '-', 'smart-convert-to-linked', 'update-linked', 'relink', 'embed-linked', 'smart-reveal-linked', '-', 'smart-filters', 'add-filter-mask', 'toggle-filter-mask', 'delete-filter-mask'] },
-    { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] },
+    { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions', '-', 'convert-shape-artwork'] },
+    { label: 'Vector Artwork', items: ['edit-vector-artwork', 'rasterize-artwork'] },
     { label: 'Layer Style', items: ['layer-style', '-', 'copy-layer-style', 'paste-layer-style', 'clear-layer-style'] },
     { label: 'Layer Comps', items: ['layer-comp-new', 'layer-comp-apply', 'layer-comp-update', 'layer-comp-options', 'layer-comp-duplicate', 'layer-comp-delete', '-', 'layer-comp-last-state', 'layer-comp-next', 'layer-comp-previous'] }, '-',
     { label: 'Layer Mask', items: ['mask-reveal-all', 'mask-hide-all', '-', 'apply-mask', 'delete-mask', 'toggle-mask', 'link-mask'] }, 'clip', 'link-layers', 'select-linked', '-', 'hide-layers', 'show-only-layer', 'show-all-layers', { label: 'Color Label', items: ['layer-label-none', '-', ...LAYER_LABELS.map((c) => `layer-label-${c}`)] }, { label: 'Role', items: ['layer-role-none', '-', ...LAYER_ROLES.map((r) => `layer-role-${r}`)] }, '-', 'group', 'ungroup', 'move-out', 'merge', 'merge-visible', 'flatten', '-', 'copy-layers', 'paste-layers', 'layer-quick-export-png', 'layer-export-as', '-', 'layer-pixels', 'layer-bits-8', 'layer-bits-16', { label: 'Convert Bit Depth', items: ['depth-8', 'depth-16'] }]);

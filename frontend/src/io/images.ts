@@ -173,6 +173,11 @@ export async function rasteriseSvg(file: Blob, name: string, width: number, heig
   return { source: canvas as CanvasImageSource, width: w, height: h, name, ...(clean.removed ? { warning: `${name}: ${clean.removed} script, event or outside-link item${clean.removed === 1 ? ' was' : 's were'} left out.` } : {}) };
 }
 
+/** The SVG as a picture the canvas draws from its paths at any size, cleaned as an opened one is. */
+export async function svgPicture(file: Blob, width: number, height: number): Promise<HTMLImageElement> {
+  return viaElement(new Blob([sanitiseSvg(await svgSource(file), width, height, { width, height }).text], { type: 'image/svg+xml' }));
+}
+
 const SVG_BLOCKED = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed', 'audio', 'video']);
 
 /** The SVG with scripts, event handlers and every link that is not inside the file (an outside address, a file path) taken

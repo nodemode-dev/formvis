@@ -39,6 +39,8 @@ Adobe, Camera Raw and Photoshop are either registered trademarks or trademarks o
 | ag-psd, with pako and base64-js | MIT (pako: MIT and Zlib) | layered PSD open and export, loaded on first use |
 | fzstd (0.1.1) | MIT, Copyright (c) 2020 Arjun Barrett | reading zstd-compressed entries of .af, .afphoto, .afdesign and .afpub files (`frontend/src/io/af-read.ts`), loaded on first use |
 | three.js | MIT | Place 3D Model (.glb and .gltf), loaded on first use |
+| formvector 0.6.0 (nodemode-ai, from formai-binaries) | Apache-2.0, same owner | the vector engine, tools and editor formvis shares with the other form apps, for vector artwork layers, loaded on first use; `setup/formvector.py` fetches the release archive, checks its sha256 against `frontend/formvector.json` and unpacks it into `frontend/vendor/formvector`, which is built into the window. The works it carries are in `licenses/formvector/THIRD-PARTY-NOTICES.txt` |
+| paper.js (0.12.18) | MIT, Copyright (c) 2011 - 2020 Jürg Lehni and Jonathan Puckey | the path operations of formvector, loaded with it |
 | opentype.js (2.0.0) | MIT | reading glyph outlines from font files for Create Work Path, Convert to Shape and the Glyphs panel (`frontend/src/engine/glyph-outlines.ts`), loaded on first use |
 | utif2 (4.1.0, with pako) | MIT (pako: MIT and Zlib) | opening a TIFF in the browser when the engine service is not running (`frontend/src/io/tiff-browser.ts`), loaded on first use |
 | xterm.js (@xterm/xterm 6.0.0) and its fit addon (@xterm/addon-fit 0.11.0) | MIT | the terminal dock (Window > Terminal) |

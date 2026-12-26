@@ -524,7 +524,10 @@ export interface NestedContents { width: number; height: number; resolution?: nu
 /** The file a smart object was placed from, kept as it came (its bytes, never re-encoded), so Export Contents and the PSD
  *  writer give it back unchanged. Any new source (Replace Contents, Edit Contents, a stack mode) drops it. */
 export interface SmartOriginal { name: string; mime: string; data: Uint8Array }
-export interface SmartObject { source: Raster; filters: SmartFilter[]; nested?: NestedContents | null; stack?: SmartStack | null; warp?: Pt[] | null; warpAt?: Transform | null; deform?: SmartDeform | null; filterMask?: Raster | null; filterMaskEnabled?: boolean; link?: SmartLink | null; original?: SmartOriginal | null }
+/** Vector artwork: the shared vector library's document, kept whole and never changed in place, and the part of it (`box`, in
+ *  the document's own units) the layer shows. `original` beside it holds the same artwork as SVG. */
+export interface VectorArt { doc: Readonly<Record<string, unknown>>; box: Rect }
+export interface SmartObject { source: Raster; filters: SmartFilter[]; nested?: NestedContents | null; stack?: SmartStack | null; warp?: Pt[] | null; warpAt?: Transform | null; deform?: SmartDeform | null; filterMask?: Raster | null; filterMaskEnabled?: boolean; link?: SmartLink | null; original?: SmartOriginal | null; art?: VectorArt | null }
 
 /** Smart filters read back from saved data, checked. */
 export function smartFiltersFrom(raw: unknown): SmartFilter[] {

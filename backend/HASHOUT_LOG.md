@@ -2,6 +2,13 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The vector library's pin, and `.fpth` files · after _v2.17.1, no release (../setup/formvector.py new; ../setup/formvector_update.py new; ../setup/collect_licenses.py; app/routers/io.py DISK_KINDS; app/routers/mcp.py place_image; ../Dockerfile; ../.github/workflows/ci.yml, e2e.yml, formvector-update.yml new)
+
+- Kind: feature · logged 2026-12-26. `formvector.py` is FormPath's: it reads `frontend/formvector.json`, checks the archive's SHA-256 and unpacks it into `frontend/vendor/formvector`, which is not tracked; `FORMVECTOR_ARCHIVE` names a local archive instead. The npm scripts call it before they build, test or type check, so the Docker image needs python3 in its Node stage.
+- `collect_licenses.py --check` compares `licenses/formvector` with the hashes the pin records, so an update that forgets the notices fails.
+- `.fpth` is a kind the engine may read from a path the user opened, as `.svg` is. `place_image` with `smart_object` keeps an SVG as vector artwork.
+- No removed code.
+
 ## `run mcp`, and lists that answer with formvis closed · _v2.17.0 (engine_mcp.py new; formvis_engine.py main, run_mcp, answers_alone; ../setup/mcp_stdio.py ALONE, LISTS, answer_alone, source_answers, rejoin, forward, main `--check`; ../setup/agents.py launch, manifest; ../formvis; ../formvis.bat; ../src-tauri/src/packaged.rs command_line)
 
 - Kind: feature · logged 2026-12-21. The family's command is `[program] run mcp`; `mcp` and `--mcp` keep working. Before, a client that only listed the tools started the whole app and waited for its engine; now `initialize`, the lists, `prompts/get` and `ping` are answered inside the process from the same `/mcp` route (`engine_mcp.Session.ask_inside`), and the app is started at the first message that needs it.

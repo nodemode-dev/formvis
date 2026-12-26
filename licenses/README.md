@@ -11,6 +11,7 @@ The licence texts and copyright notices of the third-party software formvis ship
 | `onnxruntime-ThirdPartyNotices.txt` | ONNX Runtime's notice for the software inside it |
 | `native/<library>-<version>/` | Native libraries the engine builds from source rather than taking from a wheel: libheif and libde265 (`setup/heif_decode.py`), copied from their release archives; update them with the versions in that script |
 | `npm/<package>/` | The licence files of the npm packages in the built bundle (the `dependencies` of `frontend/package.json` and what they depend on) |
+| `formvector/` | The licence and third-party notices of formvector, the family's vector library, as the archive pinned in `frontend/formvector.json` carries them; `setup/formvector_update.py` copies them when the pin moves |
 | `rust-crates.txt` | Every Rust crate in the desktop shell's and the native renderer's `Cargo.lock` (every target, so the Windows and Linux crates too), with each crate's own licence files from the cargo registry; texts shared by several crates are printed once at the end. A crate that carries no licence file takes the texts kept in `setup/licence_texts/crate/`, under a Note naming their source |
 | `python-runtime/LICENSE.txt` | The licence of the Python interpreter frozen into the engine |
 | `ffmpeg.txt` | The FFmpeg build the engine downloads when none is installed: where it comes from, and that its release carries its own `THIRD-PARTY-NOTICES.txt`, the LGPL-2.1 text and the source |

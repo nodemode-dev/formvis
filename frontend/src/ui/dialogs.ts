@@ -11,6 +11,8 @@ export interface RememberedExtra { read(): Record<string, DialogValue>; write(va
 let openCount = 0;
 /** True while at least one dialog is showing; global shortcuts consult this. */
 export const anyDialogOpen = (): boolean => openCount > 0;
+/** Counts a full-window editor as a dialog while it is open, so shortcuts and pastes stay with it; call the result to end it. */
+export function holdDialogs(): () => void { let held = true; openCount++; return () => { if (held) { held = false; openCount--; } }; }
 /** The field histories of the dialogs showing, the newest last; the Alt key relabels Cancel as Reset on the newest. */
 const openStack: DialogHistory[] = [];
 const altKeys = (e: KeyboardEvent): void => { if (e.key === 'Alt') openStack[openStack.length - 1]?.alt(e.type === 'keydown'); };

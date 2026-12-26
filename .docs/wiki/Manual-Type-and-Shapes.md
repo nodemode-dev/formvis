@@ -30,6 +30,17 @@ The same command is in Layer > Text in Shape, the Type tool's Text in Shape butt
 - **Layer > Combine Shapes:** Unite, Subtract Front Shape, Intersect Shape Areas, Exclude Overlapping Shapes, and Merge Shape Components.
 - Edit > Define Custom Shape... saves a path as a custom shape; the Shapes panel (Window) holds them.
 
+## Vector artwork
+
+A vector artwork layer holds a whole drawing (paths, type, gradients, symbols, pictures) that stays editable and is drawn from its paths at any zoom, size and export scale.
+
+- **Layer > New > Vector Layer...** opens an empty artboard the size of the canvas in the vector editor. **Done** makes the layer; **Cancel** leaves the document as it was.
+- **Layer > Vector Artwork > Edit Vector Artwork...**, or a double-click on the layer's picture, opens it again. The layer keeps its place, scale, turn, mask, style and blend mode.
+- **Layer > Vector Artwork > Place Vector Artwork...** brings in an `.svg`, `.svgz` or FormPath `.fpth` file; a FormPath project makes a layer for each artboard. File > Open and dropping an `.fpth` on the window work too.
+- **Convert Shape Layer to Vector Artwork** turns the selected shape layers into artwork that looks the same. A sweep gradient becomes a linear one and a pattern its plain color, and FormVis says so.
+- **Rasterize Vector Artwork** turns the selected layers into pixels at the size they show.
+- The project keeps the drawing. A PSD holds it as a smart object with an SVG inside, which FormVis opens as vector artwork again. It needs an RGB, CMYK or Lab document.
+
 ## The Pen and paths
 
 - The **Pen** draws Bézier paths, or in Shape mode makes a shape layer from each closed path. With Auto Add/Delete on, clicking a path adds a point and clicking a point deletes it. **Freeform Pen**, **Curvature Pen** and **Convert Point** are in the same slot.

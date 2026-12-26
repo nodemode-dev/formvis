@@ -3,12 +3,13 @@ import { defineConfig, type Plugin } from 'vite';
 
 const DEMO_PORT = 5191;
 const shim = fileURLToPath(new URL('../demo/src/shim/wasm-kernels.ts', import.meta.url));
+const vectorShim = fileURLToPath(new URL('../demo/src/shim/vector-library.ts', import.meta.url));
 
 const useShim = (): Plugin => ({
   name: 'formvis-demo-wasm-shim',
   enforce: 'pre',
   resolveId(source) {
-    return /(^|\/)wasm-kernels$/.test(source) ? shim : null;
+    return /(^|\/)wasm-kernels$/.test(source) ? shim : /(^|\/)vector\/library$/.test(source) ? vectorShim : null;
   },
 });
 

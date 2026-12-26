@@ -28,6 +28,7 @@ The README's Status note, `CHANGELOG.md` and `./formvis counts --commands` (how 
 | [[Getting-Started]] | Install, boot, every dispatcher command, ports, the desktop download and the Android APK |
 | [[Architecture]] | How the window, the engine, the shells, the MCP server and the skills fit together |
 | [[Engine]] | The document engine in `frontend/src/engine/` |
+| [[Formvector]] | The shared vector library behind vector artwork layers: the pin, installing it, moving the pin |
 | [[Tools]] | The tool registry and the tool modules |
 | [[Brushes]] | Strokes, dynamics, `.abr` brushes, pen pressure |
 | [[Colour]] | Modes, depth, profiles, LittleCMS, Color Settings, DPX |

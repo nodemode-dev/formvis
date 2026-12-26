@@ -339,7 +339,8 @@ export class SaveForWebDialog extends Dialog {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round((flat.width * this.pct) / 100)); c.height = Math.max(1, Math.round((flat.height * this.pct) / 100));
     const x = c.getContext('2d');
-    if (x) { x.imageSmoothingQuality = 'high'; x.drawImage(flat, 0, 0, c.width, c.height); }
+    const drawn = this.engine.flattenedAt(c.width, c.height);
+    if (x) { x.imageSmoothingQuality = 'high'; x.drawImage((drawn ?? flat) as CanvasImageSource, 0, 0, c.width, c.height); }
     return c;
   }
 

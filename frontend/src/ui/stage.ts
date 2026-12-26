@@ -480,7 +480,7 @@ export class Stage {
       this.gpu.hdr?.(p.doc.depth === 32 && p.doc.mode !== 'lab' && p.doc.mode !== 'cmyk');
       this.gpu.render(gpuLayers, [z, 0, 0, z, ox, oy], v.zoom, [vis.x, vis.y, vis.x + vis.w, vis.y + vis.h],
         { a: this.rgb(pal.checkerA), b: this.rgb(pal.checkerB), cell: Math.max(1, Math.round(Stage.prefs.cell * this.dpr)), origin: [Math.round(ox), Math.round(oy)] });
-    } else if (v.zoom >= 2 || this.engine.view.pixelArt) {
+    } else if ((v.zoom >= 2 && !this.engine.artShown(z)) || this.engine.view.pixelArt) {
       // Pixel Art Preview takes this crisp branch at every zoom: composed at 1x, then scaled with smoothing off, so
       // zooming out is a nearest-neighbour downscale.
       const d =intersectRect(integral({ x: (vis.x - ox) / z, y: (vis.y - oy) / z, w: vis.w / z, h: vis.h / z }), { x: 0, y: 0, w: p.doc.width, h: p.doc.height });
@@ -495,7 +495,7 @@ export class Stage {
     } else {
       sizeSurface(this.work, vis.w, vis.h);
       const view = [z, 0, 0, z, ox - vis.x, oy - vis.y] as const, quality = v.zoom < 0.5 ? 'medium' : 'high';
-      if (!this.engine.composeBands(this.work, view, quality, () => this.queue(true, false))) this.engine.compose(this.work, view, quality);
+      if (!this.engine.composeBands(this.work, view, quality, () => this.queue(true, false))) this.engine.compose(this.work, view, quality, v.zoom >= 2);
       this.applyView(vis.w, vis.h);
       g.drawImage(this.work as CanvasImageSource, vis.x, vis.y);
     }

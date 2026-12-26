@@ -6,8 +6,9 @@ import { fromPsdAdjustment, keepPsdAdjustment, restorePsdAdjustment, toPsdAdjust
 import { fromPsdSmartFilters, toPsdFilter } from './psd-filters';
 import type { NestedContents, SmartDeform, SmartOriginal } from '../engine/types';
 import { evenSpacing } from '../engine/mesh-warp';
-import { deformNow } from '../engine/smart-deform';
-import { artboardFromData, blendIfActive, smartFiltersFrom, type BlendIf, type DocSlice, type LayerComp } from '../engine/types';
+import { deformNow, transformOf } from '../engine/smart-deform';
+import { SVG_MIME, artSize, isArtwork } from '../engine/vector-art';
+import { artboardFromData, blendIfActive, smartFiltersFrom, type BlendIf, type DocSlice, type LayerComp, type Transform } from '../engine/types';
 import { windingArea } from '../engine/custom-shapes';
 import { readTextFrame, textEngineData, type FrameWrite } from './psd-text-frames';
 import { addIccResource, addPathResources, addResourceBytes, block as resourceBlock, clippingPathName, readPathResources, resourceBlocks } from './psd-paths';
@@ -18,6 +19,7 @@ import { conformLevels, edgeContourKeys, patternFillItems, readBevelDetails, rea
 import { ADJUSTMENT_KEY, COMP_APPEARANCE_KEY, SMART_STACK_KEY, addLayerBlocks, adjustmentFromBlock, filterEffectMask, filterMaskPlane, measureScaleBytes, measureScaleFrom, readLayerBlocks, type OwnBlock } from './psd-own';
 import { vectorCoverage } from '../engine/vector-mask';
 import { fromBase64, toBase64 } from './icc-read';
+import { rasteriseSvg, svgSize } from './images';
 import { cameraFromTiff, exifBlockOf } from './exif';
 import { cleanRuns, runsStyled, styleSegments } from '../engine/opentype';
 import type { FeatureRun } from '../engine/types';
@@ -73,6 +75,12 @@ function smartCorners(l: Layer): Pt[] {
   return [[mx, my], [mx + sm.source.width, my], [mx + sm.source.width, my + sm.source.height], [mx, my + sm.source.height]].map(([x, y]) => applyMat(m, x, y));
 }
 
+async function svgRaster(data: Uint8Array, at?: { w: number; h: number }): Promise<Raster> {
+  const blob =new Blob([data.slice()], { type: SVG_MIME }), own = at ? null : await svgSize(blob);
+  const img = await rasteriseSvg(blob, 'SVG', at?.w ?? own?.width ?? 1024, at?.h ?? own?.height);
+  return Raster.from(img.source, img.width, img.height);
+}
+
 /** A smart object's embedded contents as pixels: an image decoded directly, or a PSD by its composite. */
 async function decodeLinked(data: Uint8Array, readPsd: typeof import('ag-psd').readPsd): Promise<Raster | null> {
   try {
@@ -80,9 +88,17 @@ async function decodeLinked(data: Uint8Array, readPsd: typeof import('ag-psd').r
       const inner = readPsd(data.slice().buffer, { skipLayerImageData: true, skipThumbnail: true });
       return inner.canvas ? Raster.from(inner.canvas, inner.canvas.width, inner.canvas.height) : null;
     }
+    if (sniffLinked(data).ext === '.svg') return await svgRaster(data);
     const bmp = await createImageBitmap(new Blob([data.slice()]));
     return Raster.from(bmp, bmp.width, bmp.height);
   } catch { return null; }
+}
+
+/** The placement a placed layer's corners describe when they are a plain box, moved, scaled, turned or flipped; null for any other quad. */
+function uprightQuad(q: number[], like: Transform): Transform | null {
+  const ux = q[2] - q[0], uy = q[3] - q[1], vx = q[6] - q[0], vy = q[7] - q[1], w = Math.hypot(ux, uy), h = Math.hypot(vx, vy);
+  if (!(w >= 1) || !(h >= 1) || Math.abs(ux * vx + uy * vy) > w * h * 0.002 || Math.hypot(q[0] + ux + vx - q[4], q[1] + uy + vy - q[5]) > 0.5) return null;
+  return transformOf([ux / w, uy / w, vx / h, vy / h, q[0], q[1]], w, h, like);
 }
 
 /** What an embedded file is by its first bytes: its media type and the extension its name should end in. */
@@ -95,6 +111,7 @@ function sniffLinked(d: Uint8Array): { mime: string; ext: string } {
   if (at('RIFF') && at('WEBP', 8)) return { mime: 'image/webp', ext: '.webp' };
   if ((at('II') && d[2] === 42) || (at('MM') && d[3] === 42)) return { mime: 'image/tiff', ext: '.tif' };
   if (at('BM')) return { mime: 'image/bmp', ext: '.bmp' };
+  if (/^\uFEFF?\s*(<\?xml|<!--|<!DOCTYPE svg|<svg)/i.test(new TextDecoder().decode(d.subarray(0, 256))) && /<svg[\s>]/i.test(new TextDecoder().decode(d.subarray(0, 8192)))) return { mime: SVG_MIME, ext: '.svg' };
   return { mime: 'application/octet-stream', ext: '' };
 }
 
@@ -837,6 +854,7 @@ export async function readPsdFile(file: File, siblings: readonly File[] = []): P
     }
   };
   await planesOf(psd.children);
+  const redrawn: Layer[] = [];
   const walk = (children: PsdLayer[] | undefined, parentId: ID | null): void => {
     let base: Layer | null = null, basePl: PsdLayer | null = null;
     for (const pl of children ?? []) {
@@ -954,6 +972,19 @@ export async function readPsdFile(file: File, siblings: readonly File[] = []): P
             layer.smart.filterMaskEnabled = plc.filter?.maskEnabled !== false && !off;
             kept.push(`"${name}" has a smart filter mask.`);
           }
+          if (!deform && !bent && isArtwork(layer) && !layer.smart.link && !layer.smart.filters.length && layer.raster) {
+            const at = uprightQuad(t8, layer.transform), was = layer.transform;
+            if (at) {
+              const same = Math.abs(at.x - was.x) + Math.abs(at.y - was.y) + Math.abs(at.w - was.w) + Math.abs(at.h - was.h) < 2 && !at.rotation && !at.flipX;
+              const size = artSize(at.w, at.h), own = same ? layer.raster : Raster.from(source.canvas as CanvasImageSource, size.w, size.h);
+              if (!same) redrawn.push(layer);
+              layer.smart = { ...layer.smart, source: own, warp: null, warpAt: null };
+              layer.raster = own;
+              layer.transform = same ? was : at;
+              if (layer.mask && !layer.mask.placement && !same) layer.mask = { ...layer.mask, placement: was };
+              kept.push(`"${name}" is vector artwork that opens in the vector editor.`);
+            }
+          }
         } else if (unresolved.has(plc.id)) notes.push(`"${name}" is linked to ${unresolved.get(plc.id)}, which was not found with the PSD (open it together with the PSD to link it); it opened as pixels.`);
         else notes.push(`"${name}" is a smart object whose contents formvis cannot read; it opened as pixels.`);
       }
@@ -1025,6 +1056,11 @@ export async function readPsdFile(file: File, siblings: readonly File[] = []): P
     }
   };
   walk(psd.children, null);
+  for (const l of redrawn) try {
+    const sm = l.smart as NonNullable<Layer['smart']>, r = await svgRaster((sm.original as SmartOriginal).data, artSize(l.transform.w, l.transform.h));
+    l.smart = { ...sm, source: r };
+    l.raster = r;
+  } catch { /* the contents already on the layer stay */ }
   if (closedGroups.length) doc.collapsed = closedGroups;
   // Layer Comps (33.3 part d): the document's list, then each layer's per-comp settings. Captured info bits are
   // 1 visibility, 2 position, 4 appearance; a position offset is relative to the layer's own position.

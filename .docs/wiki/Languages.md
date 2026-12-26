@@ -9,6 +9,7 @@ The interface comes in 30 languages: English, the source text and the default, a
 | `frontend/src/ui/i18n/<code>.ts` | Part a of a language's table: menus, panel names, dialog titles and buttons, tool names, options bar labels |
 | `frontend/src/ui/i18n/more/<code>.ts` | Part b: filters and adjustments, dialog fields, tooltips, notes and messages |
 | `frontend/src/ui/i18n/extra/<code>.ts` | Part c: strings the app assembles at run time (tool hint segments, status readouts, Preferences sections) |
+| `frontend/src/ui/i18n/vector-art.ts` | The vector artwork commands and messages, one table for each language; the vector editor carries its own strings and gets the language when it opens |
 
 ## Tables
 

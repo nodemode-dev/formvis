@@ -146,7 +146,7 @@
 .cv-measure-log .cv-panel-foot { flex-wrap: wrap; justify-content: flex-start; height: auto; min-height: 36px; padding-block: var(--space-1); }
 .cv-pick-axis { display: flex; align-items: center; gap: var(--space-1); }
 .cv-pick-axis .cv-field { flex: 1 1 auto; min-width: 0; grid-template-columns: var(--space-5) minmax(0, 1fr); column-gap: var(--space-1); }
-.cv-layer-smart, .cv-layer-vector, .cv-layer-linked, .cv-layer-locked { flex: none; color: var(--text-muted); line-height: 0; }
+.cv-layer-smart, .cv-layer-artwork, .cv-layer-vector, .cv-layer-linked, .cv-layer-locked { flex: none; color: var(--text-muted); line-height: 0; }
 .cv-layer-locked.is-partial { opacity: 0.55; }
 .cv-sf-list { max-height: 220px; overflow-y: auto; }
 .cv-sf-row { grid-template-columns: 18px minmax(0, 1fr) auto auto; }

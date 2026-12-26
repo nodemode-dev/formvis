@@ -18,6 +18,7 @@ import { depthBytes } from './doc-depth';
 import { isDepthName } from './depth-map';
 import { runEffectOnGpu, type GpuEffectJob } from './gpu-effects';
 import type { EffectWorker, FxAsk, FxLanded } from './fx-wire';
+import type { ArtSharp } from './vector-art';
 
 const kernelCache = new WeakMap<object, Kernel | null>();
 export function kernelFor(adj: Adjustment | null): Kernel | null {
@@ -101,6 +102,8 @@ export interface RenderJob {
   inClip?: ReadonlySet<ID>;
   /** The display's frame: the layers below the lowest layer with an override are kept as one picture between frames. */
   reuse?: boolean;
+  /** Pixels drawn as squares while the view enlarges them, for a zoomed frame composed at the screen's own size. */
+  squares?: boolean;
 }
 /** A scratch canvas and its drawing context. */
 interface Slot { s: Surface; c: Ctx2D }
@@ -226,6 +229,9 @@ export class Renderer {
   effectWorker: EffectWorker | null = null;
   /** Called when a worker's parts have landed in the cache, so the picture is drawn again. */
   onEffects: (() => void) | null = null;
+  /** Draws vector artwork from its paths where the view shows it larger than its pixels (vector-art.ts). */
+  sharp: ArtSharp | null = null;
+  private squares = false;
   private detached = false;
   /** What the layer-effect cache holds now: entries and bytes. */
   effectCacheUse(): { entries: number; bytes: number } { return { entries: this.fxCache.size, bytes: this.fxBytes }; }
@@ -247,6 +253,8 @@ export class Renderer {
     this.slots.length = 0;
     for (const s of this.clipPool.values()) { s.s.width = 1; s.s.height = 1; }
     this.clipPool.clear();
+    freed += this.sharp?.bytes ?? 0;
+    this.sharp?.clear();
     if (this.prefixCache) { this.prefixCache.surface.width = 1; this.prefixCache.surface.height = 1; this.prefixCache = null; }
     return freed;
   }
@@ -297,7 +305,7 @@ export class Renderer {
     }
     if (split < 1 || ancestors(map, entries[split].layer).some((g) => groupIsolated(g))) return null;
     if (entries.some((e) => e.layer.blendClipped)) return null;
-    const sig: unknown[] = [W, H, ...job.view, job.background ?? '', job.quality ?? '', this.fastEffects, job.ignoreFolderMasks === true, job.doc.width, job.doc.height, job.doc.globalLight, split];
+    const sig: unknown[] = [W, H, ...job.view, job.background ?? '', job.quality ?? '', this.fastEffects, job.ignoreFolderMasks === true, job.doc.width, job.doc.height, job.doc.globalLight, split, job.squares === true, this.sharp?.stamp ?? 0];
     for (let i = 0; i < split; i++) {
       const l = entries[i].layer;
       if (l.tiled) return null;
@@ -329,6 +337,7 @@ export class Renderer {
 
   render(job: RenderJob): void {
     const ctx = ctxOf(job.target), W = job.target.width, H = job.target.height;
+    this.squares = job.squares === true;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -412,6 +421,7 @@ export class Renderer {
       const src = ov?.source ?? layer.raster?.canvas;
       if (!src || !layer.raster) continue;
       const m = mul(job.view, placement(t, src.width, src.height));
+      const art = ov?.source || ov?.transform || ov?.patch ? null : this.sharp?.at(layer, job.view, W, H) ?? null, face = art ? art.surface : src, fm = art ? mul(job.view, art.matrix) : m, fs = art ? 'smooth' : t.sampling;
       const mode = ov?.blend ?? layer.blend, op = compositeOp(mode), pixelBlend = !canvasBlend(mode);
       const fx0 = ov && 'effects' in ov ? ov.effects ?? null : layer.effects ?? null, fx = fx0 ? withGlobalLight(fx0, job.doc.globalLight) : null, styled = effectsActive(fx);
       // A styled layer's effects come from the per-layer cache at document resolution when they can, so any view and
@@ -425,7 +435,7 @@ export class Renderer {
       // Blend Interior Effects as Group: in a mode other than Normal, the effects drawn over the layer join it before it blends.
       const interior = !!parts && !!(fx as LayerEffects).blendInterior && mode !== 'normal' && parts.some((p) => p.above);
       if (!own && !folders.length && !base && !pixelBlend && (!styled || parts) && !blendIf && !knock && !chans && !ov?.patch && !interior) {
-        this.draw(ctx, src, m, t.sampling, pix, op, job.quality);
+        this.draw(ctx, face, fm, fs, pix, op, job.quality);
         if (parts) this.drawParts(ctx, parts, job.view, opacity, true);
         continue;
       }
@@ -436,7 +446,7 @@ export class Renderer {
         if (!cov) continue;
       }
       const a = this.slot(0, W, H);
-      this.draw(a.c, src, m, t.sampling, 1, 'source-over', job.quality);
+      this.draw(a.c, face, fm, fs, 1, 'source-over', job.quality);
       if (ov?.patch) this.patchIn(a.c, ov.patch, m, t.sampling, 1, job.quality);   // a windowed stroke (1.60.6)
       if (own) this.cover(a.c, own, job.view, W, H);
       for (const f of folders) this.cover(a.c, f, job.view, W, H);
@@ -787,7 +797,7 @@ export class Renderer {
       setMat(ctx, mul(view, translation(p.x, p.y)));
       ctx.globalAlpha = p.alpha * opacity;
       ctx.globalCompositeOperation = p.op;
-      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingEnabled = !this.squares;
       ctx.drawImage(p.s, 0, 0, p.s.width / p.k, p.s.height / p.k);
       ctx.restore();
     }
@@ -1240,7 +1250,7 @@ export class Renderer {
     c.globalAlpha = alpha;
     c.globalCompositeOperation = op;
     let image: CanvasImageSource = src, matrix = m;
-    if (sampling === 'nearest') c.imageSmoothingEnabled = false;
+    if (sampling === 'nearest' || this.squares) c.imageSmoothingEnabled = false;
     else {
       c.imageSmoothingEnabled = true;
       c.imageSmoothingQuality = sampling === 'smooth' ? 'low' : quality ?? 'high';
@@ -1338,7 +1348,7 @@ export class Renderer {
     if (mk.covers) {
       setMat(c, m);
       c.globalCompositeOperation = 'destination-in';
-      c.imageSmoothingEnabled = mk.t.sampling !== 'nearest';
+      c.imageSmoothingEnabled = mk.t.sampling !== 'nearest' && !this.squares;
       c.drawImage(mk.src, 0, 0);
       c.restore();
       return;
@@ -1353,7 +1363,7 @@ export class Renderer {
     k.c.globalCompositeOperation = 'destination-out';
     k.c.fillRect(0, 0, mk.w, mk.h);
     k.c.globalCompositeOperation = 'source-over';
-    k.c.imageSmoothingEnabled = mk.t.sampling !== 'nearest';
+    k.c.imageSmoothingEnabled = mk.t.sampling !== 'nearest' && !this.squares;
     k.c.drawImage(mk.src, 0, 0);
     k.c.restore();
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1385,7 +1395,8 @@ export class Renderer {
     let slot = this.clipPool.get(base.id);
     if (!slot) { const s = createSurface(W, H); slot = { s, c: ctxOf(s) }; this.clipPool.set(base.id, slot); }
     this.prepare(slot, W, H);
-    this.draw(slot.c, src, mul(job.view, placement(t, src.width, src.height)), t.sampling, ov?.opacity ?? base.opacity, 'source-over', job.quality);
+    const art = ov?.source || ov?.transform || ov?.patch ? null : this.sharp?.at(base, job.view, W, H) ?? null;
+    this.draw(slot.c, art ? art.surface : src, mul(job.view, art ? art.matrix : placement(t, src.width, src.height)), art ? 'smooth' : t.sampling, ov?.opacity ?? base.opacity, 'source-over', job.quality);
     if (ov?.patch) this.patchIn(slot.c, ov.patch, mul(job.view, placement(t, src.width, src.height)), t.sampling, ov?.opacity ?? base.opacity, job.quality);   // 1.60.6
     const own = this.maskOf(base, ov, t), vm = this.vectorOf(base, job.doc, t);
     if (own) this.cover(slot.c, own, job.view, W, H);

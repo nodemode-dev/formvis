@@ -391,7 +391,7 @@ export class OpenDialog extends Dialog {
   private readonly list = el('<div class="cv-list" role="listbox" aria-label="Saved projects"></div>');
   private readonly empty = el('<div class="cv-list-empty" hidden>No saved projects yet.</div>');
   private readonly status = el('<p class="cv-note">Projects saved in the formvis library.</p>');
-  private readonly fileInput = el<HTMLInputElement>(`<input type="file" multiple accept="${PROJECT_ACCEPT},${IMAGE_ACCEPT},${PRESET_ACCEPT}" data-role="open-files" hidden>`);
+  private readonly fileInput = el<HTMLInputElement>(`<input type="file" multiple accept="${PROJECT_ACCEPT},.fpth,${IMAGE_ACCEPT},${PRESET_ACCEPT}" data-role="open-files" hidden>`);
   private readonly folderInput = el<HTMLInputElement>('<input type="file" hidden>');
   private readonly openBtn: HTMLButtonElement;
   private readonly deleteBtn: HTMLButtonElement;

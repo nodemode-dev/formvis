@@ -304,6 +304,11 @@ ask it questions.
   outlines after the first join. Merge Shape Components turns the result into plain outlines.
 - Layer > New > Artboard... makes an artboard of the name, size and background you give; Artboard from Group... makes
   a folder an artboard over what it holds; Frame from Layers puts each selected layer in a frame of its size.
+- A vector artwork layer holds a whole drawing that stays editable and sharp at any zoom, size and export scale.
+  Layer > New > Vector Layer... opens an empty artboard in the vector editor and Done makes the layer; Edit Vector
+  Artwork..., or a double-click on the layer's picture, opens it again, and the layer keeps its place, mask, style and
+  blend mode. Place Vector Artwork... brings in an SVG or a FormPath .fpth file, a layer for each artboard; Convert
+  Shape Layer to Vector Artwork and Rasterize Vector Artwork are in Layer > Vector Artwork.
 
 ## Adjustments, filters and looks
 

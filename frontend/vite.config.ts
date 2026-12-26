@@ -1,5 +1,7 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
+const FORMVECTOR = fileURLToPath(new URL('./vendor/formvector', import.meta.url));
 const FRONTEND_PORT = 5190;
 // FORMVIS_BACKEND_PORT points the /api proxy somewhere else, e.g. at a closed port to run the browser build with no engine service.
 const BACKEND_PORT = Number(process.env.FORMVIS_BACKEND_PORT) || 8190;
@@ -25,6 +27,7 @@ const pluginWorkerPolicy = (): Plugin => ({
 export default defineConfig({
   root: '.',
   publicDir: 'public',
+  resolve: { alias: [{ find: /^@formai\/vector(?=\/|$)/, replacement: FORMVECTOR }] },
   plugins: [pluginWorkerPolicy()],
   server: {
     // The manual lives in ../docs (one copy for the repository and the app, 1.52.3): the dev server may read the repository.

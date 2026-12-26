@@ -26,6 +26,8 @@ A project is a zip (`.fvd` since 1.87.0; `.fmv` before that and `.formvis` befor
 | `adjustment` | Kept verbatim; `kind` is `Hue/Saturation`, `Levels`, `Curves`, `Exposure`, `Gradient Map` or `Grain` |
 | `shape` | Shape description, kept verbatim |
 | `fillContent` | A fill layer (1.66.0), its pixels as drawn in `imageFile`: `kind` `solid` with `color` `{r, g, b}`; `gradient` with `stops` (each `at` 0 to 1, `color`, `alpha`), `style` (`linear`, `radial`, `angle`, `reflected` or `diamond`), `angle` in degrees, `scale` (1 is 100 percent), `reverse`, `dither`, `align` and `offset` `{x, y}`; or `pattern` with `pattern` (a pattern id), `scale`, `angle`, `link` and `phase` `{x, y}`. Older formvis opens it as a pixel layer |
+| `smartOriginal` | The file a smart object was made from: `file` in `images/`, `name` and `mime`. A vector artwork layer's is its SVG |
+| `smartArtwork` | A vector artwork layer's drawing: `file`, `images/<id>.artwork.json` (the shared vector library's document, its pictures inside), and `box` `[x, y, w, h]`, the artboard that is the layer. The format stays at version 1: older formvis ignores the key, opens the layer as a smart object and leaves the drawing out when it saves |
 
 ## Contract
 
