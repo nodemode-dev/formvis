@@ -3707,7 +3707,7 @@ export function startApp(): void {
   const sendNodeMode = new SendDialog(engine, (t) => toast(t));
   const linkMenus = new Set<() => void>();
   const formLink = new FormLink({
-    engine, commands,
+    engine, commands, artwork: () => vectorArt,
     flatPng: async () => {
       const flat = engine.flattened();
       if (!flat) throw new Error('This document is too large to send as one picture.');

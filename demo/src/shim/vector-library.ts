@@ -4,3 +4,4 @@ export const paintArtwork = (): Promise<never> => Promise.reject(new Error('The 
 export const editArtwork = absent;
 export const artworkFromProject = absent;
 export const artworkFromShape = absent;
+export const projectFromArtwork = absent;

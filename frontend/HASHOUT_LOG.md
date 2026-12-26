@@ -2,6 +2,14 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Vector artwork over Send To · after _v2.17.1, no release (ui/form-link.ts layerFiles, svgOf, answer, bring, replace, sendBack; ui/vector-art.ts replaceFile, projectOf, put; vector/library.ts projectFromArtwork; engine/link-ops.ts replaceFromLink; backend app/services/form_link.py ACCEPTS)
+
+- Kind: feature · logged 2026-12-26. An artwork layer goes out as its SVG and, to an app that takes `fpth`, a FormPath project beside it with the layer's artboard alone and its pictures as files. FormPath opens the project first and answers with both, so the drawing keeps its objects both ways. formvis now says it takes `fpth`.
+- An answer for an artwork layer goes through `setArtwork`, one step that keeps the place, scale, turn, mask, style and filters; the pixel path stays for a picture and for a document that cannot draw artwork. `replaceFromLink` clears `art`, or the old drawing would be drawn over a picture that came back.
+- Place as Layer takes the project before the SVG. Open keeps the SVG first, as the document of shapes that Send Back returns. A `.cdr` or `.cmx` page brought in as a smart layer holds its SVG, so it is vector artwork without more code.
+- Removed: `&& !s.filters.length && !s.deform && !s.stack && !s.warp` (svgOf; filters and warps stay on the layer and run again).
+- Verified: FormVis and FormPath windows in headless Chrome over one hand-over folder: a scaled, turned, masked layer with a picture sent, an object deleted there, Replace Layer, one undo, one redo; an SVG-only layer; and FormPath's artboard placed here and sent back.
+
 ## Vector artwork layers · after _v2.17.1, no release (engine/vector-art.ts new; ui/vector-art.ts new; vector/library.ts new; ui/i18n/vector-art.ts new; engine/types.ts VectorArt, SmartObject.art; engine/index.ts artSource, artLoad, flattenedAt, artFollowing, artPixels, addArtwork, setArtwork, shapeContent, shapesToArtwork; engine/renderer.ts sharp, squares; stage.ts; io/project-io.ts smartArtwork; io/psd.ts svgRaster, uprightQuad, sniffLinked; io/images.ts svgPicture; ui/dialogs.ts holdDialogs; app.ts new-vector-layer, edit-vector-artwork, place-vector-artwork, convert-shape-artwork, rasterize-artwork; formvector.json new)
 
 - Kind: feature · logged 2026-12-26. The family's vector library (`@formai/vector`, fetched by `setup/formvector.py` into `vendor/formvector`, pinned in `formvector.json`) gives FormVis its editor and its drawing.

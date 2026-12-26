@@ -305,9 +305,9 @@ ask it questions.
 - Layer > New > Artboard... makes an artboard of the name, size and background you give; Artboard from Group... makes
   a folder an artboard over what it holds; Frame from Layers puts each selected layer in a frame of its size.
 - A vector artwork layer holds a whole drawing that stays editable and sharp at any zoom, size and export scale.
-  Layer > New > Vector Layer... opens an empty artboard in the vector editor and Done makes the layer; Edit Vector
-  Artwork..., or a double-click on the layer's picture, opens it again, and the layer keeps its place, mask, style and
-  blend mode. Place Vector Artwork... brings in an SVG or a FormPath .fpth file, a layer for each artboard; Convert
+  Layer > New > Vector Layer... shows an empty artboard in the vector editor and Done makes the layer; Edit Vector
+  Artwork..., or a double-click on the layer's thumbnail, goes back to it, and the layer keeps its place, mask, style
+  and blend mode. Place Vector Artwork... brings in an SVG or a FormPath .fpth file, a layer for each artboard; Convert
   Shape Layer to Vector Artwork and Rasterize Vector Artwork are in Layer > Vector Artwork.
 
 ## Adjustments, filters and looks
@@ -537,6 +537,8 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   marked Open First, which formvis opens for you. The same submenu in the Layers panel's right-click menu sends the
   active layer. A document of plain shapes, a shape layer, or a smart layer made from an SVG goes as SVG to an app that
   takes it; a document goes as a PSD with its layers; anything else goes as a PNG.
+- A vector artwork layer goes to FormPath as its whole drawing, and what FormPath sends back is vector artwork again,
+  still editable, in the layer it left. Artwork FormPath sends here comes in as an editable layer with Place as Layer.
 - Nothing leaves this computer, and the other app asks before it opens what you sent.
 - When another Form app sends something here, a notice says what and from where. Open makes a document of it, Place as
   Layer puts it into the open document, and Decline deletes it unopened. Closing the notice leaves it waiting: File >

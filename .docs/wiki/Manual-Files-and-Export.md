@@ -57,7 +57,7 @@ Open, Import Images, Place Embedded and dropping a file read `.cdr` and `.cmx` d
 
 ## Sending to other apps
 
-File > Send To hands the document to another Form app on this computer; the layer menu's Send To hands over the active layer. That app asks before opening it. Work another app sends here waits in a notice with Open, Place as Layer and Decline (File > Work from Other Form Apps shows it again), and Send Back returns it. Work that comes back can replace the layer or document it left from, as one undo step.
+File > Send To hands the document to another Form app on this computer; the layer menu's Send To hands over the active layer. That app asks before opening it. Work another app sends here waits in a notice with Open, Place as Layer and Decline (File > Work from Other Form Apps shows it again), and Send Back returns it. Work that comes back can replace the layer or document it left from, as one undo step. A vector artwork layer goes to FormPath as its whole drawing and comes back as vector artwork ([[Manual-Type-and-Shapes]]).
 
 File > Send to NodeMode... and Send to ComfyUI... put the image, a layer, the selection or every layer in the other app ([[Manual-Generative-AI]]). File > Print... (Ctrl+P) prints.
 

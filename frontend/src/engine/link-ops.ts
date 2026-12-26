@@ -42,7 +42,7 @@ export function replaceFromLink(host: LinkHost, p: Project, id: ID, got: LinkRet
   if (!l || !linkable(l)) return false;
   if (l.locks?.all || l.locks?.pixels) { host.smart.notice(`${l.name} is locked: unlock it, then replace it.`); return false; }
   if (p === host.smart.current) host.smart.settle();
-  if (l.smart) return restackSoon(host.smart, p, id, got.raster, null, name, null, { stack: null, nested: null, link: null, original: got.svg ?? null });
+  if (l.smart) return restackSoon(host.smart, p, id, got.raster, null, name, null, { stack: null, nested: null, link: null, original: got.svg ?? null, art: null });
   const frame = linkFrame(l);
   if (!frame) return false;
   const x = frame.x + Math.round((frame.w - got.raster.width) / 2), y = frame.y + Math.round((frame.h - got.raster.height) / 2);

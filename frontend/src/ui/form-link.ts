@@ -1,5 +1,6 @@
 import { Raster, linkFrame, linkPixels, linkable, toBlob, type Engine, type ID, type Layer, type Project, type SmartOriginal } from '../engine';
 import type { LinkReturn } from '../engine/link-ops';
+import { isArtwork } from '../engine/vector-art';
 import { ApiError, serviceDown } from '../io/api';
 import { tf } from '../io/bridge';
 import { fileName, link, takes, type LinkApp, type LinkBack, type LinkFile, type LinkOutgoing, type LinkParcel } from '../io/form-link';
@@ -11,12 +12,13 @@ import { Told, type Command, type Commands } from './commands';
 import type { MenuItem } from './menu';
 import { onLanguage, t } from './i18n';
 import { toast } from './toast';
+import type { VectorArtwork } from './vector-art';
 
 const POLL_MS = 5000, HIDDEN_POLL_MS = 30000, OPEN_WAIT_MS = 90000;
 /** What the family's vector apps take, for one that is installed and has not run with Send To yet, so has not said so itself. */
 const EXPECTED: Record<string, LinkApp['accepts']> = {
   formdesign: [{ kind: 'vector', formats: ['svg'] }, { kind: 'picture', formats: ['png', 'psd'] }],
-  formpath: [{ kind: 'vector', formats: ['svg'] }],
+  formpath: [{ kind: 'vector', formats: ['svg', 'fpth'] }],
 };
 type What = 'document' | 'layer';
 export type How = 'open' | 'layer' | 'replace' | 'decline';
@@ -26,6 +28,7 @@ interface Origin { back: LinkBack; name: string; format: string; title: string }
 export interface FormLinkDeps {
   engine: Engine;
   commands: Commands;
+  artwork(): VectorArtwork;
   /** The flattened document as a PNG, and with its layers as a PSD. */
   flatPng(): Promise<Blob>;
   layeredPsd(): Promise<Blob>;
@@ -40,7 +43,8 @@ export interface FormLinkDeps {
 
 const message = (err: unknown): string => (err instanceof Error && err.message ? err.message : t('Something went wrong.'));
 const extensionless = (name: string): string => name.replace(/\.[a-z0-9]{1,5}$/i, '');
-const PREFER: Record<'open' | 'layer', readonly string[]> = { open: ['svg', 'psd', 'tiff', 'png'], layer: ['svg', 'png', 'tiff', 'psd'] };
+const PREFER: Record<'open' | 'layer', readonly string[]> = { open: ['svg', 'fpth', 'psd', 'tiff', 'png'], layer: ['fpth', 'svg', 'png', 'tiff', 'psd'] };
+const DRAWN: readonly string[] = ['svg', 'fpth'];
 
 /** File > Send To, Send To on a layer, the notice for work another Form app sent, and Send Back. Built on the engine's
  *  formlink routes; a parcel is opened only when the person says so in its notice (or approves an agent's request). */
@@ -134,7 +138,13 @@ export class FormLink {
   private vectorLayer(l: Layer): boolean { return this.svgOf(l) !== null || this.bare(l); }
   /** Its own shape, whatever mask, effects or clipping stay behind on the layer. */
   private bare(l: Layer): l is Layer & { vector: NonNullable<Layer['vector']> } { return plainShape({ ...l, mask: null, vectorMask: null, effects: null, clipId: null, blendIf: null, fill: 1 }); }
-  private svgOf(l: Layer): SmartOriginal | null { const s = l.smart; return s?.original?.mime === 'image/svg+xml' && !s.filters.length && !s.deform && !s.stack && !s.warp ? s.original : null; }
+  private svgOf(l: Layer): SmartOriginal | null { return isArtwork(l) ? l.smart?.original ?? null : null; }
+
+  /** The layer's file, and for vector artwork going to an app that takes one, its document beside the SVG. */
+  private async layerFiles(l: Layer, format: string, to: LinkApp | undefined): Promise<LinkFile[]> {
+    const file = await this.layerFile(l, format), doc = format === 'svg' && isArtwork(l) && to && takes(to, 'vector', 'svg', 'fpth') ? await this.deps.artwork().projectOf(l) : null;
+    return doc ? [file, { name: fileName(l.name, 'fpth'), format: 'fpth', blob: doc }] : [file];
+  }
 
   // Sending ---------------------------------------------------------------------------------------------------------
 
@@ -171,9 +181,9 @@ export class FormLink {
     if (!a) throw new Error(this.apps.length ? tf('No Form app called {app} was found. These can take this: {names}.', { app, names: this.apps.map((x) => x.app).join(', ') }) : t('No other Form app was found on this computer.'));
     const format = this.what(a, what), l = p?.activeLayer;
     if (!p || format === null || (what === 'layer' && !l)) throw new Error(tf('{app} does not take this.', { app: a.name }));
-    const file = await engine.task(() => (what === 'layer' ? this.layerFile(l as Layer, format) : this.documentFile(p, format)));
+    const files = await engine.task(async () => (what === 'layer' ? this.layerFiles(l as Layer, format, a) : [await this.documentFile(p, format)]));
     const back = what === 'layer' ? (linkable(l as Layer) ? { app: 'formvis', document: p.id, object: (l as Layer).id } : null) : this.plainColour(p) ? { app: 'formvis', document: p.id, object: '' } : null;
-    const parcel: LinkOutgoing = { kind: format === 'svg' ? 'vector' : 'picture', title: what === 'layer' ? (l as Layer).name : p.name, files: [file], back };
+    const parcel: LinkOutgoing = { kind: format === 'svg' ? 'vector' : 'picture', title: what === 'layer' ? (l as Layer).name : p.name, files, back };
     if (a.ready) await link.send(a.app, parcel);
     if (!a.running) {
       toast(tf('Opening {app}...', { app: a.name }));
@@ -245,7 +255,8 @@ export class FormLink {
     let held: LinkParcel | null = null;
     try {
       held = await link.take(id);
-      const order = PREFER[how === 'open' || (how === 'replace' && !held.back?.object) ? 'open' : 'layer'], format = order.find((f) => held?.files.some((x) => x.format === f));
+      const home = how === 'replace' ? this.home(held)?.layer : null;
+      const order = PREFER[how === 'layer' || home ? 'layer' : 'open'].filter((f) => f !== 'fpth' || !home || isArtwork(home)), format = order.find((f) => held?.files.some((x) => x.format === f));
       if (!format) throw new Error(tf('formvis cannot open this kind of work ({formats}).', { formats: held.files.map((f) => f.format).join(', ') }));
       const picks = held.files.flatMap((f, i) => (f.format === format ? [i] : [])), files: File[] = [];
       for (const i of how === 'replace' ? picks.slice(0, 1) : picks) files.push(await link.file(held, i));
@@ -272,8 +283,9 @@ export class FormLink {
       if (origin) this.documents.set(fresh.id, origin);
       return;
     }
-    const got = await this.pixels(f, format), was = engine.current?.doc.layers.length ?? 0;
-    engine.placeEmbedded(got.raster, title, got.svg ?? { name: f.name, mime: f.type, data: new Uint8Array(await f.arrayBuffer()) });
+    const was = engine.current?.doc.layers.length ?? 0, got = format === 'fpth' ? null : await this.pixels(f, format);
+    if (!got) await engine.task(() => this.deps.artwork().placeFile(new File([f], `${title.replace(/[\\/]/g, ' ')}.fpth`)));
+    else engine.placeEmbedded(got.raster, title, got.svg ?? { name: f.name, mime: f.type, data: new Uint8Array(await f.arrayBuffer()) });
     const layer = engine.current?.activeLayer;
     if (!layer || (engine.current?.doc.layers.length ?? 0) <= was) throw new Error(tf('"{title}" could not be opened here. It still waits.', { title }));
     if (origin) this.layers.set(layer.id, origin);
@@ -299,6 +311,13 @@ export class FormLink {
   private async replace(p: LinkParcel, f: File, format: string): Promise<void> {
     const { engine } = this.deps, at = this.home(p), step = tf('Return from {app}', { app: this.nameOf(p.from) });
     if (!at) throw new Error(t('What this came from is no longer open: use Open or Place as Layer.'));
+    if (at.layer && DRAWN.includes(format) && isArtwork(at.layer) && engine.artMode) {
+      if (at.layer.locks?.all || at.layer.locks?.pixels) throw new Error(`${at.layer.name} is locked: unlock it, then replace it.`);
+      if (engine.current !== at.project) engine.switchTo(at.project.id);
+      if (!(await this.deps.artwork().replaceFile(at.layer.id, f, step))) throw new Error(tf('"{title}" could not be opened here. It still waits.', { title: p.title }));
+      engine.selectLayer(at.layer.id);
+      return;
+    }
     if (at.layer) {
       // An SVG smart layer is drawn at its own size, so an answer is drawn at the same scale.
       const s = at.layer.smart, sent = s?.original?.mime === 'image/svg+xml' ? await svgSize(new Blob([s.original.data.slice()])) : null, k = s && sent ? s.source.width / sent.width : 1;
@@ -354,9 +373,9 @@ export class FormLink {
     const { engine } = this.deps, p = engine.current, found = this.origin();
     if (!p || !found) throw new Error(t('Nothing here came from another Form app.'));
     const { origin, layer } = found;
-    const format = layer ? (origin.format === 'svg' && this.vectorLayer(layer) ? 'svg' : 'png') : origin.format === 'svg' ? 'svg' : origin.format === 'psd' && this.plainColour(p) ? 'psd' : 'png';
-    const file = await engine.task(() => (layer ? this.layerFile(layer, format) : this.documentFile(p, format)));
-    try { await link.answer({ kind: format === 'svg' ? 'vector' : 'picture', title: origin.title, files: [file], back: origin.back }); } catch (err) {
+    const drawn = DRAWN.includes(origin.format), format = layer ? (drawn && this.vectorLayer(layer) ? 'svg' : 'png') : drawn ? 'svg' : origin.format === 'psd' && this.plainColour(p) ? 'psd' : 'png';
+    const files = await engine.task(async () => (layer ? this.layerFiles(layer, format, this.apps.find((a) => a.app === origin.back.app)) : [await this.documentFile(p, format)]));
+    try { await link.answer({ kind: format === 'svg' ? 'vector' : 'picture', title: origin.title, files, back: origin.back }); } catch (err) {
       if (err instanceof ApiError && err.status === 404) throw new Error(tf('{app} is not on this computer any more.', { app: origin.name }));
       throw err;
     }

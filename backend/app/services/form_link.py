@@ -24,7 +24,7 @@ except ImportError:
     link_routes = None
 
 APP, NAME = "formvis", "FormVis"
-ACCEPTS = (("picture", ("png", "tiff", "psd")), ("vector", ("svg",)))
+ACCEPTS = (("picture", ("png", "tiff", "psd")), ("vector", ("svg", "fpth")))
 DOES = ("photo-edit", "photo-composite")
 MISSING = "Send To needs the formlink package, which this copy of formvis was made without. Run python3 setup/formlink.py, then start formvis again."
 QUIET = ("/api/link/inbox ", "/api/link/apps ")

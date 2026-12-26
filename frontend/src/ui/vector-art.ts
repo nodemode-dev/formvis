@@ -196,11 +196,25 @@ export class VectorArtwork {
   }
 
   async replace(id: ID, svg: string): Promise<boolean> {
-    const l = this.engine.current?.layer(id);
+    return this.put(id, svgContent(svg, this.engine.current?.layer(id)?.name ?? ''));
+  }
+
+  async replaceFile(id: ID, f: File, step: string): Promise<boolean> {
+    if (!isVectorProject(f)) return this.put(id, svgContent(await svgSource(f), f.name.replace(/\.[^.]+$/, '')), step);
+    const [made] = await (await vectorLibrary()).artworkFromProject(await unzip(await f.arrayBuffer()), f.name.replace(/\.[^.]+$/, ''));
+    return !!made && this.put(id, { art: made.art, original: made.original }, step);
+  }
+
+  async projectOf(l: Layer): Promise<Blob | null> {
+    return l.smart?.art ? (await vectorLibrary()).projectFromArtwork(l.smart.art) : null;
+  }
+
+  private async put(id: ID, content: Content, step?: string): Promise<boolean> {
+    const p = this.engine.current, l = p?.layer(id);
     if (!l?.smart || !isArtwork(l)) return false;
-    const content = svgContent(svg, l.name);
     await Promise.all([this.prepare(content), this.prepare(l.smart)]);
     const now = this.painter({ ...l.smart, ...content }), was = this.painter(l.smart);
-    return this.engine.setArtwork(id, content, now && was ? { x: now.width / was.width, y: now.height / was.height } : undefined);
+    if (this.engine.current !== p || !now) return false;
+    return this.engine.setArtwork(id, content, was ? { x: now.width / was.width, y: now.height / was.height } : undefined, step);
   }
 }

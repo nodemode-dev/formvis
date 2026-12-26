@@ -11,6 +11,7 @@ import { openVectorEditor, type VectorEditor } from '@formai/vector/ui/kit/embed
 import { pathBounds, type Pt, type Rect, type RGB, type ShapeGradient, type ShapeStroke, type ShapeStyle, type SmartOriginal, type VectorArt, type VectorPath } from '../engine';
 import { SVG_MIME, type ArtPainter } from '../engine/vector-art';
 import { matScale } from '../engine/geometry';
+import { zipFiles } from '../io/zip';
 
 export interface Artwork { art: VectorArt; original: SmartOriginal }
 export interface NamedArtwork extends Artwork { name: string }
@@ -86,7 +87,23 @@ export async function artworkFromProject(files: ReadonlyMap<string, Uint8Array>,
   return Promise.all(whole.artboards.map(async (a, i) => ({ name: whole.artboards.length > 1 ? `${name} ${a.name}` : name, art: { doc: kept(whole), box: boardOf(whole, i) }, original: await svgOf(whole, i, name) })));
 }
 
-const rgb = (c: RGB): Color => ({ kind: 'rgb', r: c.r, g: c.g, b: c.b });
+/** The artwork as a FormPath project whose one artboard is the layer, its pictures as files beside the manifest. */
+export async function projectFromArtwork(art: VectorArt): Promise<Blob> {
+  const doc = asDoc(art), { x, y, w, h } = art.box, boards = doc.artboards.filter((a) => a.x === x && a.y === y && a.w === w && a.h === h).slice(0, 1);
+  const names = new Map<string, string>(), files: Array<{ name: string; blob: Blob }> = [];
+  for (const [key, info] of Object.entries(doc.images ?? {})) {
+    const blob = key.startsWith('data:') ? dataUrlToBlob(key) : null;
+    if (!blob) continue;
+    const name = `picture-${names.size + 1}.${/^image\/([a-z0-9]+)/.exec(info.mime ?? blob.type)?.[1] ?? 'png'}`;
+    names.set(key, name);
+    files.push({ name: `images/${name}`, blob });
+  }
+  const whole: Doc = { ...doc, artboards: boards.length ? boards : doc.artboards, images: Object.fromEntries(Object.entries(doc.images ?? {}).map(([k, v]) => [names.get(k) ?? k, v])) };
+  const manifest = JSON.stringify({ format: 'com.nodemode.formpath', version: 1, app: 'formvis', document: whole }, (k, v: unknown) => (typeof v === 'string' && (k === 'src' || k === 'texture') ? names.get(v) ?? v : v));
+  return zipFiles([{ name: 'manifest.json', blob: new Blob([manifest], { type: 'application/json' }) }, ...files]);
+}
+
+const rgb = (c: RGB): Color =>({ kind: 'rgb', r: c.r, g: c.g, b: c.b });
 
 function gradientPaint(g: ShapeGradient, b: Rect): Paint {
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2, a = (g.angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
