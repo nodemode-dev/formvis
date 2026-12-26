@@ -15,6 +15,9 @@ import { perfHud } from './perf-hud';
 import { LINE_DASH, loadPrefs, type LineStyle } from './prefs';
 
 const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** WebKitGTK, the desktop app's web view on Linux, shows a WebGL canvas one frame late under X11, where the app turns its
+ *  DMA-BUF renderer off: the last frame of a drag, or a new document's only one, stayed unseen until something moved. */
+const LATE_WEBGL = typeof navigator !== 'undefined' && /Linux/.test(navigator.userAgent) && /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent);
 /** Ruler thickness in CSS pixels; the rulers lie over the stage's top and left edges, so showing them moves nothing. */
 const RULER = 18;
 const TILE_PX = 256;
@@ -312,8 +315,11 @@ export class Stage {
   /** The document region the next scene frame must repaint: undefined nothing pending, null everything, else the
    *  union of the stroke regions reported since the last frame. Any full request wins until the frame runs. */
   private pending: Rect | null | undefined = undefined;
+  /** The next scene frame only draws the last one again, for a web view that shows WebGL a frame late (LATE_WEBGL). */
+  private repeat = false;
 
   private queue(scene: boolean, overlay: boolean, region: Rect | null = null): void {
+    if (scene) this.repeat = false;
     this.wantScene ||= scene;
     this.wantOverlay ||= overlay;
     if (scene) this.pending = region && this.pending !== null ? (this.pending ? unionRect(this.pending, region) : region) : null;
@@ -329,6 +335,7 @@ export class Stage {
       if (this.wantScene) this.renderScene(region);
       if (this.wantOverlay) this.renderOverlay();
       const path = scene ? (this.gpu && !this.gpuReason ? 'gpu' : 'cpu') : 'overlay';
+      if (LATE_WEBGL && path === 'gpu' && this.gpu?.api === 'webgl2' && !this.repeat) { this.queue(true, false); this.repeat = true; } else this.repeat = false;
       if (traced && asked) frameTrace.record(asked, t0, performance.now(), path);
       if (hud) perfHud.note(performance.now() - t0, path);
     };
