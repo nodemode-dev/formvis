@@ -43,7 +43,7 @@ export interface FormLinkDeps {
 
 const message = (err: unknown): string => (err instanceof Error && err.message ? err.message : t('Something went wrong.'));
 const extensionless = (name: string): string => name.replace(/\.[a-z0-9]{1,5}$/i, '');
-const PREFER: Record<'open' | 'layer', readonly string[]> = { open: ['svg', 'fpth', 'psd', 'tiff', 'png'], layer: ['fpth', 'svg', 'png', 'tiff', 'psd'] };
+const PREFER: Record<'open' | 'layer', readonly string[]> = { open: ['fpth', 'svg', 'psd', 'tiff', 'png'], layer: ['fpth', 'svg', 'png', 'tiff', 'psd'] };
 const DRAWN: readonly string[] = ['svg', 'fpth'];
 
 /** File > Send To, Send To on a layer, the notice for work another Form app sent, and Send Back. Built on the engine's
@@ -366,13 +366,19 @@ export class FormLink {
     return doc ? { origin: doc, layer: null } : null;
   }
 
+  /** The artwork layer that is all a document opened from a drawing shows, so the drawing itself goes back and not its picture. */
+  private onlyArtwork(p: Project, o: Origin): Layer | null {
+    const shown = DRAWN.includes(o.format) ? p.doc.layers.filter((l) => l.visible && (l.isGroup || l.adjustment || this.deps.engine.contentBounds(l.id))) : [], l = shown[0];
+    return shown.length === 1 && isArtwork(l) && l.opacity === 1 && l.blend === 'normal' && !l.mask && !l.vectorMask && !l.effects ? l : null;
+  }
+
   canReturn(): boolean { return this.origin() !== null; }
   returnLabel(): string { const o = this.origin(); return o ? tf('Send Back to {app}', { app: o.origin.name }) : 'Send Back'; }
 
   async sendBack(): Promise<{ to: string; format: string }> {
     const { engine } = this.deps, p = engine.current, found = this.origin();
     if (!p || !found) throw new Error(t('Nothing here came from another Form app.'));
-    const { origin, layer } = found;
+    const { origin } = found, layer = found.layer ?? this.onlyArtwork(p, origin);
     const drawn = DRAWN.includes(origin.format), format = layer ? (drawn && this.vectorLayer(layer) ? 'svg' : 'png') : drawn ? 'svg' : origin.format === 'psd' && this.plainColour(p) ? 'psd' : 'png';
     const files = await engine.task(async () => (layer ? this.layerFiles(layer, format, this.apps.find((a) => a.app === origin.back.app)) : [await this.documentFile(p, format)]));
     try { await link.answer({ kind: format === 'svg' ? 'vector' : 'picture', title: origin.title, files, back: origin.back }); } catch (err) {
