@@ -2,6 +2,16 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Send To through formlink, and the drawing reader · unreleased (app/services/form_link.py, app/routers/form_link.py, app/services/drawing.py, app/services/vectorimport.py, app/data/vectorimport.json, formlink.json, ../setup/formlink.py new; app/main.py; app/routers/io.py drawing, drawing_install; app/routers/mcp.py link_apps, link_send, link_open, open_file; formvis_engine.py announce_port; oc_install, oc_install.bat; ../setup/freeze_backend, freeze_backend.bat; ../.gitignore)
+
+- Kind: feature · logged 2026-12-26. `setup/formlink.py` is formlink's own install script, unchanged; it unpacks the archive pinned in `formlink.json` into `vendor/`, which git ignores. Without it the engine starts, `/api/link/status` says what is missing and the window shows no Send To, so a plain install does not depend on the release.
+- Every `/api/link` route asks for the window key, reads included: `WindowKeyGuard` lets reads through, and a parcel is the person's work.
+- Presence starts in `announce_port` for the packaged engine, which knows the port it got. `uvicorn app.main:app` does not tell the app its port, so a development engine is announced at the window's first call.
+- `open_app` starts only a path from FormPortal's record, found again by formlink; no path is taken from a caller.
+- FormDepth's hand-off is untouched: it writes its own folder and calls `open_file` over `/mcp`.
+- `services/vectorimport.py` is the family's client, copied unchanged: replace it whole, do not edit it. `data/vectorimport.json` is its record; until the release fills in `targets`, the install answers that there is no drawing reader for this computer, and `VECTORIMPORT_BIN` names a local one.
+- Not run: the frozen engine, Windows and macOS.
+
 ## `run mcp`, and lists that answer with formvis closed · _v2.17.0 (engine_mcp.py new; formvis_engine.py main, run_mcp, answers_alone; ../setup/mcp_stdio.py ALONE, LISTS, answer_alone, source_answers, rejoin, forward, main `--check`; ../setup/agents.py launch, manifest; ../formvis; ../formvis.bat; ../src-tauri/src/packaged.rs command_line)
 
 - Kind: feature · logged 2026-12-21. The family's command is `[program] run mcp`; `mcp` and `--mcp` keep working. Before, a client that only listed the tools started the whole app and waited for its engine; now `initialize`, the lists, `prompts/get` and `ping` are answered inside the process from the same `/mcp` route (`engine_mcp.Session.ask_inside`), and the app is started at the first message that needs it.

@@ -526,6 +526,28 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   asks you first, and needs the window). They use the ComfyUI the window last used, so they take no address. The
   command bridge-run does the same from the command line or palette.
 
+## Other Form apps on this computer
+
+- File > Send To lists the Form apps on this computer that take the document: running ones first, then installed ones
+  marked Open First, which formvis opens for you. The same submenu in the Layers panel's right-click menu sends the
+  active layer. A document of plain shapes, a shape layer, or a smart layer made from an SVG goes as SVG to an app that
+  takes it; a document goes as a PSD with its layers; anything else goes as a PNG.
+- Nothing leaves this computer, and the other app asks before it opens what you sent.
+- When another Form app sends something here, a notice says what and from where. Open makes a document of it, Place as
+  Layer puts it into the open document, and Decline deletes it unopened. Closing the notice leaves it waiting: File >
+  Work from Other Form Apps shows it again. Work that nobody opens is deleted after 30 days.
+- Send Back to (the app's name), in the File menu and the layer menu, returns what came from another app. Work coming
+  back to formvis offers Replace Layer or Replace Document, which puts it where it was sent out from as one undo step.
+  The layer keeps its name, mask, effects, opacity and blend mode. The way back is kept until formvis closes.
+
+## Drawings (.cdr and .cmx)
+
+- File > Open Project, Import Images, Place Embedded and dropping a file read .cdr and .cmx drawings. formvis does not
+  write them. A drawing with several pages asks which to bring in; each page comes in on its own, as a smart layer that
+  stays sharp when scaled, as editable shape layers, or as pixels at the pixels per inch you choose.
+- The first time, formvis offers to install the drawing reader, a separate small program. Some newer or damaged files
+  cannot be read, and formvis says so.
+
 ## NodeMode
 
 - File > Send to NodeMode sends the image, a layer, the selection with its mask, or every layer to NodeMode. Set
@@ -700,7 +722,7 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
 - Outside agents (Claude Code, Codex, Cursor, Antigravity, Grok): ask them in plain language to edit what is open in formvis. In the
   formvis folder, `./formvis agents install` sets all five up for your account (the MCP server and the editing skill; Grok's
   entry goes in `~/.grok/config.toml`); inside the formvis repository they are already set up, Grok through the repository's `.mcp.json`. formvis starts itself when an agent asks, opens a window if
-  none is open, and asks you in the window before the agent changes anything (see Agents below). They get 143 tools, from opening, saving and exporting files
+  none is open, and asks you in the window before the agent changes anything (see Agents below). They get 146 tools, from opening, saving and exporting files
   to layers, text, selections, filters, the video timeline and generative fill, which uses the models on this computer
   first.
 - Either way, every change is an undoable step, anything that costs money asks you first, your keys are never shown,

@@ -8,7 +8,7 @@ The full reference manual is `docs/MANUAL.md` in the repository. It is also insi
 
 | Menu | What is in it | Page |
 | --- | --- | --- |
-| File | New Canvas, Open Project, Open Recent, Save, Save As, Save a Copy, Revert, Export, Automate, Scripts, File Info, Send to NodeMode, Send to ComfyUI, Print, Close | [[Manual-Files-and-Export]] |
+| File | New Canvas, Open Project, Open Recent, Save, Save As, Save a Copy, Revert, Export, Automate, Scripts, File Info, Send To, Send Back, Work from Other Form Apps, Send to NodeMode, Send to ComfyUI, Print, Close | [[Manual-Files-and-Export]] |
 | Edit | Undo and Redo, Cut, Copy, Paste, Fill, Stroke, Selection-Aware Fill, Generative Fill, Transform, Perspective and Puppet Warp, Presets, color profiles, Color Settings, Toolbar, Menus, Keyboard Shortcuts, Preferences | [[Manual-Layers-and-Selections]], [[Manual-Settings]] |
 | Image | Adjustments, Mode, Image Size, Canvas Size, Image Rotation, Crop, Trim, Duplicate, Upscale, Analysis | [[Manual-Adjustments-and-Filters]], [[Manual-Color-and-Modes]] |
 | Layer | New, fill and adjustment layers, Layer Style, Smart Objects, Rasterize, Type, Shape, Layer Mask, Arrange, Align, Merge, Flatten, Matting | [[Manual-Layers-and-Selections]], [[Manual-Type-and-Shapes]] |

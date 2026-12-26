@@ -136,6 +136,9 @@
       "comfy_bridge_status",
       "comfy_bridge_workflows",
       "comfy_bridge_run",
+      "link_apps",
+      "link_send",
+      "link_open",
       "ailabel_add",
       "ailabel_remove",
       "ailabel_info",
@@ -183,6 +186,7 @@
       "compare",
       "comfy_bridge_status",
       "comfy_bridge_workflows",
+      "link_apps",
       "ailabel_info",
       "film_looks",
       "film_copy_points",
@@ -199,7 +203,9 @@
       "ui_window",
       "export_mask",
       "export_layer",
-      "comfy_bridge_run"
+      "comfy_bridge_run",
+      "link_send",
+      "link_open"
     ],
     "transports": [
       "stdio",

@@ -2,6 +2,17 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Send To, work from other Form apps, and .cdr and .cmx drawings · unreleased (ui/form-link.ts, io/form-link.ts, io/link-svg.ts, engine/link-ops.ts, ui/panels/drawing-pages.ts, ui/i18n/link.ts new; app.ts FormLink, menus, layerMenu, openSvgLayers, addSvgLayers, importFiles; engine/index.ts replaceFromLink; ui/i18n.ts load; automation/command-meta.ts; styles/dialogs.css)
+
+- Kind: feature · logged 2026-12-26. The window reads `/api/link/inbox` and `/apps` every 5 seconds (30 while hidden) and shows one notice a parcel; nothing opens by itself, and a notice closed with its X leaves the parcel waiting (`link-inbox` shows it again). The parcel is taken when the person chooses, released when opening fails, and deleted once it is open.
+- `link-to-[app]` and `link-layer-to-[app]` are made and removed as apps come and go, marked risky so an agent's `run_command` asks first. They are not in command-meta, since the catalogue file must not follow one computer's apps: run `agents sync` with no other Form app running.
+- What goes out: SVG for a shape layer, a smart layer still holding its SVG, or a document of plain shapes only; a PSD for an 8-bit RGB document; a PNG for the rest. Mask, effects, opacity and blend mode are not sent with a layer, because they stay on it and would be applied twice when it returns. `plainShape` keeps out what SVG cannot say (pattern, sweep gradient, inside or outside stroke, path operations).
+- What comes back is centred on the layer's box, so an answer of the same size lands on the same pixels; a smart object goes through `restackSoon`, so its filters run again; one returned shape stays an editable shape, several become a smart layer with the SVG inside.
+- The document's id changes when a session is restored but layer ids do not, so an answer looks for its layer in every open document. Send Back's address lives in memory only.
+- The window has its own small client instead of formlink's TypeScript one, so a build does not need `frontend/vendor`.
+- Drawings: the engine turns the file into SVG pages, which go down the existing SVG path with the answer already given (`svgAnswers`). `Dialog.remember` puts checkboxes back by label, so the page ticks are set after `open`.
+- Removed: `const openSvgLayers = async (svgText: string | null): Promise<void> => {`, `let text = svgText, name = 'SVG';`, `contextMenu.setItems(['duplicate-dialog',` (app.ts, now inside `layerMenu`).
+
 ## Right-click no longer opens the browser's menu · _v2.17.1 (ui/browser-menu.ts new; main.ts; public/splash.html; src-tauri/src/browser_menu.rs new; src-tauri/src/main.rs window builder; src-tauri/src/window_state.rs CRASH_PAGE)
 
 - Kind: fix · logged 2026-12-23. The window is a web page, so a right-click nothing answered opened the web view's own menu (Back, Refresh, Save as, Print). `ui/browser-menu.ts` is a family file, byte for byte the same in every Form app. Its one listener sits on `document` in the bubble phase, so formvis's own menus and flyouts run first, and a tool button with nothing to show falls through to it.

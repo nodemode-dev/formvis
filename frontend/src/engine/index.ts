@@ -72,6 +72,7 @@ import * as NT from './notes-ops';
 import * as BX from './boxes';
 import * as SM from './smart-ops';
 import * as SOB from './smart-object-ops';
+import * as LK from './link-ops';
 import { deformNow, matBox } from './smart-deform';
 import * as MO from './mode-ops';
 import * as SN from './snapshot-ops';
@@ -178,6 +179,7 @@ export { dropParaKeys, hasParas, paraOf, shiftParas, withParaAttrs, type ParaLoo
 export { addPattern, allPatterns, patternById, projectPatterns, type Pattern } from './patterns';
 export { FRAME_DELAYS, captureFrame, frameLayers, timelineData, timelineFrom, type Frame, type FrameLayer, type Timeline } from './timeline';
 export { anchorNear, cornerAt, nearestSegment, pathBounds, pathData, pathFrom, pathSetData, pathSetFrom, splitSegment, tracePath, type Anchor, type NamedPath, type PathSet, type SubPath, type VectorPath } from './paths';
+export { linkFrame, linkPixels, linkable } from './link-ops';
 export { curvesKernel, exposureKernel, gradientMapKernel, levelsKernel } from './kernels';
 export type { Kernel, KernelContext } from './kernels';
 
@@ -2917,6 +2919,11 @@ export class Engine {
   /** Layer > Smart Objects > Replace Contents: a new source for the active smart object, shown at the same scale per
    *  source pixel and about the same centre, its filters and mask re-run, as one step. */
   replaceContents(source: Raster): boolean { return SOB.replaceContents(this.smartObjectHost, source); }
+
+  /** What another Form app sent back, put in place of layer `id` of `p` as one undo step (engine/link-ops.ts). */
+  replaceFromLink(p: Project, id: ID, got: LK.LinkReturn, name: string): boolean {
+    return LK.replaceFromLink({ smart: this.smartObjectHost, renderShape: (path, style) => this.renderShape(path, style) }, p, id, got, name);
+  }
 
   /** Adds a smart filter mask to the active smart object: from the selection (mapped into the source's pixels) when
    *  there is one and the object is not distorted, else white, showing the filters everywhere. */

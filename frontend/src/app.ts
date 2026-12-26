@@ -107,7 +107,7 @@ import { isOraFile, readOraFile, writeOra } from './io/ora';
 import { withAiLabel } from './io/ai-label';
 import { withGenerationText } from './io/png-text';
 import { pathsToAi } from './io/ai-paths';
-import { svgSource, svgToShapes } from './io/svg-layers';
+import { svgSource, svgToShapes, type SvgLayers } from './io/svg-layers';
 import { metaForEngine, withXmp } from './io/xmp';
 import { FileInfoDialog } from './ui/panels/file-info-dialog';
 import { PrintDialog } from './ui/panels/print-dialog';
@@ -198,6 +198,8 @@ import { InfoPanel } from './ui/info';
 import { NoteDialog } from './ui/panels/note-dialog';
 import { ModeDialog } from './ui/app-dialogs';
 import { SendDialog } from './ui/panels/send-to';
+import { FormLink, type How as LinkHow } from './ui/form-link';
+import { labelExport } from './automation/pack-tools';
 import { RunWorkflowDialog } from './ui/panels/comfyui-run';
 import { BridgeRunDialog } from './ui/panels/bridge-run';
 import { bridgeHandshake, tf } from './io/bridge';
@@ -235,7 +237,8 @@ import { FolderPlugins } from './plugins/modules';
 import { PluginsDialog } from './ui/panels/plugins-dialog';
 import { LargePictureDialog } from './ui/panels/large-picture';
 import { TiffPagesDialog } from './ui/panels/tiff-pages';
-import { SvgImportDialog } from './ui/panels/svg-import';
+import { SvgImportDialog, type SvgChoice } from './ui/panels/svg-import';
+import { DRAWING_ACCEPT, DrawingPagesDialog, isDrawing } from './ui/panels/drawing-pages';
 import { ExrPartsDialog } from './ui/panels/exr-parts';
 import { OpenAsDialog } from './ui/panels/open-as';
 import { PackageDialog, type PackageChoice } from './ui/panels/package-dialog';
@@ -894,7 +897,7 @@ export function startApp(): void {
   /** File > Open in the desktop app (1.87.0): the system's open panel for any project or picture formvis reads. */
   async function openFromPanel(): Promise<boolean> {
     let paths: string[];
-    try { paths = await chooseOpenPaths('Open', [{ name: 'Projects and pictures', extensions: [...PROJECT_ACCEPT.split(','), ...IMAGE_ACCEPT.split(','), ...decodeExtensions(), ...PRESET_ACCEPT.split(',')].filter((x) => x.startsWith('.')).map((x) => x.slice(1)) }]); } catch { return false; }
+    try { paths = await chooseOpenPaths('Open', [{ name: 'Projects and pictures', extensions: [...PROJECT_ACCEPT.split(','), ...IMAGE_ACCEPT.split(','), ...DRAWING_ACCEPT.split(','), ...decodeExtensions(), ...PRESET_ACCEPT.split(',')].filter((x) => x.startsWith('.')).map((x) => x.slice(1)) }]); } catch { return false; }
     if (paths.length) await openPaths(paths);
     return true;
   }
@@ -1187,6 +1190,13 @@ export function startApp(): void {
 
   /** `how` 'layers' (the default) adds pictures to the open document; 'documents' (File > Open, Ctrl-drop) opens each as its own document. Preset files go to their libraries either way. */
   async function importFiles(files: File[], at?: Pt, how: 'layers' | 'documents' = 'layers'): Promise<void> {
+    for (const d of files.filter(isDrawing)) {
+      try {
+        for (const page of await drawingPages.bring(d)) { svgAnswers.set(page.file, page.choice); await importFiles([page.file], at, how); }
+      } catch (err) { toast(`${d.name}: ${message(err)}`, 'error'); }
+    }
+    files = files.filter((f) => !isDrawing(f));
+    if (!files.length) return;
     files = await Promise.all(files.map(nameRawByContent));
     const layeredTiffs = new Set<File>();
     if (how === 'documents') for (const f of files) {
@@ -1338,11 +1348,12 @@ export function startApp(): void {
           }
           if (/\.svgz?$/i.test(f.name)) {
             const text = await svgSource(f).catch(() => null), whole = new Blob([text ?? '']);
-            const asked = await svgImport.show(f.name, text === null ? null : await svgSize(whole), text === null ? null : await svgInches(whole));
+            const answered = svgAnswers.get(f), asked = answered ?? await svgImport.show(f.name, text === null ? null : await svgSize(whole), text === null ? null : await svgInches(whole));
             if (!asked) continue;
-            if (asked.how === 'shapes') { await openSvgLayers(text); continue; }
+            if (asked.how === 'shapes') { await openSvgLayers(text, answered ? stripExt(f.name) : undefined); continue; }
             try {
               const img = await rasteriseSvg(f, f.name, asked.width, asked.height);
+              if (asked.resolution) img.resolution = asked.resolution;
               if (asked.how === 'smart' && text !== null) img.svg = { name: f.name.replace(/\.svgz$/i, '.svg'), mime: 'image/svg+xml', data: new TextEncoder().encode(text) };
               decoded.push(img);
             } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); }
@@ -3358,8 +3369,8 @@ export function startApp(): void {
   const replaceInput = el<HTMLInputElement>(`<input type="file" accept="${IMAGE_ACCEPT}" data-role="replace-contents" hidden>`);
   document.body.appendChild(replaceInput);
   /** One file picked through a fresh input, for links in browsers without file handles; null when cancelled. */
-  const pickOnce = (): Promise<File | null> => new Promise((resolve) => {
-    const i = el<HTMLInputElement>(`<input type="file" accept="${IMAGE_ACCEPT}" data-role="link-file" hidden>`);
+  const pickOnce = (more = ''): Promise<File | null> => new Promise((resolve) => {
+    const i = el<HTMLInputElement>(`<input type="file" accept="${IMAGE_ACCEPT}${more}" data-role="link-file" hidden>`);
     const done = (f: File | null): void => { resolve(f); i.remove(); };
     i.addEventListener('change', () => done(i.files?.[0] ?? null), { once: true });
     i.addEventListener('cancel', () => done(null), { once: true });
@@ -3411,9 +3422,9 @@ export function startApp(): void {
     document.body.appendChild(i);
     i.click();
   });
-  const openSvgLayers = async (svgText: string | null): Promise<void> => {
+  const openSvgLayers = async (svgText: string | null, named = 'SVG'): Promise<void> => {
     try {
-      let text = svgText, name = 'SVG';
+      let text = svgText, name = named;
       if (text === null) {
         const file = await pickSvg();
         if (!file) return;
@@ -3423,6 +3434,11 @@ export function startApp(): void {
       const parsed = svgToShapes(text);
       if (!parsed.shapes.length && !parsed.texts.length && !parsed.pictures.length) { toast(`No shapes or text found; ${parsed.skipped} elements skipped.`, 'error'); return; }
       if (!engine.newDocument(parsed.width, parsed.height, name, 'transparent')) return;
+      await addSvgLayers(parsed);
+    } catch (err) { toast(message(err), 'error'); }
+  };
+  /** The shapes, type and drawn pictures of a read SVG, added to the document in view, and a notice of what came in. */
+  const addSvgLayers = async (parsed: SvgLayers): Promise<void> => {
       const n = parsed.shapes.length ? engine.addShapeLayers(parsed.shapes, true) : 0;
       // Text as point type (34.4d), each its own step; the Type tool's own settings are put back afterwards.
       const kept = engine.textSettings;
@@ -3439,7 +3455,6 @@ export function startApp(): void {
         } catch { parsed.skipped++; }
       }
       toast(`${n} shape layers, ${parsed.texts.length} type layers${drawn ? `, ${drawn} pixel layers` : ''}; ${parsed.skipped} elements skipped.`);
-    } catch (err) { toast(message(err), 'error'); }
   };
   const linkError = (err: unknown): void => { toast(message(err), 'error'); };
   replaceInput.addEventListener('change', () => {
@@ -3685,6 +3700,24 @@ export function startApp(): void {
   };
   dialogs.neural.onSuperZoom = (factor) => { commands.run(factor === 4 ? 'upscale-4x' : 'upscale-2x'); };
   const sendNodeMode = new SendDialog(engine, (t) => toast(t));
+  const linkMenus = new Set<() => void>();
+  const formLink = new FormLink({
+    engine, commands,
+    flatPng: async () => {
+      const flat = engine.flattened();
+      if (!flat) throw new Error('This document is too large to send as one picture.');
+      return labelExport(engine, await toBlob(flat, 'image/png'), 'image/png');
+    },
+    layeredPsd: async () => {
+      const p = engine.current, flat = engine.flattened();
+      if (!p || !flat) throw new Error('This document is too large to send with its layers.');
+      return new Blob([(await writePsdFile(p.doc, flat, false, engine.pathsOf(p), loadExportPrefs().maximizePsd)).bytes], { type: 'image/vnd.adobe.photoshop' });
+    },
+    openFiles: (files) => importFiles(files, undefined, 'documents'),
+    openSvg: (text, name) => openSvgLayers(text, name),
+    addSvg: (parsed) => addSvgLayers(parsed),
+    onApps: () => { for (const f of linkMenus) f(); },
+  });
   const sendComfyUI = new SendDialog(engine, (t) => toast(t), 'comfyui');
   const runWorkflow = new RunWorkflowDialog(engine, (t) => toast(t));
   const bridgeRun = new BridgeRunDialog(engine, (t) => toast(t));
@@ -3861,6 +3894,7 @@ export function startApp(): void {
   const largePicture = new LargePictureDialog(engine);
   const tiffPages = new TiffPagesDialog(engine);
   const svgImport = new SvgImportDialog();
+  const drawingPages = new DrawingPagesDialog(), svgAnswers = new WeakMap<File, SvgChoice>();
   engine.svgDraw = async (svg, w, h) => {
     try {
       const img = await rasteriseSvg(new Blob([svg.data.slice()], { type: svg.mime }), svg.name, w, h), r = new Raster(img.width, img.height);
@@ -4054,7 +4088,7 @@ export function startApp(): void {
     { id: 'recent-heading', label: 'Open Recent', enabled: () => false, run: () => undefined },
     ...Array.from({ length: 40 }, (_, i) => ({ id: `recent-${i}`, label: () => (i < recent.length ? `${i + 1}. ${isDiskPath(recent[i]) ? baseName(recent[i]) : recent[i]}` : ''), enabled: () => i < recent.length, run: () => { const n = recent[i]; if (n) void openLibrary(n); } })),
     { id: 'clear-recent', label: 'Clear Recent', enabled: () => recent.length > 0, run: () => keepRecent([]) },
-    { id: 'import', label: 'Import Images...', keys: ['Shift+Mod+O'], run: () => { imageInput.accept = [IMAGE_ACCEPT, ...decodeExtensions()].join(','); imageInput.click(); } },
+    { id: 'import', label: 'Import Images...', keys: ['Shift+Mod+O'], run: () => { imageInput.accept = [IMAGE_ACCEPT, DRAWING_ACCEPT, ...decodeExtensions()].join(','); imageInput.click(); } },
     { id: 'import-folder', label: 'Import Images from Folder...', run: () => folderInput.click() },
     { id: 'import-notes', label: 'Import Notes...', enabled: has, run: () => { void importNotes(); } },
     { id: 'open-as', label: 'Open As...', params: { format: { type: 'string', description: 'The format to read the file as, by extension (png, jpg, tif, tga, dpx, cin, wbmp, dds, exr, psd); leave out to choose in the dialog.' } }, run: (a) => openAs.show(typeof a?.format === 'string' ? a.format.toLowerCase() : undefined) },
@@ -4670,6 +4704,17 @@ export function startApp(): void {
         return undefined;
       },
     },
+    { id: 'link-send', label: 'Send to a Form App', enabled: has, params: {
+      app: { type: 'string', required: true, description: 'The app\'s id, for example formdesign or formpath; link-inbox and the Send To menu name those found on this computer.' },
+      what: { type: 'string', enum: ['document', 'layer'], description: 'The whole document or the active layer; document when left out.' },
+    }, run: (a) => formLink.send(String(a?.app ?? ''), a?.what === 'layer' ? 'layer' : 'document') },
+    { id: 'link-none', label: 'No Form App Takes This', enabled: () => false, run: () => undefined },
+    { id: 'link-send-back', label: () => formLink.returnLabel(), enabled: () => formLink.canReturn(), run: () => formLink.fromMenu(() => formLink.sendBack()) },
+    { id: 'link-inbox', label: 'Work from Other Form Apps', run: async () => (await formLink.showWaiting()).map((p) => ({ id: p.id, from: p.from, kind: p.kind, title: p.title, returned: p.returned, files: p.files.map((f) => f.name) })) },
+    { id: 'link-open', label: 'Open Work from a Form App', params: {
+      id: { type: 'string', required: true, description: 'The waiting work\'s id, from link-inbox.' },
+      how: { type: 'string', enum: ['open', 'layer', 'replace', 'decline'], description: 'open as a document, layer to place it in the open document, replace what it was sent back for, or decline to delete it unopened; open when left out.' },
+    }, run: (a) => formLink.answer(String(a?.id ?? ''), (['open', 'layer', 'replace', 'decline'] as LinkHow[]).find((h) => h === a?.how) ?? 'open') },
     { id: 'send-host', label: 'Send to NodeMode Canvas', enabled: () => has() && hostLink.embedded, run: () => void sendToHost() },
     // Standalone (1.50.8): the engine sends to the NodeMode at the address in Preferences > Plugins.
     { id: 'send-nodemode', label: 'Send to NodeMode...', enabled: has, run: () => sendNodeMode.show() },
@@ -5917,7 +5962,7 @@ export function startApp(): void {
     { id: 'smart-filters-clear', label: 'Clear Smart Filters', enabled: () => !!engine.current?.activeLayer?.smart?.filters.length, run: () => engine.clearSmartFilters() },
     { id: 'edit-contents', label: 'Edit Contents', enabled: () => !!engine.current?.activeLayer?.smart, run: () => engine.editContents() },
     { id: 'replace-contents', label: 'Replace Contents...', enabled: () => !!engine.current?.activeLayer?.smart, run: () => replaceInput.click() },
-    { id: 'place-embedded', label: 'Place Embedded...', enabled: has, run: () => { void (async () => { const f = await pickOnce(); if (!f) return; const was = layersOf(); await engine.task(() => placeEmbedded(engine, f)); enterPlacedTransform(was); })(); } },
+    { id: 'place-embedded', label: 'Place Embedded...', enabled: has, run: () => { void (async () => { const f = await pickOnce(`,${DRAWING_ACCEPT}`); if (!f) return; if (isDrawing(f)) { await importFiles([f]); return; } const was = layersOf(); await engine.task(() => placeEmbedded(engine, f)); enterPlacedTransform(was); })(); } },
     { id: 'place-linked', label: 'Place Linked...', enabled: has, run: () => { void (async () => { try { const got = await pickLinkSource(pickOnce); if (got) await engine.task(() => placeLinked(engine, got.id, got.source)); } catch (err) { linkError(err); } })(); } },
     { id: 'update-linked', label: 'Update Modified Content', enabled: () => !!engine.current?.doc.layers.some((l) => l.smart?.link), run: () => { void engine.task(async () => { try { const r = await updateLinked(engine); toast(r.missing.length ? `Could not reach ${r.missing.join(', ')}. Use Relink to File.` : r.updated ? `Updated ${r.updated} linked smart object${r.updated === 1 ? '' : 's'}.` : 'Linked contents are up to date.', r.missing.length ? 'error' : undefined); } catch (err) { linkError(err); } }); } },
     { id: 'relink', label: 'Relink to File...', enabled: () => !!engine.current?.activeLayer?.smart?.link, run: () => { void (async () => { try { await relink(engine, pickOnce); } catch (err) { linkError(err); } })(); } },
@@ -6247,7 +6292,7 @@ export function startApp(): void {
     { label: 'File', items: () => ['new', 'new-from-clipboard', 'open', 'open-as', 'import', 'import-folder', 'import-notes', 'import-video', 'create-video-timeline', 'place-embedded', 'place-linked', 'place-3d', 'open-svg-layers', ...(recent.length ? [{ label: 'Open Recent', items: [...recent.slice(0, loadPrefs().recentFileCount).map((_, i) => `recent-${i}`), '-', 'clear-recent'] }] : []), '-', 'save', 'save-as', 'save-as-history', 'save-copy', 'revert', 'earlier-states', 'download-project', 'package', '-',
       { label: 'Export', items: ['quick-export', 'export-as', 'export-preferences', 'save-for-web', '-', 'export-png', 'export-jpg', 'export-webp', 'export-avif', 'export-tiff', 'export-tiff-layers', 'export-hdr', 'export-exr', 'export-exr-half', 'export-exr-piz', 'export-exr-none', 'export-pfm', 'export-pdf', 'export-gif', 'export-mp4', 'render-video', '-', 'export-psd', 'export-psb', 'export-ora', 'export-paths-ai', 'assemble-tiles', '-', 'export-layers', 'export-layer-comps', 'export-selection-mask', 'generate-image-assets', 'generate-image-assets-folder', 'image-asset-variants', 'image-assets-on-save', 'export-luts', 'export-artboards-files', 'export-data-sets', 'export-artboards'] },
       { label: 'Automate', items: ['actions', 'action-stop', 'insert-conditional', 'insert-action-step', 'action-options', '-', 'load-actions', 'export-actions-atn', '-', 'batch', 'create-droplet', '-', 'lens-correction-batch', 'fit-image', 'conditional-mode-change', 'contact-sheet', 'crop-straighten-photos', 'photomerge', 'merge-hdr'] },
-      { label: 'Scripts', items: ['script-delete-empty-layers', 'script-flatten-effects', 'script-flatten-masks', '-', 'script-browse', 'image-processor', 'script-events', 'load-files-stack', 'stack-statistics', '-', 'export-layers', 'export-artboards-files'] }, 'file-info', ...(hostLink.embedded ? ['send-host'] : ['send-nodemode']), 'send-comfyui', 'comfyui-run', '-', 'print', 'print-one-copy', '-', 'close-tab', 'reopen-closed-tab', 'close-all', 'close-others', 'close-tabs-right', 'pin-tab', '-', 'exit'] },
+      { label: 'Scripts', items: ['script-delete-empty-layers', 'script-flatten-effects', 'script-flatten-masks', '-', 'script-browse', 'image-processor', 'script-events', 'load-files-stack', 'stack-statistics', '-', 'export-layers', 'export-artboards-files'] }, 'file-info', ...formLink.menu('document'), 'link-send-back', 'link-inbox', ...(hostLink.embedded ? ['send-host'] : ['send-nodemode']), 'send-comfyui', 'comfyui-run', '-', 'print', 'print-one-copy', '-', 'close-tab', 'reopen-closed-tab', 'close-all', 'close-others', 'close-tabs-right', 'pin-tab', '-', 'exit'] },
     { label: 'Edit', items: ['undo', 'redo', 'toggle-last-state', 'peek-original', 'compare-split', 'cancel-job', { label: 'Snapshot', items: ['new-snapshot', 'new-snapshot-merged', 'new-snapshot-layer'] }, '-', 'fade', 'compare-documents', '-', 'cut', 'copy', 'copy-merged', 'paste', { label: 'Paste Special', items: ['paste-in-place', 'paste-into', 'paste-outside'] }, 'clear', '-', 'search', 'pick-screen-colour', 'cycle-tool-mode', '-',
       { label: 'Purge', items: ['purge-clipboard', 'purge-undo', 'purge-histories', 'purge-video-cache', 'clean-working-files', 'free-helper-models', 'purge-all'] }, { label: 'History Log', items: ['save-history-log', 'clear-history-log'] }, 'apply-edit', 'cancel-edit', 'reset-tool', 'reset-all-tools', '-',
       { label: 'Fill', items: ['fill-dialog', 'fill-fg', 'fill-bg', 'fill-fg-keep', 'fill-bg-keep', 'fill-history'] }, 'stroke-dialog', 'content-fill-workspace', 'content-fill', 'generative-fill', 'generate-image', 'remove-wires', { label: 'Clone Source', items: ['clone-source-slot', 'clone-source-set', 'clone-source-overlay', 'clone-source-reset'] }, '-', 'auto-align-layers', 'auto-blend-layers', 'match-edges-below', '-',
@@ -6311,13 +6356,17 @@ export function startApp(): void {
     for (const ev of ['active', 'doc', 'selection', 'history', 'tool'] as const) engine.on(ev, () => native.refresh());
     engine.on('projects', () => { void native.build().catch(() => undefined); });   // Open Recent and what is enabled
     onLanguage(() => { void native.build().catch(() => undefined); });
+    linkMenus.add(() => { void native.build().catch(() => undefined); });
   }
-  contextMenu.setItems(['duplicate-dialog', 'delete-layer', 'rename', 'edit-text', 'warp-text', 'type-in-shape', '-',
+  const layerMenu = (): void => contextMenu.setItems(['duplicate-dialog', 'delete-layer', 'rename', 'edit-text', 'warp-text', 'type-in-shape', '-',
     { label: 'Smart Objects', items: ['convert-smart', 'smart-new-via-copy', 'smart-convert-to-layers', 'smart-export-contents', { label: 'Stack Mode', items: STACK_MODES.map((m) => `stack-mode-${m.id}`) }, 'rasterize', 'edit-contents', 'replace-contents', '-', 'smart-convert-to-linked', 'update-linked', 'relink', 'embed-linked', 'smart-reveal-linked', '-', 'smart-filters', 'add-filter-mask', 'toggle-filter-mask', 'delete-filter-mask'] },
     { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] },
     { label: 'Layer Style', items: ['layer-style', '-', 'copy-layer-style', 'paste-layer-style', 'clear-layer-style'] },
     { label: 'Layer Comps', items: ['layer-comp-new', 'layer-comp-apply', 'layer-comp-update', 'layer-comp-options', 'layer-comp-duplicate', 'layer-comp-delete', '-', 'layer-comp-last-state', 'layer-comp-next', 'layer-comp-previous'] }, '-',
-    { label: 'Layer Mask', items: ['mask-reveal-all', 'mask-hide-all', '-', 'apply-mask', 'delete-mask', 'toggle-mask', 'link-mask'] }, 'clip', 'link-layers', 'select-linked', '-', 'hide-layers', 'show-only-layer', 'show-all-layers', { label: 'Color Label', items: ['layer-label-none', '-', ...LAYER_LABELS.map((c) => `layer-label-${c}`)] }, { label: 'Role', items: ['layer-role-none', '-', ...LAYER_ROLES.map((r) => `layer-role-${r}`)] }, '-', 'group', 'ungroup', 'move-out', 'merge', 'merge-visible', 'flatten', '-', 'copy-layers', 'paste-layers', 'layer-quick-export-png', 'layer-export-as', '-', 'layer-pixels', 'layer-bits-8', 'layer-bits-16', { label: 'Convert Bit Depth', items: ['depth-8', 'depth-16'] }]);
+    { label: 'Layer Mask', items: ['mask-reveal-all', 'mask-hide-all', '-', 'apply-mask', 'delete-mask', 'toggle-mask', 'link-mask'] }, 'clip', 'link-layers', 'select-linked', '-', 'hide-layers', 'show-only-layer', 'show-all-layers', { label: 'Color Label', items: ['layer-label-none', '-', ...LAYER_LABELS.map((c) => `layer-label-${c}`)] }, { label: 'Role', items: ['layer-role-none', '-', ...LAYER_ROLES.map((r) => `layer-role-${r}`)] }, '-', 'group', 'ungroup', 'move-out', 'merge', 'merge-visible', 'flatten', '-', 'copy-layers', 'paste-layers', 'layer-quick-export-png', 'layer-export-as', ...formLink.menu('layer'), 'link-send-back', '-', 'layer-pixels', 'layer-bits-8', 'layer-bits-16', { label: 'Convert Bit Depth', items: ['depth-8', 'depth-16'] }]);
+  layerMenu();
+  linkMenus.add(layerMenu);
+  engine.on('active', layerMenu);
   fillMenu.setItems([{ label: 'New Fill Layer', items: ['new-fill-solid', 'new-fill-gradient', 'new-fill-pattern'] }, { label: 'New Adjustment Layer', items: ADJUSTMENT_KINDS.map((k) => `new-adj-${k}`) }]);
   const tabMenu = new PopupMenu(commands, null, true);
   tabMenu.setItems(['close-tab', 'close-others', 'close-tabs-right', 'close-all', '-', 'pin-tab', 'reopen-closed-tab', '-', 'next-document', 'previous-document']);

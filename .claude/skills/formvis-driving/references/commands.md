@@ -1,12 +1,12 @@
 # formvis commands
 
-Generated from the window's command catalogue (1698 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
+Generated from the window's command catalogue (1703 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
 
 ## Contents
 
 - Edit: 108
 - Extensions: 3
-- File: 102
+- File: 107
 - Filter: 142
 - Generate: 8
 - Help: 5
@@ -210,6 +210,11 @@ Generated from the window's command catalogue (1698 commands) by `./formvis agen
 | `insert-action-step` | Insert Action Step... |  | Adds a nested Play Action step (plays another named action) or an Insert Menu Item step (runs one command by id) to a recorded action. |
 | `insert-conditional` | Insert Conditional... |  | Adds a conditional step to a recorded action: when the document is landscape, portrait or square, 8, 16 or 32 bit, has a selection, unsaved changes, several layers, or an active type, smart object or masked layer, it plays one named action, otherwise another. Without parameters it opens the Actions dialog. (changes the picture) |
 | `lens-correction-batch` | Lens Correction... |  | Opens the Lens Correction batch: one set of distortion, fringe, vignette, perspective and edge settings applied to chosen pictures or a folder, saved as the source type, PNG or JPEG in one zip. (asks first) |
+| `link-inbox` | Work from Other Form Apps |  | Shows the notices of work other Form apps sent here that still waits, and returns its ids, titles and senders. |
+| `link-none` | No Form App Takes This |  | Stands in the Send To menu when no other Form app on this computer takes the document or layer. |
+| `link-open` | Open Work from a Form App |  | Answers work another Form app sent: opens it as a document, places it as a layer, replaces the layer or document it was sent out from in one undo step, or declines it. Params id and how. (changes the picture) (asks first) |
+| `link-send` | Send to a Form App |  | Sends the document or the active layer to another Form app on this computer, by the app's id; shapes go as SVG where the app takes it, a document as a PSD with its layers, anything else as PNG. That app asks its person before opening it. (asks first) |
+| `link-send-back` | Send Back |  | Sends the document, or the active layer when that is what came, back to the Form app it came from, which puts it in place of the original in one undo step. (asks first) |
 | `list-actions` | List Actions |  | Returns the recorded actions with their step counts and which one is recording, or one action's steps with their kind, label and on or off state. |
 | `load-actions` | Load Actions... |  | Loads actions from an .atn file (base64) or formvis JSON; steps with no formvis equivalent stay in the action grayed and are skipped when it plays. |
 | `load-files-stack` | Load Files into Stack... |  | Loads image files (files, or documents true for the open ones) as the layers of one new document, optionally aligned and as a smart object stack; without parameters it opens the dialog. (changes the picture) |
