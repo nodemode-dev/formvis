@@ -15,7 +15,7 @@ from app.core.local_guard import LocalGuard
 from app.core import window_key
 from app.routers import fal as _fal_router
 from app.routers import comfyui, generative, io, large, llm, mcp, ops, plugins, projects, system, nodemode, colour
-from app.services import claude_code as _claude_service, sessions, terminal as _terminal_service
+from app.services import claude_code as _claude_service, form_link as _link_service, sessions, terminal as _terminal_service
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -45,6 +45,7 @@ async def lifespan(_: FastAPI):
     asyncio.get_running_loop().run_in_executor(None, sessions.prune)
     _terminal_service.bind(asyncio.get_running_loop())
     yield
+    _link_service.gone()
     cli_key.revoke()
     _claude_service.stop(quiet=True)
     _terminal_service.close_all()
@@ -136,6 +137,8 @@ app.include_router(_agents_router.router)
 app.include_router(plugins.router)   # plugins (1.52.6); its prefix is its own
 from app.routers import extensions as _extensions  # noqa: E402  (Form Extension Contract API 1, 2.1.0)
 app.include_router(_extensions.router)
+from app.routers import form_link as _form_link  # noqa: E402  (File > Send To, the family's formlink)
+app.include_router(_form_link.router)
 app.include_router(large.router)   # pictures larger than formvis edits in one piece (1.52.7)
 from app.routers import native as _native  # noqa: E402  (the native renderer's status, DEV_PLAN 28.6)
 app.include_router(_native.router)
