@@ -4,13 +4,14 @@ import { fileURLToPath } from 'node:url';
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const FRONTEND = here('../../frontend');
 const SHIM = here('../../demo/src/shim/wasm-kernels.ts');
+const VECTOR_SHIM = here('../../demo/src/shim/vector-library.ts');
 const STYLE_BLOCK = 'body.app-ready #app { visibility: visible; }';
 
 const useShim = () => ({
   name: 'formvis-design-wasm-shim',
   enforce: 'pre',
   resolveId(source) {
-    return /(^|\/)wasm-kernels$/.test(source) ? SHIM : null;
+    return /(^|\/)wasm-kernels$/.test(source) ? SHIM : /(^|\/)vector\/library$/.test(source) ? VECTOR_SHIM : null;
   },
 });
 

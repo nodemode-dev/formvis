@@ -1,6 +1,7 @@
 node_modules/
 bench-results/
 frontend/dist/
+frontend/vendor/
 backend/venv/
 backend/build/
 backend/dist-engine/

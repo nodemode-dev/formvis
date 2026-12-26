@@ -17,6 +17,7 @@ it in setup/licence_texts/ with their SOURCE.txt; one with none kept is recorded
 fails when licenses/ lacks a package installed from backend/requirements.txt, an npm package that ships in the window,
 a crate in either Cargo.lock, the interpreter's licence or the current FFmpeg note. CI runs it in the test job.
 """
+import hashlib
 import json
 import re
 import shutil
@@ -310,6 +311,12 @@ def check():
     for name in _npm_production():
         if not (OUT / "npm" / name).is_dir():
             problems.append(f"npm {name} ships in the window but licenses/npm/{name}/ is missing")
+    vector = json.loads((ROOT / "frontend" / "formvector.json").read_text(encoding="utf-8"))
+    for name, digest in sorted(vector["documents"].items()):
+        text = OUT / "formvector" / name
+        if not text.is_file() or hashlib.sha256(text.read_bytes()).hexdigest() != digest:
+            problems.append(f"licenses/formvector/{name} is not the one formvector {vector['version']} carries "
+                            "(copy it from frontend/vendor/formvector)")
     have = licenses_rust.listed(OUT / RUST_FILE)
     want = set(licenses_rust.locked(ROOT))
     problems += [f"crate {n} {v} is in a Cargo.lock but not in licenses/{RUST_FILE}" for n, v in sorted(want - have)]
