@@ -109,7 +109,7 @@ Adds an adjustment layer (for example curves, levels, hsv, exposure, splitToning
 
 ## place_image
 
-Places a PNG, JPEG, WebP or SVG image as a new layer at x, y, at its own size unless scale (percent) or fit is given: fit contain or cover sizes it to the document and centres it, center centres it at its size, smart_object makes it a smart object so it can be scaled without loss. An SVG is drawn to pixels at svg_width pixels across (its own width when left out). reference true flags the layer as a reference picture: the generation dialogs' References list starts with it chosen. From path, an absolute path to a file, or data, base64. Use when another picture file should join the document as a layer.
+Places a PNG, JPEG, WebP or SVG image as a new layer at x, y, at its own size unless scale (percent) or fit is given: fit contain or cover sizes it to the document and centres it, center centres it at its size, smart_object makes it a smart object so it can be scaled without loss (an SVG becomes vector artwork, which stays editable and sharp at any size). An SVG is drawn to pixels at svg_width pixels across (its own width when left out). reference true flags the layer as a reference picture: the generation dialogs' References list starts with it chosen. From path, an absolute path to a file, or data, base64. Use when another picture file should join the document as a layer.
 
 - `reference`: boolean; default false
 - `svg_width`: integer; For an SVG: the width in pixels it is drawn at.
