@@ -2,7 +2,7 @@
 
 Living log for the offline browser demo. Entries are anchored by file and symbol.
 
-## The demos leave the vector library out · after _v2.17.1, no release (demo/src/shim/vector-library.ts new; vite.demo.config.ts; demos/design, demos/retouch configs)
+## The demos leave the vector library out · _v2.18.0 (demo/src/shim/vector-library.ts new; vite.demo.config.ts; demos/design, demos/retouch configs)
 
 - Kind: build · logged 2026-12-26. The demos are one script each with no chunks, so the window's on-demand vector library would add about 1.4 MB to every page. The shim says the editor is in the app. The committed bundles were not rebuilt here.
 

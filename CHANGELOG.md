@@ -4,6 +4,29 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.18.0 · 2026-12-26
+
+### Added
+
+- Vector artwork layers: Layer > New > Vector Layer opens an empty artboard in a vector editor with drawing tools, layers and color, and Done makes a layer of it. Double-click the layer's thumbnail to edit the drawing again. The layer stays sharp at any zoom, size and export scale, and takes masks, styles and blend modes like any other. With a warp or live smart filters it keeps its pixels.
+- Layer > Vector Artwork places an SVG or a FormPath `.fpth` project, a layer for each artboard, turns a shape layer into artwork, and turns artwork into pixels. An SVG placed as a smart layer opens in the vector editor too.
+- File > Send To sends the document or the active layer to another Form app on the same computer. A vector artwork layer goes to FormPath as its whole drawing and comes back editable, in the layer it left. Both apps must be running a version that has Send To; an installed one that is closed opens first. Nothing leaves your computer.
+- What another Form app sends waits in a notice with Open, Place as Layer and Decline. Send Back returns it, and Replace Layer or Replace Document puts what comes back in the original's place in one undo step. The way back is kept until formvis closes.
+- `.cdr` and `.cmx` drawings open, or are placed, a page at a time: as a smart layer that stays sharp, as shape layers or as pixels. formvis offers to install the separate program that reads them with the first such file. That program does not exist for every system until its first release, and formvis says so when there is none for your computer. In testing it opened files up to version 15 of the format; newer ones are untested. formvis does not write these formats.
+- Agents have three more tools, `link_apps`, `link_send` and `link_open`, 146 in all. They ask you before sending or opening.
+
+### Improved
+
+- An SVG smart object in a PSD opens as editable vector artwork when it is only moved, scaled, turned or flipped. It came in as pixels with a note that its contents could not be read.
+
+### Fixed
+
+- An SVG sized in inches, millimetres or points opens as shapes at its real size. A drawing 8.5 inches wide came in 8.5 pixels wide.
+
+### Known issues
+
+- Not checked for this version: macOS, Windows, Android, and drawing vector artwork on a graphics card.
+
 ## 2.17.1 · 2026-12-23
 
 A small fix release.

@@ -2,13 +2,13 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
-## The vector library's pin, and `.fpth` files · after _v2.17.1, no release (../setup/formvector.py new; ../setup/formvector_update.py new; ../setup/collect_licenses.py; app/routers/io.py DISK_KINDS; app/routers/mcp.py place_image; ../Dockerfile; ../.github/workflows/ci.yml, e2e.yml, formvector-update.yml new)
+## The vector library's pin, and `.fpth` files · _v2.18.0 (../setup/formvector.py new; ../setup/formvector_update.py new; ../setup/collect_licenses.py; app/routers/io.py DISK_KINDS; app/routers/mcp.py place_image; ../Dockerfile; ../.github/workflows/ci.yml, e2e.yml, formvector-update.yml new)
 
 - Kind: feature · logged 2026-12-26. `formvector.py` is FormPath's: it reads `frontend/formvector.json`, checks the archive's SHA-256 and unpacks it into `frontend/vendor/formvector`, which is not tracked; `FORMVECTOR_ARCHIVE` names a local archive instead. The npm scripts call it before they build, test or type check, so the Docker image needs python3 in its Node stage.
 - `collect_licenses.py --check` compares `licenses/formvector` with the hashes the pin records, so an update that forgets the notices fails.
 - `.fpth` is a kind the engine may read from a path the user opened, as `.svg` is. `place_image` with `smart_object` keeps an SVG as vector artwork.
 - No removed code.
-## Send To through formlink, and the drawing reader · unreleased (app/services/form_link.py, app/routers/form_link.py, app/services/drawing.py, app/services/vectorimport.py, app/data/vectorimport.json, formlink.json, ../setup/formlink.py new; app/main.py; app/routers/io.py drawing, drawing_install; app/routers/mcp.py link_apps, link_send, link_open, open_file; formvis_engine.py announce_port; oc_install, oc_install.bat; ../setup/freeze_backend, freeze_backend.bat; ../.gitignore)
+## Send To through formlink, and the drawing reader · _v2.18.0 (app/services/form_link.py, app/routers/form_link.py, app/services/drawing.py, app/services/vectorimport.py, app/data/vectorimport.json, formlink.json, ../setup/formlink.py new; app/main.py; app/routers/io.py drawing, drawing_install; app/routers/mcp.py link_apps, link_send, link_open, open_file; formvis_engine.py announce_port; oc_install, oc_install.bat; ../setup/freeze_backend, freeze_backend.bat; ../.gitignore)
 
 - Kind: feature · logged 2026-12-26. `setup/formlink.py` is formlink's own install script, unchanged; it unpacks the archive pinned in `formlink.json` into `vendor/`, which git ignores. Without it the engine starts, `/api/link/status` says what is missing and the window shows no Send To, so a plain install does not depend on the release.
 - Every `/api/link` route asks for the window key, reads included: `WindowKeyGuard` lets reads through, and a parcel is the person's work.
