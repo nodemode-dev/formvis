@@ -12,7 +12,7 @@ export const handTool: Tool = {
   cursor: () => (last ? 'grabbing' : 'grab'),
   down(ctx, p) { ctx.engine.stopFlick(); last = p.screen; trail = [{ t: performance.now(), x: p.screen.x, y: p.screen.y }]; },
   move(ctx, p) {
-    if (last) ctx.engine.pan(p.screen.x - last.x, p.screen.y - last.y);
+    if (last) ctx.engine.grabPan(p.screen.x - last.x, p.screen.y - last.y);
     last = p.screen;
     trail.push({ t: performance.now(), x: p.screen.x, y: p.screen.y });
     if (trail.length > 8) trail.shift();

@@ -1140,7 +1140,7 @@ export class Stage {
       // Pan by the midpoint's travel, turned into the view's frame as the wheel and the middle button do.
       const dx = q.mx - g.mx, dy = q.my - g.my, ra = (-v.rotation * Math.PI) / 180;
       g.mx = q.mx; g.my = q.my;
-      this.engine.pan((dx * Math.cos(ra) - dy * Math.sin(ra)) * (v.flipped ? -1 : 1), dx * Math.sin(ra) + dy * Math.cos(ra));
+      this.engine.grabPan((dx * Math.cos(ra) - dy * Math.sin(ra)) * (v.flipped ? -1 : 1), dx * Math.sin(ra) + dy * Math.cos(ra));
       // Zoom by the spread about the midpoint, which stays under the fingers.
       this.engine.zoomTo(g.z0 * (q.d / Math.max(1, g.d0)), Stage.unturn(q.mx, q.my, r.width, r.height, this.engine.current?.viewport.rotation ?? 0, Stage.parOf(this.engine), v.flipped));
       // Turn once the fingers have turned past 10 degrees.
@@ -1239,7 +1239,7 @@ export class Stage {
         if (this.panLast) {
           const p = this.pointer(e);
           if (this.zoomDrag) { this.engine.zoomTo(this.zoomDrag.z0 * Math.exp((this.zoomDrag.y - p.screen.y) * 0.01), this.zoomDrag.at); return; }
-          this.engine.pan(p.screen.x - this.panLast.x, p.screen.y - this.panLast.y);
+          this.engine.grabPan(p.screen.x - this.panLast.x, p.screen.y - this.panLast.y);
           this.panLast = p.screen;
           this.flickTrail.push({ t: performance.now(), x: p.screen.x, y: p.screen.y });
           if (this.flickTrail.length > 8) this.flickTrail.shift();

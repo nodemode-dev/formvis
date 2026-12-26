@@ -1902,17 +1902,40 @@ export class Engine {
     const m = (this.overscroll / 100) * size, edge = size - docPx - m, hi = Math.max(m, edge), lo = Math.min(m, edge);
     return (d > 0 ? Math.min(pan + d, Math.max(hi, pan)) : Math.max(pan + d, Math.min(lo, pan))) - pan;
   }
-  /** Preferences > Interface, Keep View on Canvas: the picture cannot be panned or zoomed away from the view. While it
-   *  fits it stays centred; larger, its edges stop `KEEP_MARGIN` screen pixels inside the visible part. Turned views
-   *  and documents with artboards are left free. */
+  /** Preferences > Interface, Keep View on Canvas: the picture cannot be panned or zoomed away from the view. Left to
+   *  itself it is centred while it fits; larger, its edges stop `KEEP_MARGIN` screen pixels inside the visible part.
+   *  Moved by hand (`grabPan`) it goes anywhere that leaves `KEEP_SHARE` of the visible part, or the whole of a smaller
+   *  picture, in view, and rests there until it is fitted again. Turned views and documents with artboards are left free. */
   keepOnCanvas = true;
   static readonly KEEP_MARGIN = 24;
+  static readonly KEEP_SHARE = 0.25;
+  /** The lowest and highest pan along each axis, by itself or by hand; null where the view is left free. */
+  private panRange(p: Project, byHand: boolean): { x: [number, number]; y: [number, number] } | null {
+    const v = p.viewport;
+    if (!this.keepOnCanvas || v.rotation || p.doc.layers.some((l) => l.artboard)) return null;
+    const m = Engine.KEEP_MARGIN, axis = (size: number, docPx: number): [number, number] => {
+      if (byHand) { const keep = Math.min(docPx, size * Engine.KEEP_SHARE); return [keep - docPx, size - keep]; }
+      if (docPx > size) return [size - docPx - m, m];
+      const mid = Math.round((size - docPx) / 2);
+      return [mid, mid];
+    };
+    return { x: axis(v.width - ViewLimits.insetRight, p.doc.width * v.zoom), y: axis(v.height, p.doc.height * v.zoom) };
+  }
   settleView(p: Project | null = this.current): void {
-    const v = p?.viewport;
-    if (!p || !v || !this.keepOnCanvas || v.rotation || p.doc.layers.some((l) => l.artboard)) return;
-    const m = Engine.KEEP_MARGIN, axis = (pan: number, size: number, docPx: number): number => (docPx <= size ? Math.round((size - docPx) / 2) : Math.min(m, Math.max(size - docPx - m, pan)));
-    v.panX = axis(v.panX, v.width - ViewLimits.insetRight, p.doc.width * v.zoom);
-    v.panY = axis(v.panY, v.height, p.doc.height * v.zoom);
+    const rest = p ? this.panRange(p, false) : null;
+    if (!p || !rest) return;
+    const v = p.viewport, room = (v.held && this.panRange(p, true)) || rest;
+    v.panX = Math.min(room.x[1], Math.max(room.x[0], v.panX));
+    v.panY = Math.min(room.y[1], Math.max(room.y[0], v.panY));
+    const within = (pan: number, r: [number, number]): boolean => pan > r[0] - 1 && pan < r[1] + 1;
+    if (v.held && within(v.panX, rest.x) && within(v.panY, rest.y)) v.held = false;
+  }
+  /** A drag that takes hold of the picture (Space, the Hand tool, the middle button, two fingers): it follows the hand. */
+  grabPan(dx: number, dy: number): void {
+    const v = this.current?.viewport;
+    if (!v || (!dx && !dy)) return;
+    v.held = true;
+    this.pan(dx, dy);
   }
   pan(dx: number, dy: number): void {
     const p = this.current, v = p?.viewport;
@@ -1928,16 +1951,21 @@ export class Engine {
   }
   /** The scroll room beyond the picture's edge on each side, in screen pixels, for a view `size` pixels long. */
   scrollRoom(size: number): number { return this.keepOnCanvas ? Engine.KEEP_MARGIN : (this.overscroll / 100) * size; }
-  /** Flick panning: the view coasts on at `vx`, `vy` (pixels per millisecond, in the drawing surfaces' space) and slows to a stop. */
+  /** Flick panning: the view coasts on at `vx`, `vy` (pixels per millisecond, in the drawing surfaces' space) and slows to
+   *  a stop. Keep View on Canvas holds the coasting to where the picture settles by itself, so a picture that fits stays
+   *  where the hand left it. */
   private flickFrame = 0;
   flick(vx: number, vy: number): void {
     cancelAnimationFrame(this.flickFrame);
     if (!this.toolPrefs.flick) return;
     let last = performance.now();
     const tick = (now: number): void => {
-      const dt = Math.min(50, now - last);
+      const dt = Math.min(50, Math.max(0, now - last));   // a frame's own time can lie before the release
       last = now;
-      this.pan(vx * dt, vy * dt);
+      const p = this.current, rest = p ? this.panRange(p, false) : null;
+      const coast = (d: number, pan: number, r: [number, number] | undefined): number => (!r ? d : d > 0 ? Math.max(0, Math.min(d, r[1] - pan)) : Math.min(0, Math.max(d, r[0] - pan)));
+      const dx = coast(vx * dt, p?.viewport.panX ?? 0, rest?.x), dy = coast(vy * dt, p?.viewport.panY ?? 0, rest?.y);
+      if (dx || dy) this.pan(dx, dy);
       const k = Math.exp(-dt / 325);
       vx *= k; vy *= k;
       this.flickFrame = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(tick) : 0;
