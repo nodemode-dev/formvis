@@ -51,7 +51,13 @@ Limits: AVIF, PDF, DPX, QOI, PNM, TGA and ICO carry no metadata; Include ICC Pro
 - **File > Automate:** Actions... (record and play steps), Batch... (an action over a folder), Create Droplet... (a small file to drop pictures on), Fit Image..., Contact Sheet II..., Crop and Straighten Photos, Photomerge..., Merge to HDR..., Lens Correction... and Conditional Mode Change.... Load Actions... reads `.atn` files.
 - **File > Scripts:** Delete All Empty Layers, Flatten All Layer Effects, Flatten All Masks (each one undoable step), Image Processor..., Script Events Manager..., Load Files into Stack... and Statistics....
 
+## Drawings (.cdr and .cmx)
+
+Open, Import Images, Place Embedded and dropping a file read `.cdr` and `.cmx` drawings (formvis does not write them). You choose the pages when there are several, and whether each comes in as a smart layer, as editable shape layers or as pixels. The first time, formvis offers to install the drawing reader.
+
 ## Sending to other apps
+
+File > Send To hands the document to another Form app on this computer; the layer menu's Send To hands over the active layer. That app asks before opening it. Work another app sends here waits in a notice with Open, Place as Layer and Decline (File > Work from Other Form Apps shows it again), and Send Back returns it. Work that comes back can replace the layer or document it left from, as one undo step.
 
 File > Send to NodeMode... and Send to ComfyUI... put the image, a layer, the selection or every layer in the other app ([[Manual-Generative-AI]]). File > Print... (Ctrl+P) prints.
 

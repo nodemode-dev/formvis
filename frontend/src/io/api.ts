@@ -25,6 +25,7 @@ export interface OpenedProject { session: string; name: string; manifest: Record
 /** The library's folder (1.58.8, L13): where it is, the default, whether it is fixed by the engine's environment, and
  *  the synced folders found on this computer with a Formvis folder suggested in each. */
 export interface LibraryFolder { folder: string; default: string; custom: boolean; fixed: boolean; synced: Array<{ label: string; base: string; suggested: string }> }
+export interface DrawingPage { svg: string; width: number; height: number; unit: string }
 export interface FilePart { name: string; blob: Blob }
 /** Sign-in for the user's own ComfyUI server; the secret is kept by the engine and only whether it is set comes back. */
 export interface ComfyAuth { mode: 'none' | 'basic' | 'bearer' | 'header'; user: string; header: string; hasSecret: boolean; store: 'system' | 'file' }
@@ -349,6 +350,8 @@ export const api = {
     return (await (await request('/comfyui/auth', { method: 'POST', body: form({ mode, user, header, ...(secret ? { secret } : {}), ...(forgetSecret ? { forget_secret: 'true' } : {}) }) })).json()) as ComfyAuth;
   },
 
+  /** The engine's /link routes (io/form-link.ts): File > Send To and what other Form apps sent here. */
+  async linkCall(path: string, init?: RequestInit): Promise<Response> { return request(`/link${path}`, init); },
   /** The engine's /comfyui/bridge routes (2.9.0); an error carries `detail.code` and `detail.detail` as `code` and `info`. */
   async bridgeCall(path: string, init?: RequestInit): Promise<Response> {
     if (!(await serviceReady())) throw new ApiError(NOT_RUNNING, 0);
@@ -776,6 +779,11 @@ export const api = {
   async imagePages(file: Blob, name: string): Promise<Array<{ index: number; width: number; height: number; mode: string }>> {
     return ((await (await request('/io/pages', { method: 'POST', body: form({}, [{ name, blob: file }], 'file') })).json()) as { pages: Array<{ index: number; width: number; height: number; mode: string }> }).pages;
   },
+  /** A .cdr or .cmx drawing's pages as SVG text; an ApiError of status 424 means the drawing reader is not installed. */
+  async drawingPages(file: Blob, name: string): Promise<{ pages: DrawingPage[]; warnings: string[]; fonts: string[] }> {
+    return (await (await request('/io/drawing', { method: 'POST', body: form({}, [{ name, blob: file }], 'file') })).json()) as { pages: DrawingPage[]; warnings: string[]; fonts: string[] };
+  },
+  async installDrawingReader(): Promise<void> { await request('/io/drawing/install', { method: 'POST' }); },
   async library(): Promise<LibraryItem[]> {
     return (await (await request('/projects')).json()) as LibraryItem[];
   },

@@ -3,7 +3,7 @@ import { el, setText } from '../dom';
 import { t } from '../i18n';
 
 export type SvgBring = 'pixels' | 'smart' | 'shapes';
-export interface SvgChoice { width: number; height: number; how: SvgBring }
+export interface SvgChoice { width: number; height: number; how: SvgBring; /** Pixels per inch, when the choice was made as one. */ resolution?: number }
 type SizeBy = 'width' | 'height' | 'percent' | 'ppi';
 
 const LIMIT_SIDE = 30000;

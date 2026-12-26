@@ -105,7 +105,7 @@ formvis hosts Form extensions (the Form Extension Contract, API 1): FormPortal i
 - **Engine:** a FastAPI service for decoding, colour, PSD and the local models on ONNX Runtime.
 - **Editor:** vanilla TypeScript and Vite, with a DOM-free document engine; a Tauri 2 shell starts the engine as a sidecar.
 - **Drawing:** WebGPU or WebGL2, falling back to the CPU per document.
-- **Size:** about 178,100 lines of TypeScript, 2,800 of CSS, 26,400 of Python and 6,900 of Rust (product code, tests excluded; `./formvis counts --check` verifies it).
+- **Size:** about 179,600 lines of TypeScript, 2,800 of CSS, 27,400 of Python and 6,900 of Rust (product code, tests excluded; `./formvis counts --check` verifies it).
 - **Tested:** unit, backend and browser suites, run with `./formvis test`.
 
 ## Download
