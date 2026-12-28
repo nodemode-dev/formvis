@@ -1,5 +1,6 @@
 .cv-scrim { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; background: var(--bg-scrim); }
 .cv-scrim[hidden] { display: none; }
+.cv-vector-editor { --kit-text-on-cta: var(--cta-text); position: fixed; inset: 0; z-index: var(--z-modal); pointer-events: auto; background: var(--surface-1); }
 #overlay-root > .cv-scrim.cv-scrim-through { pointer-events: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .cv-scrim.cv-scrim-through .cv-dialog { pointer-events: auto; }
 .cv-scrim.cv-scrim-side { justify-content: flex-end; padding-right: 16px; }
@@ -146,6 +147,8 @@
 .cv-list-row:hover { background: var(--bg-hover); color: var(--text-primary); }
 .cv-list-row.is-selected { background: var(--accent-color-dim); color: var(--text-primary); }
 .cv-list-meta { color: var(--text-muted); font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
+.cv-list[data-role="drawing-pages"] { align-content: start; }
+.cv-list[data-role="drawing-pages"][hidden] { display: none; }
 .cv-list-empty { padding: var(--space-4); color: var(--text-muted); font-size: var(--fs-11); text-align: center; }
 .cv-list-empty[hidden] { display: none; }
 .cv-palette-box { position: relative; height: calc(12 * var(--ctl) + 11 * 2px + 2 * var(--space-1) + 2px); }

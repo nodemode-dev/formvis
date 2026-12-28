@@ -379,5 +379,7 @@ export const zhCN: Record<string, string> = {
   'The applications menu entry could not be changed.': '无法更改应用程序菜单中的条目。',
   'Interface size': '界面大小',
   'Custom size (%)': '自定义大小 (%)',
+  'Cancel deletes these copies for good.': '点击“取消”会永久删除这些副本。',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': '无法打开此恢复副本，因此已将其保留。formvis 会在下次启动时重试。',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': '文字大小缩放界面上的文字。界面大小缩放整个窗口，范围为 50% 到 200%；视图菜单中的界面放大和缩小命令以 10% 为一步更改它。',
 };

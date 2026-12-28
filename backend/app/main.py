@@ -15,7 +15,7 @@ from app.core.local_guard import LocalGuard
 from app.core import window_key
 from app.routers import fal as _fal_router
 from app.routers import comfyui, generative, io, large, llm, mcp, ops, plugins, projects, system, nodemode, colour
-from app.services import claude_code as _claude_service, sessions, terminal as _terminal_service
+from app.services import claude_code as _claude_service, form_link as _link_service, sessions, terminal as _terminal_service
 
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
@@ -40,11 +40,13 @@ def _seal_plain_keys() -> None:
 async def lifespan(_: FastAPI):
     data = config.data_dir()
     runtime.start_logging(data)
+    runtime.allow_open_files()
     cli_key.issue(data)
     _seal_plain_keys()   # before serving, so no request sees a plain key and keyring settles its choice once, here
     asyncio.get_running_loop().run_in_executor(None, sessions.prune)
     _terminal_service.bind(asyncio.get_running_loop())
     yield
+    _link_service.gone()
     cli_key.revoke()
     _claude_service.stop(quiet=True)
     _terminal_service.close_all()
@@ -136,6 +138,8 @@ app.include_router(_agents_router.router)
 app.include_router(plugins.router)   # plugins (1.52.6); its prefix is its own
 from app.routers import extensions as _extensions  # noqa: E402  (Form Extension Contract API 1, 2.1.0)
 app.include_router(_extensions.router)
+from app.routers import form_link as _form_link  # noqa: E402  (File > Send To, the family's formlink)
+app.include_router(_form_link.router)
 app.include_router(large.router)   # pictures larger than formvis edits in one piece (1.52.7)
 from app.routers import native as _native  # noqa: E402  (the native renderer's status, DEV_PLAN 28.6)
 app.include_router(_native.router)
@@ -159,6 +163,8 @@ for _router in (_lg_jobs.router, _lg_models.router, _lg_krea2.router, _lg_klein.
 
 from app.core import window_origin as _window_origin  # noqa: E402  (the window's storage across launches, 2.11.2)
 app.include_router(_window_origin.router)
+from app.routers import recovery as _recovery  # noqa: E402
+app.include_router(_recovery.router)
 
 _dist = config.dist_dir()
 if _dist is not None:

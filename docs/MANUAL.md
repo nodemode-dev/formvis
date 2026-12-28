@@ -28,7 +28,8 @@ ask it questions.
   one step that Undo takes back (F12 in the desktop app). File > Close All and Close Others close every document, or
   every one but the current, asking about each one with unsaved changes; Apply to All answers for the rest.
 - The documents open when formvis closes reopen at the next start, saved or not, in their tab order (Preferences >
-  File Handling). With that off, only unsaved work is kept, and formvis asks to recover it after a crash.
+  File Handling). With that off, only unsaved work is kept, and formvis asks to recover it after a crash. A copy that
+  cannot be opened is named and kept for the next start; Edit > Purge > Working Files deletes such copies.
 - The engine: some features (library saves, HEIC and TIFF import, background removal, generative tools, sending to
   other apps, the assistant) need the formvis engine. If a message says it is offline, start it with `./formvis boot`.
 
@@ -119,8 +120,9 @@ ask it questions.
 - File > Scripts holds housekeeping scripts, each one undoable step: Delete All Empty Layers (pixel layers
   with nothing visible and empty groups; the Background and adjustment, fill, type, shape and smart object layers, and
   artboards, stay; it says how many went), Flatten All Layer Effects (every layer style drawn into its layer's pixels;
-  a type, shape or fill layer that has one is rasterized) and Flatten All Masks (every layer mask and vector mask
-  applied into the pixels and removed). Layers to Files and Artboards to Files are in the same menu.
+  a mask that is on goes into them too, so the picture looks the same, and a type, shape or fill layer that has a style
+  is rasterized) and Flatten All Masks (every layer mask and vector mask applied into the pixels and removed). Layers to
+  Files and Artboards to Files are in the same menu.
 - The Layer menu arranges layers: Arrange > Bring to Front and Send to Back (Shift+Ctrl+] and
   Shift+Ctrl+[) and Reverse, Group from Layers and Ungroup Layers, Hide Layers, Delete > Delete Hidden Layers, Merge
   Down, Merge Visible (hidden layers stay) and Flatten Image; Layer > New > Layer via Copy and Layer via Cut (Ctrl+J,
@@ -308,6 +310,11 @@ ask it questions.
   outlines after the first join. Merge Shape Components turns the result into plain outlines.
 - Layer > New > Artboard... makes an artboard of the name, size and background you give; Artboard from Group... makes
   a folder an artboard over what it holds; Frame from Layers puts each selected layer in a frame of its size.
+- A vector artwork layer holds a whole drawing that stays editable and sharp at any zoom, size and export scale.
+  Layer > New > Vector Layer... shows an empty artboard in the vector editor and Done makes the layer; Edit Vector
+  Artwork..., or a double-click on the layer's thumbnail, goes back to it, and the layer keeps its place, mask, style
+  and blend mode. Place Vector Artwork... brings in an SVG or a FormPath .fpth file, a layer for each artboard; Convert
+  Shape Layer to Vector Artwork and Rasterize Vector Artwork are in Layer > Vector Artwork.
 
 ## Adjustments, filters and looks
 
@@ -530,6 +537,30 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
   asks you first, and needs the window). They use the ComfyUI the window last used, so they take no address. The
   command bridge-run does the same from the command line or palette.
 
+## Other Form apps on this computer
+
+- File > Send To lists the Form apps on this computer that take the document: running ones first, then installed ones
+  marked Open First, which formvis opens for you. The same submenu in the Layers panel's right-click menu sends the
+  active layer. A document of plain shapes, a shape layer, or a smart layer made from an SVG goes as SVG to an app that
+  takes it; a document goes as a PSD with its layers; anything else goes as a PNG.
+- A vector artwork layer goes to FormPath as its whole drawing, and what FormPath sends back is vector artwork again,
+  still editable, in the layer it left. Artwork FormPath sends here comes in as an editable layer with Place as Layer.
+- Nothing leaves this computer, and the other app asks before it opens what you sent.
+- When another Form app sends something here, a notice says what and from where. Open makes a document of it, Place as
+  Layer puts it into the open document, and Decline deletes it unopened. Closing the notice leaves it waiting: File >
+  Work from Other Form Apps shows it again. Work that nobody opens is deleted after 30 days.
+- Send Back to (the app's name), in the File menu and the layer menu, returns what came from another app. Work coming
+  back to formvis offers Replace Layer or Replace Document, which puts it where it was sent out from as one undo step.
+  The layer keeps its name, mask, effects, opacity and blend mode. The way back is kept until formvis closes.
+
+## Drawings (.cdr and .cmx)
+
+- File > Open Project, Import Images, Place Embedded and dropping a file read .cdr and .cmx drawings. formvis does not
+  write them. A drawing with several pages asks which to bring in; each page comes in on its own, as a smart layer that
+  stays sharp when scaled, as editable shape layers, or as pixels at the pixels per inch you choose.
+- The first time, formvis offers to install the drawing reader, a separate small program. Some newer or damaged files
+  cannot be read, and formvis says so.
+
 ## NodeMode
 
 - File > Send to NodeMode sends the image, a layer, the selection with its mask, or every layer to NodeMode. Set
@@ -704,7 +735,7 @@ pack in ComfyUI, and need no key and cost nothing: they run on your own ComfyUI.
 - Outside agents (Claude Code, Codex, Cursor, Antigravity, Grok): ask them in plain language to edit what is open in formvis. In the
   formvis folder, `./formvis agents install` sets all five up for your account (the MCP server and the editing skill; Grok's
   entry goes in `~/.grok/config.toml`); inside the formvis repository they are already set up, Grok through the repository's `.mcp.json`. formvis starts itself when an agent asks, opens a window if
-  none is open, and asks you in the window before the agent changes anything (see Agents below). They get 143 tools, from opening, saving and exporting files
+  none is open, and asks you in the window before the agent changes anything (see Agents below). They get 146 tools, from opening, saving and exporting files
   to layers, text, selections, filters, the video timeline and generative fill, which uses the models on this computer
   first.
 - Either way, every change is an undoable step, anything that costs money asks you first, your keys are never shown,

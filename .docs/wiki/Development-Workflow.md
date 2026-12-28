@@ -8,7 +8,7 @@ How changes to formvis are made, checked and merged. The branch model, tags and 
 - **No comments in code.** New code explains itself in the HASHOUT log, not inline (the Kotlin shell carries none beyond its bridge methods). Older TypeScript and Python files still carry comments; leave them unless the edit touches them.
 - **Surgical edits.** Change one region at a time, by hand, against the file as it is now. No codemods, no scripted rewrites, no patches applied wholesale.
 - **Versions with dots.** `v2.16.1`, everywhere: tags, the CHANGELOG, file names. The version sites are listed on [[Releasing]].
-- **Commits.** Conventional Commits (`feat`, `fix`, `docs`, `chore`, `refactor`), with the version in the summary where there is one, by `nodemode-ai <mackin@nodemode.ai>`. The last commit of a release series is `chore(release): X.Y.Z`.
+- **Commits.** Conventional Commits (`feat`, `fix`, `docs`, `chore`, `refactor`), with the version in the summary where there is one. nodemode-ai's own work is committed as `nodemode-ai <mackin@nodemode.ai>`. A contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email; nobody re-authors, re-signs, squashes or rebases another person's commits. The last commit of a release series is `chore(release): X.Y.Z`.
 - **Text.** No emoji anywhere and no em dash in markdown; CI checks both.
 - **Agent references.** After changing the MCP tools in `backend/app/routers/mcp.py` or the commands in the window, run `./formvis agents sync` so the skills' generated references and `agents/manifest.json` follow the code; the engine tests run `--check`.
 - **UI changes** pass the throttled browser procedure on [[Verification]] before they are called done.

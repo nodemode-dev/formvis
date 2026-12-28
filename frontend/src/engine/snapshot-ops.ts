@@ -34,6 +34,8 @@ export interface SnapshotHost {
   settle(): void;
   room(extra: number, what: string): boolean;
   edit(name: string, fn: (p: Project) => boolean | void): boolean;
+  /** Frames, keyframes and paths taken from `prior`'s canvas to the one `p` holds now, when they differ. */
+  carryBetween(p: Project, prior: Doc): void;
   focus(p: Project, id: ID | null): void;
   emit(what: 'history'): void;
 }
@@ -128,7 +130,9 @@ export function revertToSnapshot(host: SnapshotHost, id: ID): void {
   const p = host.current, snap = p ? host.store.lists.get(p)?.find((x) => x.id === id) : undefined;
   if (!p || !snap) return;
   host.edit(`Revert to ${snap.name}`, (q) => {
+    const prior = q.doc;
     q.doc = copyDoc(snap.state.doc);
+    host.carryBetween(q, prior);
     q.selection = snap.state.selection;
     host.focus(q, snap.state.activeId && q.doc.layers.some((l) => l.id === snap.state.activeId) ? snap.state.activeId : null);
   });

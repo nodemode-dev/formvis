@@ -1,5 +1,7 @@
 /** Indonesian, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const id: Record<string, string> = {
+  'Replace project?': 'Ganti proyek?', '{file} already exists in {folder}.': '{file} sudah ada di {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Salinan pemulihan dan kuas yang diimpor dari sesi sebelumnya tidak dapat dijangkau kali ini, karena program lain memakai alamat tempat formvis menyimpannya. Tidak ada yang hilang: tutup program itu lalu jalankan formvis lagi.',
   'Working': 'Memproses',
   'GPU': 'GPU',
   'CPU': 'CPU',

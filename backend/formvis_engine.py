@@ -259,6 +259,9 @@ def announce_port(server, data) -> None:
             (data / PORT_NAME).write_text(json.dumps({"pid": os.getpid(), "port": port}), encoding="utf-8")
         except (OSError, IndexError):
             return
+        from app.services import form_link
+
+        form_link.present(port)
 
     threading.Thread(target=run, name="formvis-port-file", daemon=True).start()
 

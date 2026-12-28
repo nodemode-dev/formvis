@@ -1,6 +1,7 @@
 import type { Engine } from '../engine';
 import type { EngineJob, Layer } from '../engine/types';
 import { api } from '../io/api';
+import { delivery } from '../io/deliver';
 import type { AgentBridge } from '../automation/agent-bridge';
 import type { Commands } from '../ui/commands';
 import { addFormat } from './formats';
@@ -216,9 +217,7 @@ export class PluginHost {
     try {
       const img = (flat.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, flat.width, flat.height);
       const bytes = await encode({ width: img.width, height: img.height, data: img.data });
-      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/octet-stream' })), link = document.createElement('a');
-      link.href = url; link.download = `${pr.name.replace(/\.[^.]*$/, '')}.${ext}`; link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await delivery.file(new Blob([new Uint8Array(bytes)], { type: 'application/octet-stream' }), `${pr.name.replace(/\.[^.]*$/, '')}.${ext}`, ext);
     } catch (err) { this.note(`Export As ${label}: ${err instanceof Error ? err.message : String(err)}`, 'error'); }
   }
 

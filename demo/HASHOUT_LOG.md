@@ -2,6 +2,10 @@
 
 Living log for the offline browser demo. Entries are anchored by file and symbol.
 
+## The demos leave the vector library out · _v2.18.0 (demo/src/shim/vector-library.ts new; vite.demo.config.ts; demos/design, demos/retouch configs)
+
+- Kind: build · logged 2026-12-26. The demos are one script each with no chunks, so the window's on-demand vector library would add about 1.4 MB to every page. The shim says the editor is in the app. The committed bundles were not rebuilt here.
+
 ## Home's three demo cards draw and open from file:// · after 2.7.0, unreleased (demo/src/media.ts loadPack, installPacks; demo/src/pages.ts; demo/src/main.ts; demo/assets/demo.js)
 
 - Kind: fix · logged 2026-11-20 · WAVE10 item 1. The window's Home screen asked for `demo/demos/{paint/tray-night,retouch/golden-portrait,design/bokeh}.jpg`, which the build never wrote (three "Failed to load resource" errors), and a card would have fetched `media.json`, which `file://` refuses.

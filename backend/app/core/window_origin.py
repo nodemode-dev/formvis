@@ -2,9 +2,10 @@
 
 The window is served by the engine at http://127.0.0.1:<port>, and the web view keeps localStorage and IndexedDB per
 origin, port included. The engine therefore listens on the port it used last time when that port is free, so the
-window keeps one origin and everything the page saved. When the port is taken the origin changes; for that case the
-page's localStorage is also kept on disk (window-storage.json in the data folder) and written back into a new origin
-by a script placed first in the page's head, before anything reads it."""
+window keeps one origin and everything the page saved. When the port is taken the origin changes for that launch; for
+that case the page's localStorage is also kept on disk (window-storage.json in the data folder) and written back into
+the other origin by a script placed first in the page's head, before anything reads it, and the recovery copies the
+page makes there are kept by the engine (routers/recovery.py), where the next launch finds them."""
 import json
 import os
 import socket
@@ -20,6 +21,8 @@ STORE_NAME = "window-storage.json"
 STAMP_KEY = "formvis.storageStamp"
 STORE_LIMIT = 8 * 1024 * 1024
 HOST = "127.0.0.1"
+#: away: this launch could not have the window's own port, so what the web view keeps for that origin is out of reach.
+STATE = {"away": False}
 
 router = APIRouter(prefix="/api/window", tags=["window"])
 
@@ -36,34 +39,43 @@ def _bind(port: int) -> socket.socket:
     return sock
 
 
-def last_port(data: Path) -> int | None:
+def kept_ports(data: Path) -> dict[str, int]:
+    """`port`, the window's own, and `spare`, the one used while another program holds it."""
     try:
-        port = json.loads((data / PORT_NAME).read_text(encoding="utf-8")).get("port")
-    except (OSError, ValueError, AttributeError):
+        kept = json.loads((data / PORT_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {name: kept[name] for name in ("port", "spare") if isinstance(kept, dict) and isinstance(kept.get(name), int) and 1024 <= kept[name] <= 65535}
+
+
+def _bind_if_free(port: int | None) -> socket.socket | None:
+    try:
+        return _bind(port) if port else None
+    except OSError:
         return None
-    return port if isinstance(port, int) and 1024 <= port <= 65535 else None
 
 
 def listen(data: Path, fixed: int) -> socket.socket:
-    """A socket bound on 127.0.0.1: `fixed` when it is set (--port, FORMVIS_PORT), else the port of the last launch when
-    it is free, else any free port, which is then kept for the next launch."""
+    """A socket bound on 127.0.0.1: `fixed` when it is set (--port, FORMVIS_PORT), else the window's own port. While
+    another program holds that one, the spare or any free port serves this launch only: the window's own stays kept, so
+    the next launch finds the origin again with what the web view stored there."""
+    STATE["away"] = False
     if fixed:
         return _bind(fixed)
-    wanted = last_port(data)
-    sock = None
-    if wanted is not None:
-        try:
-            sock = _bind(wanted)
-        except OSError:
-            sock = None
+    ports = kept_ports(data)
+    sock = _bind_if_free(ports.get("port"))
+    away = sock is None and "port" in ports
+    if away:
+        sock = _bind_if_free(ports.get("spare"))
     if sock is None:
         sock = _bind(0)
-    port = sock.getsockname()[1]
-    if port != wanted:
+    now = {**ports, "spare" if away else "port": sock.getsockname()[1]}
+    if now != ports:
         try:
-            _write(data / PORT_NAME, json.dumps({"port": port}))
+            _write(data / PORT_NAME, json.dumps(now))
         except OSError:
             pass
+    STATE["away"] = away
     return sock
 
 

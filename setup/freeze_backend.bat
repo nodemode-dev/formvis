@@ -9,7 +9,8 @@ if defined FORMVIS_TARGET ( set "TRIPLE=%FORMVIS_TARGET%" ) else ( for /f "token
 if not defined TRIPLE ( echo [formvis] rustc not found, install Rust or set FORMVIS_TARGET & exit /b 1 )
 if not exist frontend\dist\index.html call setup\build_frontend.bat
 cd backend
-set ML=--additional-hooks-dir "%ROOT%\setup\pyi_hooks"
+python "%ROOT%\setup\formlink.py" || ( echo [formvis] formlink, which File, Send To needs, could not be installed, see the line above & exit /b 1 )
+set ML=--additional-hooks-dir "%ROOT%\setup\pyi_hooks" --paths "%ROOT%\backend\vendor" --hidden-import formlink --hidden-import formlink.fastapi_routes
 if "%FORMVIS_FREEZE_ML%"=="1" set ML=%ML% --collect-all rembg --hidden-import onnxruntime --hidden-import rembg
 if "%FORMVIS_HEIF%"=="0" (
   set ML=%ML% --exclude-module pillow_heif

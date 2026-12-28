@@ -2,6 +2,7 @@ import type { Engine, ID } from '../../engine';
 import { clearFreeze, dabField, fieldFromSettings, fieldIsZero, fieldToSettings, freezeAt, freezePolygon, invertFreeze, liquifyImage, makeField, meshFromJson, meshToJson, paintFreeze, pushField, pushLeftField, rateScale, resetField, resizeField, smoothField, type LiquifyField, type LiquifyTool } from '../../engine/liquify';
 import { FACE_SLIDERS, faceField, noFaceChange, type Face, type FaceSettings, type FaceSlider } from '../../engine/face-liquify';
 import { findFaces } from '../../io/local-gen';
+import { delivery } from '../../io/deliver';
 import { needModel } from '../model-install';
 import { Dialog } from '../dialogs';
 import { el, setText } from '../dom';
@@ -151,12 +152,9 @@ export class LiquifyDialog extends Dialog {
   /** Alt held while dragging: Push Left pushes right instead (36.4). */
   private altDown = false;
 
-  /** Save Mesh (36.4): the field as a JSON file through a one-shot link. */
+  /** Save Mesh (36.4): the field as a JSON file. */
   private saveMesh(): void {
-    if (!this.liq) return;
-    const url = URL.createObjectURL(new Blob([meshToJson(this.liq)], { type: 'application/json' })), a = document.createElement('a');
-    a.href = url; a.download = 'liquify-mesh.json'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (this.liq) void delivery.file(new Blob([meshToJson(this.liq)], { type: 'application/json' }), 'liquify-mesh.json');
   }
 
   /** Load Mesh (36.4): a saved field for a layer of the same size, applied to the preview. */

@@ -107,7 +107,7 @@ import { isOraFile, readOraFile, writeOra } from './io/ora';
 import { withAiLabel } from './io/ai-label';
 import { withGenerationText } from './io/png-text';
 import { pathsToAi } from './io/ai-paths';
-import { svgSource, svgToShapes } from './io/svg-layers';
+import { svgSource, svgToShapes, type SvgLayers } from './io/svg-layers';
 import { metaForEngine, withXmp } from './io/xmp';
 import { FileInfoDialog } from './ui/panels/file-info-dialog';
 import { PrintDialog } from './ui/panels/print-dialog';
@@ -135,6 +135,7 @@ import { commitPendingCrop, cropPending, startPerspectiveCrop } from './extensio
 import { HostLink } from './host';
 import { api, onServiceChange, serviceDown, serviceReady, type Capabilities, type CmykPsd, type OpenedProject } from './io/api';
 import { PROJECT_FILTER, baseName, checkForUpdate, chooseOpenPaths, chooseSavePath, confirmExit, desktopEntryStatus, dialogWatch, fileDialogReport, folderOf, hasPanels, installUpdate, isDiskPath, listenShell, setDesktopEntry } from './io/disk';
+import { delivery } from './io/deliver';
 import { flushWindowStorage } from './io/window-storage';
 import { findToRemove, installModel, localDepth, localDepth16, localDepthValues, localInpaint, modelReady, onMissingModel, skyMask, skyReady, warmLama } from './io/local-gen';
 import { needModel, offerModel, offerRecommended } from './ui/model-install';
@@ -198,6 +199,8 @@ import { InfoPanel } from './ui/info';
 import { NoteDialog } from './ui/panels/note-dialog';
 import { ModeDialog } from './ui/app-dialogs';
 import { SendDialog } from './ui/panels/send-to';
+import { FormLink, type How as LinkHow } from './ui/form-link';
+import { labelExport } from './automation/pack-tools';
 import { RunWorkflowDialog } from './ui/panels/comfyui-run';
 import { BridgeRunDialog } from './ui/panels/bridge-run';
 import { bridgeHandshake, tf } from './io/bridge';
@@ -235,7 +238,8 @@ import { FolderPlugins } from './plugins/modules';
 import { PluginsDialog } from './ui/panels/plugins-dialog';
 import { LargePictureDialog } from './ui/panels/large-picture';
 import { TiffPagesDialog } from './ui/panels/tiff-pages';
-import { SvgImportDialog } from './ui/panels/svg-import';
+import { SvgImportDialog, type SvgChoice } from './ui/panels/svg-import';
+import { DRAWING_ACCEPT, DrawingPagesDialog, isDrawing } from './ui/panels/drawing-pages';
 import { ExrPartsDialog } from './ui/panels/exr-parts';
 import { OpenAsDialog } from './ui/panels/open-as';
 import { PackageDialog, type PackageChoice } from './ui/panels/package-dialog';
@@ -306,6 +310,8 @@ import { ViewTiles, type ArrangeLayout } from './ui/view-tiles';
 import { FloatViews } from './ui/float-views';
 import { TaskBar } from './ui/task-bar';
 import { toast } from './ui/toast';
+import { VectorArtwork, isVectorProject, svgContent } from './ui/vector-art';
+import { isArtwork } from './engine/vector-art';
 import { chooseKys } from './ui/kys-import';
 
 /** Each tab's own group, where Reset Panels returns it. */
@@ -782,7 +788,9 @@ export function startApp(): void {
   /** Hands a file over (save panel in the desktop app, a download in the browser); false when nothing was written. */
   async function deliver(blob: Blob, name: string, folder = ''): Promise<void> { await deliverFile(blob, name, folder); }
 
-  async function deliverFile(blob: Blob, name: string, folder = ''): Promise<boolean> {
+  delivery.file = (blob, name, kind = '') => deliverFile(blob, name, '', kind).catch((err: unknown) => { toast(message(err), 'error'); return false; });
+
+  async function deliverFile(blob: Blob, name: string, folder = '', kind = ''): Promise<boolean> {
     const lower = loadPrefs().lowerExtension;
     name = name.replace(/\.([A-Za-z0-9]+)$/, (_m, x: string) => `.${lower ? x.toLowerCase() : x.toUpperCase()}`);
     if (folder && caps?.desktop) {
@@ -797,16 +805,16 @@ export function startApp(): void {
       try { path = await chooseSavePath('Export', last ? `${last}/${name}` : name, ext ? [{ name: ext.toUpperCase(), extensions: [ext] }] : []); } catch { panel = false; }
       if (panel) {
         if (!path) return false;
-        try { const written = await api.writePath(path, blob); noteOutput(written); if (isDiskPath(path)) store('formvis.exportFolder', folderOf(path)); toast(`Saved ${written}`); fireEvent('export'); return true; } catch (err) { toast(message(err), 'error'); return false; }
+        try { const written = await api.writePath(path, blob, kind); noteOutput(written); if (isDiskPath(path)) store('formvis.exportFolder', folderOf(path)); toast(`Saved ${written}`); fireEvent('export'); return true; } catch (err) { toast(message(err), 'error'); return false; }
       }
     }
     if (caps?.desktop && onAndroid()) {
       // Android (contract C5): the engine writes the file into its own folder, then the system's save panel puts it where the person picks.
-      const written = await api.exportFile(blob, name), kept = await androidSave(written, name, blob.type.split(';')[0]);
+      const written = await api.exportFile(blob, name, '', kind), kept = await androidSave(written, name, blob.type.split(';')[0]);
       if (!kept) return false;
       toast(`Saved ${kept}`); fireEvent('export'); return true;
     }
-    if (caps?.desktop) { const written = await api.exportFile(blob, name); noteOutput(written); toast(`Saved to ${written}`); fireEvent('export'); return true; }
+    if (caps?.desktop) { const written = await api.exportFile(blob, name, '', kind); noteOutput(written); toast(`Saved to ${written}`); fireEvent('export'); return true; }
     const pick = (window as unknown as { showSaveFilePicker?: (o: object) => Promise<{ name: string; createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }> }).showSaveFilePicker;
     if (pick && !folder && !navigator.webdriver && window.isSecureContext && window === window.top) {
       // Chromium browsers ask where the file goes and open in the folder the last export used (the id keys that memory); Cancel writes nothing, and a browser without the picker downloads.
@@ -881,7 +889,7 @@ export function startApp(): void {
       try {
         if (/\.(fvd|fmv|formvis|sny|sonny|canvasor|comp|zip)$/i.test(path)) {
           await engine.task(async () => { await openOpened(await api.openPath(path), null); });
-        } else others.push(await api.readPath(path));
+        } else others.push(await api.readPath(path, decodeExtensions()));
         noteRecent(path);
       } catch (err) {
         if (/no file at/i.test(message(err))) keepRecent(recent.filter((n) => n !== path));
@@ -894,7 +902,7 @@ export function startApp(): void {
   /** File > Open in the desktop app (1.87.0): the system's open panel for any project or picture formvis reads. */
   async function openFromPanel(): Promise<boolean> {
     let paths: string[];
-    try { paths = await chooseOpenPaths('Open', [{ name: 'Projects and pictures', extensions: [...PROJECT_ACCEPT.split(','), ...IMAGE_ACCEPT.split(','), ...decodeExtensions(), ...PRESET_ACCEPT.split(',')].filter((x) => x.startsWith('.')).map((x) => x.slice(1)) }]); } catch { return false; }
+    try { paths = await chooseOpenPaths('Open', [{ name: 'Projects and pictures', extensions: [...PROJECT_ACCEPT.split(','), '.fpth', ...IMAGE_ACCEPT.split(','), ...DRAWING_ACCEPT.split(','), ...decodeExtensions(), ...PRESET_ACCEPT.split(',')].filter((x) => x.startsWith('.')).map((x) => x.slice(1)) }]); } catch { return false; }
     if (paths.length) await openPaths(paths);
     return true;
   }
@@ -1071,7 +1079,9 @@ export function startApp(): void {
     syncGpu();
   })();
 
-  async function openFiles(files: File[], interactive = false): Promise<void> {
+  /** Opens project files as documents; resolves with why each file that failed did (the person was told in a notice). */
+  async function openFiles(files: File[], interactive = false): Promise<string[]> {
+    const failed: string[] = [];
     await engine.task(async () => {
       for (const f of files) {
         try {
@@ -1127,9 +1137,10 @@ export function startApp(): void {
               if (layered.notes.length) toast(layered.notes.join(' '), 'info');
             } else await openOpened(await api.importProject([f]), null);
           }
-        } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); }
+        } catch (err) { failed.push(message(err)); toast(`${f.name}: ${message(err)}`, 'error'); }
       }
     });
+    return failed;
   }
 
   async function openFolder(files: File[], paths: string[]): Promise<void> {
@@ -1187,6 +1198,13 @@ export function startApp(): void {
 
   /** `how` 'layers' (the default) adds pictures to the open document; 'documents' (File > Open, Ctrl-drop) opens each as its own document. Preset files go to their libraries either way. */
   async function importFiles(files: File[], at?: Pt, how: 'layers' | 'documents' = 'layers'): Promise<void> {
+    for (const d of files.filter(isDrawing)) {
+      try {
+        for (const page of await drawingPages.bring(d)) { svgAnswers.set(page.file, page.choice); await importFiles([page.file], at, how); }
+      } catch (err) { toast(`${d.name}: ${message(err)}`, 'error'); }
+    }
+    files = files.filter((f) => !isDrawing(f));
+    if (!files.length) return;
     files = await Promise.all(files.map(nameRawByContent));
     const layeredTiffs = new Set<File>();
     if (how === 'documents') for (const f of files) {
@@ -1196,10 +1214,12 @@ export function startApp(): void {
     }
     const projects = files.filter((f) => isProjectFile(f) || layeredTiffs.has(f));
     const images = files.filter((f) => !isProjectFile(f) && !layeredTiffs.has(f) && isImageFile(f));
-    const presets = files.filter((f) => !isProjectFile(f) && !isImageFile(f) && presetKindOf(f.name));
-    const skipped = files.length - projects.length - images.length - presets.length;
+    const drawings = files.filter(isVectorProject);
+    const presets = files.filter((f) => !isProjectFile(f) && !isImageFile(f) && !isVectorProject(f) && presetKindOf(f.name));
+    const skipped = files.length - projects.length - images.length - presets.length - drawings.length;
     if (projects.length) await openFiles(projects, true);
     if (presets.length) await dialogs.presetManager.loadPresetFiles(presets);
+    if (drawings.length) await engine.task(async () => { for (const f of drawings) try { await vectorArt.placeFile(f, at ?? null, how === 'documents'); } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); } });
     const fresh = how === 'documents', noDoc = (): boolean => fresh || !engine.current;
     if (fresh && images.length > 1) { for (const f of images) await importFiles([f], at, how); }
     else if (images.length) {
@@ -1338,11 +1358,12 @@ export function startApp(): void {
           }
           if (/\.svgz?$/i.test(f.name)) {
             const text = await svgSource(f).catch(() => null), whole = new Blob([text ?? '']);
-            const asked = await svgImport.show(f.name, text === null ? null : await svgSize(whole), text === null ? null : await svgInches(whole));
+            const answered = svgAnswers.get(f), asked = answered ?? await svgImport.show(f.name, text === null ? null : await svgSize(whole), text === null ? null : await svgInches(whole));
             if (!asked) continue;
-            if (asked.how === 'shapes') { await openSvgLayers(text); continue; }
+            if (asked.how === 'shapes') { await openSvgLayers(text, answered ? stripExt(f.name) : undefined); continue; }
             try {
               const img = await rasteriseSvg(f, f.name, asked.width, asked.height);
+              if (asked.resolution) img.resolution = asked.resolution;
               if (asked.how === 'smart' && text !== null) img.svg = { name: f.name.replace(/\.svgz$/i, '.svg'), mime: 'image/svg+xml', data: new TextEncoder().encode(text) };
               decoded.push(img);
             } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); }
@@ -1398,20 +1419,19 @@ export function startApp(): void {
   }
 
   async function saveWork(saveAs: boolean): Promise<boolean> {
-    const ok = await saveCore(saveAs);
-    if (ok) fireEvent('save');
-    if (ok && hostLink.embedded) await postHostSave();
-    if (ok && !saveAs && engine.current?.doc.assetsOnSave) await generateAssets(true).catch((err) => { toast(`The project was saved, but its image assets were not written. ${message(err)}`, 'error'); });
+    const p = engine.current, ok = await saveCore(saveAs);
+    if (ok) fireEvent('save', p);
+    if (ok && hostLink.embedded) await postHostSave(p);
+    if (ok && !saveAs && p?.doc.assetsOnSave) await generateAssets(true, false, p).catch((err) => { toast(`The project was saved, but its image assets were not written. ${message(err)}`, 'error'); });
     return ok;
   }
 
   /** Image Assets (36.14): the zip of every layer named like hero.png; `quiet` (on save) says nothing when none are named. */
-  async function generateAssets(quiet: boolean, toFolder = false): Promise<void> {
-    const p = engine.current;
+  async function generateAssets(quiet: boolean, toFolder = false, p = engine.current): Promise<void> {
     if (!p) return;
     const into = toFolder ? await pickOutFolder() : null;
     if (toFolder && !into) { toast('Choosing a folder needs a browser that can write to one; Generate Image Assets downloads a zip instead.', 'info'); }
-    const files = await assetFiles(engine, !!caps);
+    const files = await assetFiles(engine, !!caps, undefined, p);
     if (!files.length) { if (!quiet) toast('No layer names hold an asset name such as hero.png.', 'info'); return; }
     if (into) { await writeFolder(into, files); toast(`Wrote ${files.length} image asset${files.length === 1 ? '' : 's'} into ${into.name}.`, 'info'); return; }
     if (caps?.desktop && !toFolder) {
@@ -1494,6 +1514,16 @@ export function startApp(): void {
     });
   }
 
+  /** A path from the save panel with the project ending. The panel asks before it replaces the file it was given, but it
+   *  never saw the name with an ending added here, so that is asked now; null when the file there is to stay. */
+  async function projectPath(path: string): Promise<string | null> {
+    if (/\.fvd$/i.test(path)) return path;
+    const full = `${path}.fvd`, [there] = await api.stat([full]);
+    if (!there?.exists) return full;
+    const text = t('{file} already exists in {folder}.').replace('{file}', () => baseName(full)).replace('{folder}', () => folderOf(full));
+    return (await confirmAction(t('Replace project?'), text, 'Replace', true)) ? full : null;
+  }
+
   /** The desktop app's Save and Save As (1.87.0): true when saved, false when cancelled or failed, null when the save
    *  panel is not available (the library prompt is used instead). */
   async function saveToDisk(p: NonNullable<typeof engine.current>, saveAs: boolean): Promise<boolean | null> {
@@ -1502,8 +1532,8 @@ export function startApp(): void {
       const folder = p.filePath ? folderOf(p.filePath) : (await api.libraryFolder())?.folder ?? '';
       const file = `${stripExt(p.name).replace(/[/\\:*?"<>|]/g, '-') || 'Untitled'}.fvd`;
       try { path = await chooseSavePath(saveAs ? 'Save As' : 'Save', folder ? `${folder}/${file}` : file, [PROJECT_FILTER]); } catch { return null; }
+      if (path) path = await projectPath(path);
       if (!path) return false;
-      if (!/\.fvd$/i.test(path)) path = `${path}.fvd`;
     }
     const target = path;
     return saveTask(p, async () => {
@@ -1540,9 +1570,10 @@ export function startApp(): void {
       const file = `${name.replace(/[/\\:*?"<>|]/g, '-') || 'Untitled'}.fvd`;
       let path: string | null | undefined;
       try { path = await chooseSavePath('Save a Copy', folder ? `${folder}/${file}` : file, [PROJECT_FILTER]); } catch { path = undefined; }
+      if (path) path = await projectPath(path);
       if (path === null) return;
       if (path) {
-        const target = /\.fvd$/i.test(path) ? path : `${path}.fvd`;
+        const target = path;
         await engine.task(async () => {
           try {
             const { manifest, files } = await serialize(doc, layers ? p.activeId : doc.layers[0]?.id ?? null, engine.pathsOf(p), layers ? engine.timelineFor(p) : null);
@@ -1698,11 +1729,12 @@ export function startApp(): void {
         const alone = io.layerId ? engine.renderLayerAlone(io.layerId) : null;
         const base = alone ? await toBlob(alone, 'image/png') : await engine.exportBlob('image/png');
         if (!base) return;
+        const drawn = alone ? null : (() => { const at = exportLayout(p.doc.width, p.doc.height, s); return engine.flattenedAt(at.dw, at.dh); })();   // vector artwork drawn at the size of the file
         // By Scale, Fit Within or a Frame (1.51.8): a frame's margins are transparent, or white in JPEG.
         const bmp = await createImageBitmap(base), L = exportLayout(bmp.width, bmp.height, s), z = { w: L.w, h: L.h }, c = createSurface(z.w, z.h), x = ctxOf(c);
         if (s.format === 'jpg' || s.matte || (s.canvas && s.canvasFill)) { x.fillStyle = (s.matte ?? (s.canvas ? s.canvasFill : undefined)) === 'black' ? '#000000' : '#ffffff'; x.fillRect(0, 0, z.w, z.h); }
         x.imageSmoothingQuality = 'high';
-        x.drawImage(bmp, L.dx, L.dy, L.dw, L.dh);
+        if (drawn) x.drawImage(drawn as CanvasImageSource, L.dx, L.dy); else x.drawImage(bmp, L.dx, L.dy, L.dw, L.dh);
         bmp.close();
         const inks = await cmykTarget(s);
         if (inks && (s.format === 'jpg' || s.format === 'tiff')) {
@@ -2940,9 +2972,14 @@ export function startApp(): void {
         }
         if (was) engine.switchTo(was);
         const r = await api.largeAssemble(source, first.width, first.height, places, parts);
-        const a = document.createElement('a');
-        a.href = r.url; a.download = r.file;
-        a.click();
+        if (hasPanels()) {
+          const last = stored('formvis.exportFolder'), path = await chooseSavePath('Export', last ? `${last}/${r.file}` : r.file, [{ name: 'PNG', extensions: ['png'] }]);
+          if (path) noteOutput(await api.largeSaveTo(r.file, path));
+        } else {
+          const a = document.createElement('a');
+          a.href = r.url; a.download = r.file;
+          a.click();
+        }
         toast(`Assembled ${mine.length} tiles into ${r.file} (${first.width.toLocaleString()} by ${first.height.toLocaleString()}); it is also in formvis's data folder, under exports.`, 'info');
       } catch (err) { if (was) engine.switchTo(was); toast(message(err), 'error'); }
     });
@@ -3195,15 +3232,14 @@ export function startApp(): void {
   }
 
   /** What Save posts to the parent page: the project as manifest and files, or the flat picture when a layer is tiled. */
-  async function postHostSave(): Promise<void> {
-    const p = engine.current;
+  async function postHostSave(p: typeof engine.current): Promise<void> {
     if (!p) return;
     try {
       if (p.doc.layers.some((l) => l.tiled)) throw new Error('tiled');
       const { manifest, files } = await serialize(p.doc, p.activeId, engine.pathsOf(p), engine.timelineFor(p));
       hostLink.save({ name: p.name, width: p.doc.width, height: p.doc.height, manifest, files });
     } catch {
-      const blob = await engine.exportBlob('image/png');
+      const blob = await engine.exportBlob('image/png', undefined, p);
       if (!blob) return;
       const dataUrl = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
       hostLink.save({ name: p.name, width: p.doc.width, height: p.doc.height, dataUrl });
@@ -3216,16 +3252,21 @@ export function startApp(): void {
     if (saving.size) await savesDone(id);
     const p = engine.projects.find((x) => x.id === id);
     if (!p) return true;
-    if (p.modified) {
-      // As the target's Unsaved Changes: Save closes only once the save succeeds; Cancel keeps the document open.
-      const choice = answer ?? await askSaveChanges(p.name);
-      if (choice === 'cancel') return false;
-      if (choice === 'save') {
+    for (let given = answer, discard = false; ;) {
+      // As the target's Unsaved Changes: Save closes only once the save succeeds; Cancel keeps the document open. Editing
+      // goes on while a save runs, so what was changed meanwhile is asked about again.
+      while (p.modified && !discard) {
+        const choice = given ?? await askSaveChanges(p.name);
+        given = null;
+        if (choice === 'cancel') return false;
+        if (choice === 'discard') { discard = true; break; }
         if (engine.current !== p) engine.switchTo(p.id);
-        if (!(await save(false))) return false;
+        if (engine.current !== p || !(await save(false))) return false;
       }
+      await rememberClosed(p);
+      if (discard || !p.modified) break;
+      if (closedTabs[closedTabs.length - 1]?.id === id) closedTabs.pop();
     }
-    await rememberClosed(p);
     engine.closeProject(id);
     if (!engine.projects.includes(p)) return true;
     if (closedTabs[closedTabs.length - 1]?.id === id) closedTabs.pop();
@@ -3358,8 +3399,8 @@ export function startApp(): void {
   const replaceInput = el<HTMLInputElement>(`<input type="file" accept="${IMAGE_ACCEPT}" data-role="replace-contents" hidden>`);
   document.body.appendChild(replaceInput);
   /** One file picked through a fresh input, for links in browsers without file handles; null when cancelled. */
-  const pickOnce = (): Promise<File | null> => new Promise((resolve) => {
-    const i = el<HTMLInputElement>(`<input type="file" accept="${IMAGE_ACCEPT}" data-role="link-file" hidden>`);
+  const pickOnce = (more = ''): Promise<File | null> => new Promise((resolve) => {
+    const i = el<HTMLInputElement>(`<input type="file" accept="${IMAGE_ACCEPT}${more}" data-role="link-file" hidden>`);
     const done = (f: File | null): void => { resolve(f); i.remove(); };
     i.addEventListener('change', () => done(i.files?.[0] ?? null), { once: true });
     i.addEventListener('cancel', () => done(null), { once: true });
@@ -3411,9 +3452,9 @@ export function startApp(): void {
     document.body.appendChild(i);
     i.click();
   });
-  const openSvgLayers = async (svgText: string | null): Promise<void> => {
+  const openSvgLayers = async (svgText: string | null, named = 'SVG'): Promise<void> => {
     try {
-      let text = svgText, name = 'SVG';
+      let text = svgText, name = named;
       if (text === null) {
         const file = await pickSvg();
         if (!file) return;
@@ -3423,6 +3464,11 @@ export function startApp(): void {
       const parsed = svgToShapes(text);
       if (!parsed.shapes.length && !parsed.texts.length && !parsed.pictures.length) { toast(`No shapes or text found; ${parsed.skipped} elements skipped.`, 'error'); return; }
       if (!engine.newDocument(parsed.width, parsed.height, name, 'transparent')) return;
+      await addSvgLayers(parsed);
+    } catch (err) { toast(message(err), 'error'); }
+  };
+  /** The shapes, type and drawn pictures of a read SVG, added to the document in view, and a notice of what came in. */
+  const addSvgLayers = async (parsed: SvgLayers): Promise<void> => {
       const n = parsed.shapes.length ? engine.addShapeLayers(parsed.shapes, true) : 0;
       // Text as point type (34.4d), each its own step; the Type tool's own settings are put back afterwards.
       const kept = engine.textSettings;
@@ -3439,7 +3485,6 @@ export function startApp(): void {
         } catch { parsed.skipped++; }
       }
       toast(`${n} shape layers, ${parsed.texts.length} type layers${drawn ? `, ${drawn} pixel layers` : ''}; ${parsed.skipped} elements skipped.`);
-    } catch (err) { toast(message(err), 'error'); }
   };
   const linkError = (err: unknown): void => { toast(message(err), 'error'); };
   replaceInput.addEventListener('change', () => {
@@ -3475,8 +3520,10 @@ export function startApp(): void {
       list: () => catalogue.listCommands().map((c) => ({ id: c.id, label: c.label })),
     });
   }
-  function fireEvent(e: ScriptEvent): void {
+  /** Runs what Script Events ties to `e`; with `of`, the document it is about, only while that one is on show, as scripts and actions work on the active document. */
+  function fireEvent(e: ScriptEvent, of: typeof engine.current = null): void {
     void scriptEvents.fire(e, async (b) => {
+      if (of && engine.current !== of) return 'another document was on show';
       if (b.script !== undefined) {
         const r = await runScriptSource(b.script);
         if (!r.ok) throw new Error(r.error ?? 'The script failed.');
@@ -3685,6 +3732,24 @@ export function startApp(): void {
   };
   dialogs.neural.onSuperZoom = (factor) => { commands.run(factor === 4 ? 'upscale-4x' : 'upscale-2x'); };
   const sendNodeMode = new SendDialog(engine, (t) => toast(t));
+  const linkMenus = new Set<() => void>();
+  const formLink = new FormLink({
+    engine, commands, artwork: () => vectorArt,
+    flatPng: async () => {
+      const flat = engine.flattened();
+      if (!flat) throw new Error('This document is too large to send as one picture.');
+      return labelExport(engine, await toBlob(flat, 'image/png'), 'image/png');
+    },
+    layeredPsd: async () => {
+      const p = engine.current, flat = engine.flattened();
+      if (!p || !flat) throw new Error('This document is too large to send with its layers.');
+      return new Blob([(await writePsdFile(p.doc, flat, false, engine.pathsOf(p), loadExportPrefs().maximizePsd)).bytes], { type: 'image/vnd.adobe.photoshop' });
+    },
+    openFiles: (files) => importFiles(files, undefined, 'documents'),
+    openSvg: (text, name) => openSvgLayers(text, name),
+    addSvg: (parsed) => addSvgLayers(parsed),
+    onApps: () => { for (const f of linkMenus) f(); },
+  });
   const sendComfyUI = new SendDialog(engine, (t) => toast(t), 'comfyui');
   const runWorkflow = new RunWorkflowDialog(engine, (t) => toast(t));
   const bridgeRun = new BridgeRunDialog(engine, (t) => toast(t));
@@ -3708,7 +3773,7 @@ export function startApp(): void {
     ask: (title, text) => agentConfirm.ask(title, text), note: (t) => toast(t, 'info'), consent: (id, tool, client, seconds) => outsideAgents.arrive(id, tool, client, seconds),
     allow: () => { savePrefs({ ...loadPrefs(), agentsAllowed: true }); window.dispatchEvent(new CustomEvent('formvis:agents', { detail: true })); },
     // 1.53.3: what agents reach through the app, the same paths as its menus.
-    openFile: (f) => openFiles([f]),
+    openFile: async (f) => (await openFiles([f]))[0] ?? null,
     renderVideo: (c, step) => renderVideoBlob(c, step),   // 1.59.7, DEV_PLAN 25.5: timeline_render
     projectBlob: async () => { const p = engine.current; if (!p) return null; engine.settle(); const { manifest, files } = await serialize(p.doc, p.activeId, engine.pathsOf(p), engine.timelineFor(p)); return api.package(manifest, files); },
     applyFilter: (kind, settings) => {
@@ -3861,6 +3926,27 @@ export function startApp(): void {
   const largePicture = new LargePictureDialog(engine);
   const tiffPages = new TiffPagesDialog(engine);
   const svgImport = new SvgImportDialog();
+  const pickVector =(): Promise<File | null> => new Promise((resolve) => {
+    const i = el<HTMLInputElement>('<input type="file" accept=".svg,.svgz,.fpth,image/svg+xml" data-role="vector-artwork-file" hidden>');
+    const done = (f: File | null): void => { resolve(f); i.remove(); };
+    i.addEventListener('change', () => done(i.files?.[0] ?? null), { once: true });
+    i.addEventListener('cancel', () => done(null), { once: true });
+    document.body.appendChild(i);
+    i.click();
+  });
+  const vectorArt = new VectorArtwork(engine);
+  const placeSvgArtwork = async (svg: string, a: Record<string, unknown>): Promise<boolean> => {
+    const n = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null), d = engine.current?.doc;
+    if (!d) return false;
+    const size = (await svgSize(new Blob([svg]))) ?? { width: 1024, height: 1024 }, fit = Math.min(1, d.width / size.width, d.height / size.height);
+    const w = Math.max(1, n(a.width) ?? (n(a.height) !== null ? (n(a.height) as number) * size.width / size.height : size.width * fit)), h = Math.max(1, n(a.height) ?? w * size.height / size.width);
+    try {
+      return !!(await vectorArt.place(svgContent(svg, String(a.name ?? 'Artwork')), typeof a.name === 'string' && a.name.trim() ? a.name.trim().slice(0, 255) : vectorArt.name('Vector Layer'), { x: n(a.x) ?? Math.round((d.width - w) / 2), y: n(a.y) ?? Math.round((d.height - h) / 2), w, h }, 'New Vector Layer'));
+    } catch (err) { toast(message(err), 'error'); return false; }
+  };
+  /** `run` after the drawings of the document's vector artwork are ready, at once when there is none to wait for. */
+  const withArtwork = (run: () => void): void | Promise<void> => (engine.current?.doc.layers.some((l) => isArtwork(l)) ? vectorArt.ready().then(run) : run());
+  const drawingPages = new DrawingPagesDialog(), svgAnswers = new WeakMap<File, SvgChoice>();
   engine.svgDraw = async (svg, w, h) => {
     try {
       const img = await rasteriseSvg(new Blob([svg.data.slice()], { type: svg.mime }), svg.name, w, h), r = new Raster(img.width, img.height);
@@ -4054,7 +4140,7 @@ export function startApp(): void {
     { id: 'recent-heading', label: 'Open Recent', enabled: () => false, run: () => undefined },
     ...Array.from({ length: 40 }, (_, i) => ({ id: `recent-${i}`, label: () => (i < recent.length ? `${i + 1}. ${isDiskPath(recent[i]) ? baseName(recent[i]) : recent[i]}` : ''), enabled: () => i < recent.length, run: () => { const n = recent[i]; if (n) void openLibrary(n); } })),
     { id: 'clear-recent', label: 'Clear Recent', enabled: () => recent.length > 0, run: () => keepRecent([]) },
-    { id: 'import', label: 'Import Images...', keys: ['Shift+Mod+O'], run: () => { imageInput.accept = [IMAGE_ACCEPT, ...decodeExtensions()].join(','); imageInput.click(); } },
+    { id: 'import', label: 'Import Images...', keys: ['Shift+Mod+O'], run: () => { imageInput.accept = [IMAGE_ACCEPT, DRAWING_ACCEPT, ...decodeExtensions()].join(','); imageInput.click(); } },
     { id: 'import-folder', label: 'Import Images from Folder...', run: () => folderInput.click() },
     { id: 'import-notes', label: 'Import Notes...', enabled: has, run: () => { void importNotes(); } },
     { id: 'open-as', label: 'Open As...', params: { format: { type: 'string', description: 'The format to read the file as, by extension (png, jpg, tif, tga, dpx, cin, wbmp, dds, exr, psd); leave out to choose in the dialog.' } }, run: (a) => openAs.show(typeof a?.format === 'string' ? a.format.toLowerCase() : undefined) },
@@ -4670,6 +4756,17 @@ export function startApp(): void {
         return undefined;
       },
     },
+    { id: 'link-send', label: 'Send to a Form App', enabled: has, params: {
+      app: { type: 'string', required: true, description: 'The app\'s id, for example formdesign or formpath; link-inbox and the Send To menu name those found on this computer.' },
+      what: { type: 'string', enum: ['document', 'layer'], description: 'The whole document or the active layer; document when left out.' },
+    }, run: (a) => formLink.send(String(a?.app ?? ''), a?.what === 'layer' ? 'layer' : 'document') },
+    { id: 'link-none', label: 'No Form App Takes This', enabled: () => false, run: () => undefined },
+    { id: 'link-send-back', label: () => formLink.returnLabel(), enabled: () => formLink.canReturn(), run: () => formLink.fromMenu(() => formLink.sendBack()) },
+    { id: 'link-inbox', label: 'Work from Other Form Apps', run: async () => (await formLink.showWaiting()).map((p) => ({ id: p.id, from: p.from, kind: p.kind, title: p.title, returned: p.returned, files: p.files.map((f) => f.name) })) },
+    { id: 'link-open', label: 'Open Work from a Form App', params: {
+      id: { type: 'string', required: true, description: 'The waiting work\'s id, from link-inbox.' },
+      how: { type: 'string', enum: ['open', 'layer', 'replace', 'decline'], description: 'open as a document, layer to place it in the open document, replace what it was sent back for, or decline to delete it unopened; open when left out.' },
+    }, run: (a) => formLink.answer(String(a?.id ?? ''), (['open', 'layer', 'replace', 'decline'] as LinkHow[]).find((h) => h === a?.how) ?? 'open') },
     { id: 'send-host', label: 'Send to NodeMode Canvas', enabled: () => has() && hostLink.embedded, run: () => void sendToHost() },
     // Standalone (1.50.8): the engine sends to the NodeMode at the address in Preferences > Plugins.
     { id: 'send-nodemode', label: 'Send to NodeMode...', enabled: has, run: () => sendNodeMode.show() },
@@ -5200,7 +5297,8 @@ export function startApp(): void {
     { id: 'rasterize-type', label: 'Rasterize Type', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => !!engine.current?.layer(id)?.text), run: () => engine.rasterizeLayers('type') },
     { id: 'rasterize-shape', label: 'Rasterize Shape', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => { const l = engine.current?.layer(id); return !!(l?.vector || l?.shape); }), run: () => engine.rasterizeLayers('shape') },
     { id: 'rasterize-fill', label: 'Rasterize Fill Content', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => !!engine.current?.layer(id)?.fillContent), run: () => engine.rasterizeLayers('fill') },
-    { id: 'rasterize-smart', label: 'Rasterize Smart Object', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => !!engine.current?.layer(id)?.smart), run: () => engine.rasterizeLayers('smart') },
+    { id: 'rasterize-smart', label: 'Rasterize Smart Object', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => !!engine.current?.layer(id)?.smart), run: () => withArtwork(() => engine.rasterizeLayers('smart')) },
+    { id: 'rasterize-artwork', label: 'Rasterize Vector Artwork', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => isArtwork(engine.current?.layer(id))), run: () => withArtwork(() => engine.rasterizeLayers('artwork')) },
     { id: 'mask-all-objects', label: 'Mask All Objects', enabled: () => !!layer(), run: () => void maskAllObjects() },
     { id: 'reselect', label: 'Reselect', enabled: () => engine.canReselect, run: () => engine.reselect() },
     { id: 'grow', label: 'Grow', enabled: selected, run: () => engine.growSelection(true) },
@@ -5297,7 +5395,7 @@ export function startApp(): void {
         if (!engine.copyLayersToProject(ids, target.id, x === undefined && y === undefined ? false : { dx: x ?? 0, dy: y ?? 0 })) toast('The layers could not be copied.', 'error');
       } },
     { id: 'select-linked', label: 'Select Linked Layers', enabled: () => { const p = engine.current; return !!p && [...p.selectedIds].some((id) => { const k = p.layer(id)?.link; return !!k && p.doc.layers.some((l) => l.id !== id && l.link === k); }); }, run: () => engine.selectLinkedLayers() },
-    { id: 'rasterize-all', label: 'Rasterize All Layers', enabled: () => !!engine.current?.doc.layers.some((l) => l.smart || l.text || l.vector || l.shape || l.fillContent), run: () => engine.rasterizeLayers('all') },
+    { id: 'rasterize-all', label: 'Rasterize All Layers', enabled: () => !!engine.current?.doc.layers.some((l) => l.smart || l.text || l.vector || l.shape || l.fillContent), run: () => withArtwork(() => engine.rasterizeLayers('all')) },
     { id: 'blend-next', label: 'Next Blend Mode', keys: ['Shift+='], enabled: pixel, run: () => engine.cycleBlend(true) },
     { id: 'blend-prev', label: 'Previous Blend Mode', keys: ['Shift+-'], enabled: pixel, run: () => engine.cycleBlend(false) },
     { id: 'select-all', label: 'All', keys: ['Mod+A'], enabled: has, run: () => engine.selectAll() },
@@ -5893,7 +5991,7 @@ export function startApp(): void {
     { id: 'layer-comp-previous', label: 'Previous Layer Comp', enabled: () => !!engine.current?.doc.comps?.length, run: () => engine.nextLayerComp(-1) },
     { id: 'edit-text', label: 'Edit Type...', enabled: () => engine.liveText(engine.current?.activeLayer), run: () => { const id = engine.current?.activeId; if (id) dialogs.text.showEdit(id); } },
     { id: 'convert-smart', label: 'Convert to Smart Object', enabled: () => { const l = engine.current?.activeLayer; return !!l && ((engine.current?.selectedIds.size ?? 0) > 1 || (l.isGroup ? !!engine.current?.doc.layers.some((x) => x.parentId === l.id) : !l.adjustment && !l.smart && !!l.raster)); }, run: () => { engine.convertToSmartObject(); } },
-    { id: 'rasterize', label: 'Rasterize Layer', enabled: () => { const l = engine.current?.activeLayer; return !!l && (!!l.smart || !!l.vector || !!l.shape || !!l.fillContent || liveText(l)); }, run: () => engine.rasterizeLayer() },
+    { id: 'rasterize', label: 'Rasterize Layer', enabled: () => { const l = engine.current?.activeLayer; return !!l && (!!l.smart || !!l.vector || !!l.shape || !!l.fillContent || liveText(l)); }, run: () => withArtwork(() => engine.rasterizeLayer()) },
     { id: 'smart-filters', label: 'Smart Filters...', enabled: () => !!engine.current?.activeLayer?.smart, run: () => dialogs.smartFilters.show() },
     { id: 'smart-warp-reset', label: 'Reset Warp', enabled: () => !!engine.current?.activeLayer?.smart?.deform, run: () => { engine.resetSmartDeform(); } },
     { id: 'filter-convert-smart', label: 'Convert for Smart Filters', enabled: () => commands.enabled(commands.get('convert-smart') as Command), run: () => commands.run('convert-smart') },
@@ -5915,9 +6013,28 @@ export function startApp(): void {
     { id: 'smart-convert-to-linked', label: 'Convert to Linked...', enabled: () => { const s = engine.current?.activeLayer?.smart; return !!s && !s.link; }, run: () => { void (async () => { try { await convertToLinked(engine); } catch (err) { linkError(err); } })(); } },
     { id: 'smart-filters-disable', label: () => (engine.smartFiltersOff ? 'Enable Smart Filters' : 'Disable Smart Filters'), enabled: () => !!engine.current?.activeLayer?.smart?.filters.length, run: () => engine.toggleSmartFilters() },
     { id: 'smart-filters-clear', label: 'Clear Smart Filters', enabled: () => !!engine.current?.activeLayer?.smart?.filters.length, run: () => engine.clearSmartFilters() },
-    { id: 'edit-contents', label: 'Edit Contents', enabled: () => !!engine.current?.activeLayer?.smart, run: () => engine.editContents() },
+    { id: 'edit-contents', label: 'Edit Contents', enabled: () => !!engine.current?.activeLayer?.smart, run: () => (isArtwork(engine.current?.activeLayer) ? vectorArt.editLayer() : engine.editContents()) },
+    {
+      id: 'new-vector-layer', label: 'Vector Layer...', icon: 'vectorArt', enabled: has,
+      params: {
+        svg: { type: 'string', description: 'SVG text for the artwork; the layer is made at once and the editor stays closed. Left out, an empty artboard opens in the editor.' },
+        name: { type: 'string', description: 'The layer\'s name; Vector Layer and a number when left out.' },
+        x: { type: 'number', description: 'Left edge in document pixels; centered when left out.' },
+        y: { type: 'number', description: 'Top edge in document pixels; centered when left out.' },
+        width: { type: 'number', min: 1, description: 'Width in document pixels; the height follows the artwork when only this is given.' },
+        height: { type: 'number', min: 1, description: 'Height in document pixels.' },
+      },
+      run: (a) => (typeof a?.svg === 'string' && a.svg.trim() ? placeSvgArtwork(a.svg, a) : vectorArt.create()),
+    },
+    {
+      id: 'edit-vector-artwork', label: 'Edit Vector Artwork...', icon: 'vectorArt', enabled: () => isArtwork(engine.current?.activeLayer),
+      params: { svg: { type: 'string', description: 'SVG text that takes the place of the artwork, keeping the layer\'s place, mask and style. Left out, the artwork opens in the editor.' } },
+      run: (a) => (typeof a?.svg === 'string' && a.svg.trim() ? vectorArt.replace(engine.current?.activeId ?? '', a.svg) : vectorArt.editLayer()),
+    },
+    { id: 'convert-shape-artwork', label: 'Convert Shape Layer to Vector Artwork', enabled: () => [...(engine.current?.selectedIds ?? [])].some((id) => { const l = engine.current?.layer(id); return !!(l?.vector || l?.shape); }), run: () => vectorArt.convertShapes() },
+    { id: 'place-vector-artwork', label: 'Place Vector Artwork...', enabled: has, run: () => { void (async () => { const f = await pickVector(); if (!f) return; const was = layersOf(); await engine.task(async () => { try { await vectorArt.placeFile(f); } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); } }); enterPlacedTransform(was); })(); } },
     { id: 'replace-contents', label: 'Replace Contents...', enabled: () => !!engine.current?.activeLayer?.smart, run: () => replaceInput.click() },
-    { id: 'place-embedded', label: 'Place Embedded...', enabled: has, run: () => { void (async () => { const f = await pickOnce(); if (!f) return; const was = layersOf(); await engine.task(() => placeEmbedded(engine, f)); enterPlacedTransform(was); })(); } },
+    { id: 'place-embedded', label: 'Place Embedded...', enabled: has, run: () => { void (async () => { const f = await pickOnce(`,${DRAWING_ACCEPT}`); if (!f) return; if (isDrawing(f)) { await importFiles([f]); return; } const was = layersOf(); await engine.task(() => placeEmbedded(engine, f)); enterPlacedTransform(was); })(); } },
     { id: 'place-linked', label: 'Place Linked...', enabled: has, run: () => { void (async () => { try { const got = await pickLinkSource(pickOnce); if (got) await engine.task(() => placeLinked(engine, got.id, got.source)); } catch (err) { linkError(err); } })(); } },
     { id: 'update-linked', label: 'Update Modified Content', enabled: () => !!engine.current?.doc.layers.some((l) => l.smart?.link), run: () => { void engine.task(async () => { try { const r = await updateLinked(engine); toast(r.missing.length ? `Could not reach ${r.missing.join(', ')}. Use Relink to File.` : r.updated ? `Updated ${r.updated} linked smart object${r.updated === 1 ? '' : 's'}.` : 'Linked contents are up to date.', r.missing.length ? 'error' : undefined); } catch (err) { linkError(err); } }); } },
     { id: 'relink', label: 'Relink to File...', enabled: () => !!engine.current?.activeLayer?.smart?.link, run: () => { void (async () => { try { await relink(engine, pickOnce); } catch (err) { linkError(err); } })(); } },
@@ -6244,10 +6361,10 @@ export function startApp(): void {
   const filterGroup = (group: LibGroup, core: string[]): string[] => [...core, ...libInGroup(group).map((f) => `filter-${f.id}`)].sort((a, b) => filterName(a).localeCompare(filterName(b)));
   const drawnFirst = ['filter-flame', 'filter-pictureFrame', 'filter-tree'];
   const menus: MenuDef[] = [
-    { label: 'File', items: () => ['new', 'new-from-clipboard', 'open', 'open-as', 'import', 'import-folder', 'import-notes', 'import-video', 'create-video-timeline', 'place-embedded', 'place-linked', 'place-3d', 'open-svg-layers', ...(recent.length ? [{ label: 'Open Recent', items: [...recent.slice(0, loadPrefs().recentFileCount).map((_, i) => `recent-${i}`), '-', 'clear-recent'] }] : []), '-', 'save', 'save-as', 'save-as-history', 'save-copy', 'revert', 'earlier-states', 'download-project', 'package', '-',
+    { label: 'File', items: () => ['new', 'new-from-clipboard', 'open', 'open-as', 'import', 'import-folder', 'import-notes', 'import-video', 'create-video-timeline', 'place-embedded', 'place-linked', 'place-vector-artwork', 'place-3d', 'open-svg-layers', ...(recent.length ? [{ label: 'Open Recent', items: [...recent.slice(0, loadPrefs().recentFileCount).map((_, i) => `recent-${i}`), '-', 'clear-recent'] }] : []), '-', 'save', 'save-as', 'save-as-history', 'save-copy', 'revert', 'earlier-states', 'download-project', 'package', '-',
       { label: 'Export', items: ['quick-export', 'export-as', 'export-preferences', 'save-for-web', '-', 'export-png', 'export-jpg', 'export-webp', 'export-avif', 'export-tiff', 'export-tiff-layers', 'export-hdr', 'export-exr', 'export-exr-half', 'export-exr-piz', 'export-exr-none', 'export-pfm', 'export-pdf', 'export-gif', 'export-mp4', 'render-video', '-', 'export-psd', 'export-psb', 'export-ora', 'export-paths-ai', 'assemble-tiles', '-', 'export-layers', 'export-layer-comps', 'export-selection-mask', 'generate-image-assets', 'generate-image-assets-folder', 'image-asset-variants', 'image-assets-on-save', 'export-luts', 'export-artboards-files', 'export-data-sets', 'export-artboards'] },
       { label: 'Automate', items: ['actions', 'action-stop', 'insert-conditional', 'insert-action-step', 'action-options', '-', 'load-actions', 'export-actions-atn', '-', 'batch', 'create-droplet', '-', 'lens-correction-batch', 'fit-image', 'conditional-mode-change', 'contact-sheet', 'crop-straighten-photos', 'photomerge', 'merge-hdr'] },
-      { label: 'Scripts', items: ['script-delete-empty-layers', 'script-flatten-effects', 'script-flatten-masks', '-', 'script-browse', 'image-processor', 'script-events', 'load-files-stack', 'stack-statistics', '-', 'export-layers', 'export-artboards-files'] }, 'file-info', ...(hostLink.embedded ? ['send-host'] : ['send-nodemode']), 'send-comfyui', 'comfyui-run', '-', 'print', 'print-one-copy', '-', 'close-tab', 'reopen-closed-tab', 'close-all', 'close-others', 'close-tabs-right', 'pin-tab', '-', 'exit'] },
+      { label: 'Scripts', items: ['script-delete-empty-layers', 'script-flatten-effects', 'script-flatten-masks', '-', 'script-browse', 'image-processor', 'script-events', 'load-files-stack', 'stack-statistics', '-', 'export-layers', 'export-artboards-files'] }, 'file-info', ...formLink.menu('document'), 'link-send-back', 'link-inbox', ...(hostLink.embedded ? ['send-host'] : ['send-nodemode']), 'send-comfyui', 'comfyui-run', '-', 'print', 'print-one-copy', '-', 'close-tab', 'reopen-closed-tab', 'close-all', 'close-others', 'close-tabs-right', 'pin-tab', '-', 'exit'] },
     { label: 'Edit', items: ['undo', 'redo', 'toggle-last-state', 'peek-original', 'compare-split', 'cancel-job', { label: 'Snapshot', items: ['new-snapshot', 'new-snapshot-merged', 'new-snapshot-layer'] }, '-', 'fade', 'compare-documents', '-', 'cut', 'copy', 'copy-merged', 'paste', { label: 'Paste Special', items: ['paste-in-place', 'paste-into', 'paste-outside'] }, 'clear', '-', 'search', 'pick-screen-colour', 'cycle-tool-mode', '-',
       { label: 'Purge', items: ['purge-clipboard', 'purge-undo', 'purge-histories', 'purge-video-cache', 'clean-working-files', 'free-helper-models', 'purge-all'] }, { label: 'History Log', items: ['save-history-log', 'clear-history-log'] }, 'apply-edit', 'cancel-edit', 'reset-tool', 'reset-all-tools', '-',
       { label: 'Fill', items: ['fill-dialog', 'fill-fg', 'fill-bg', 'fill-fg-keep', 'fill-bg-keep', 'fill-history'] }, 'stroke-dialog', 'content-fill-workspace', 'content-fill', 'generative-fill', 'generate-image', 'remove-wires', { label: 'Clone Source', items: ['clone-source-slot', 'clone-source-set', 'clone-source-overlay', 'clone-source-reset'] }, '-', 'auto-align-layers', 'auto-blend-layers', 'match-edges-below', '-',
@@ -6258,7 +6375,7 @@ export function startApp(): void {
       { label: 'Mode', items: ['mode-bitmap', 'mode-grayscale', 'mode-grayscale-from', 'mode-duotone', 'mode-indexed', 'mode-multichannel', 'color-table', 'mode-rgb', 'mode-cmyk', 'mode-lab', 'mode-convert', '-', 'split-channels', 'merge-channels', '-', 'depth-8', 'depth-16', 'depth-32'] }, '-',
       'image-size', 'canvas-size', { label: 'Pixel Aspect Ratio', items: ['par-square', 'par-d1-ntsc', 'par-d1-pal', 'par-d1-ntsc-wide', 'par-d1-pal-wide', 'par-anamorphic', 'par-hdv', 'par-dvcpro-hd', '-', 'par-custom'] }, { label: 'Image Rotation', items: ['rotate-180', 'rotate-90-cw', 'rotate-90-ccw', 'rotate-arbitrary', '-', 'flip-canvas-h', 'flip-canvas-v'] }, '-', 'image-crop', 'perspective-crop', 'trim', 'reveal-all', 'trap', '-', 'frequency-separation', 'duplicate-image', '-', { label: 'Variables', items: ['variables-define', 'data-sets-import', 'data-set-apply'] }, '-', 'generative-expand', { label: 'Upscale', items: ['upscale-2x', 'upscale-4x'] }, '-', { label: 'Analysis', items: ['measure-scale', 'measure-ruler', 'measure-color-sampler', { label: 'Color Samplers', items: ['sampler-add', 'sampler-move', 'sampler-delete', 'sampler-clear'] }, 'measure-count', { label: 'Count Groups', items: ['count-new-group', 'count-set-group'] }, 'measure-record', 'measure-record-features', 'measure-data-points', 'measure-scale-marker', 'measure-log'] }] },
     { label: 'Layer', items: [
-      { label: 'New', items: ['new-layer-dialog', 'new-type-layer', 'new-shape-layer', 'new-dodge-burn-layer', 'layer-from-background', 'background-from-layer', 'new-folder-dialog', 'group-from-layers', '-', 'new-artboard-dialog', 'artboard-from-group', 'artboard-from-layers-dialog', 'frame-from-layers', '-', 'duplicate', 'layer-via-cut', '-', 'new-relight-layer', 'new-filter-layer', 'set-filter-layer'] }, 'artboard-options', '-',
+      { label: 'New', items: ['new-layer-dialog', 'new-type-layer', 'new-shape-layer', 'new-vector-layer', 'new-dodge-burn-layer', 'layer-from-background', 'background-from-layer', 'new-folder-dialog', 'group-from-layers', '-', 'new-artboard-dialog', 'artboard-from-group', 'artboard-from-layers-dialog', 'frame-from-layers', '-', 'duplicate', 'layer-via-cut', '-', 'new-relight-layer', 'new-filter-layer', 'set-filter-layer'] }, 'artboard-options', '-',
       { label: 'New Fill Layer', items: ['new-fill-solid', 'new-fill-gradient', 'new-fill-pattern'] }, 'new-fill-adjustment', { label: 'Video Layers', items: ['video-layer-from-file', 'video-layer-blank', '-', 'video-insert-blank-frame', 'video-duplicate-frame', 'video-delete-frame', '-', 'video-restore-frame', 'video-reload-frame', 'video-restore-all', 'video-show-altered', 'video-replace-footage', 'video-interpret-footage', 'video-rasterize'] },{ label: 'New Adjustment Layer', items: ADJUSTMENT_KINDS.map((k) => `new-adj-${k}`) }, 'edit-relight', 'layer-content-options', 'color-match', { label: 'New Film Layer', items: ['film-leak', 'film-frame'] }, { label: 'Film Pack', items: ['film-apply-look', 'new-adj-filmLook', 'new-adj-chromaticShift', '-', 'film-copy-points', 'film-paste-points'] }, { label: 'EU AI Label', items: ['ai-label-add', 'ai-label-remove', 'ai-label-info'] }, '-',
       'duplicate-dialog', 'copy-layers', 'paste-layers', 'copy-layers-to-document', { label: 'Delete', items: ['delete-layer', 'delete-hidden'] }, 'rename', 'layer-quick-export-png', 'layer-export-as', '-',
       { label: 'Layer Style', items: ['style-blending', 'style-bevel', 'style-stroke', 'style-inner-shadow', 'style-inner-glow', 'style-satin', 'style-color-overlay', 'style-gradient-overlay', 'style-pattern-overlay', 'style-outer-glow', 'style-drop-shadow', '-',
@@ -6266,7 +6383,8 @@ export function startApp(): void {
       { label: '3D', items: ['extrude-3d', 'place-3d', '-', 'panorama-view', 'panorama-apply-view'] },
       { label: 'Smart Objects', items: ['convert-smart', 'smart-new-via-copy', 'smart-convert-to-layers', 'edit-contents', 'replace-contents', 'smart-export-contents', { label: 'Stack Mode', items: STACK_MODES.map((m) => `stack-mode-${m.id}`) }, '-', 'transform-warp', 'perspective-warp', 'puppet-warp', 'smart-warp-reset', '-', 'smart-convert-to-linked', 'update-linked', 'relink', 'embed-linked', 'smart-reveal-linked', '-', 'smart-filters', 'add-filter-mask', 'toggle-filter-mask', 'delete-filter-mask'] },
       { label: 'Smart Filter', items: ['smart-filters-disable', 'smart-filters-clear'] },
-      { label: 'Rasterize', items: ['rasterize-type', 'rasterize-shape', 'rasterize-fill', 'rasterize-smart', 'rasterize-vmask', 'rasterize-style', '-', 'rasterize', 'rasterize-all'] }, 'layer-bits-8', 'layer-bits-16', { label: 'Type', items: ['check-spelling', 'find-replace-text', 'paste-lorem-ipsum', '-', { label: 'Orientation', items: ['type-horizontal', 'type-vertical'] }, { label: 'Language Options', items: ['language-default', 'language-east-asian', 'language-middle-eastern', 'language-south-asian'] }, { label: 'Text Direction', items: ['type-direction-auto', 'type-direction-ltr', 'type-direction-rtl'] }, { label: 'Anti-Alias', items: ['none', 'sharp', 'crisp', 'strong', 'smooth', 'windows-lcd', 'windows'].map((how) => `type-aa-${how}`) }, { label: 'Style', items: ['type-all-caps', 'type-small-caps', 'type-underline', 'type-strikethrough', '-', 'reset-character', 'reset-paragraph'] }, { label: 'OpenType', items: ['liga', 'calt', 'dlig', 'swsh', 'onum', 'salt', 'titl', 'ornm', 'ordn', 'frac'].map((tag) => `type-ot-${tag}`) }, 'convert-point-text', 'convert-paragraph-text', '-', 'type-work-path', 'type-to-shape', '-', 'type-angle', 'type-range-style', 'type-range-character-style', '-', 'update-all-text', 'resolve-missing-fonts', 'replace-missing-fonts', 'save-default-type-styles', 'load-default-type-styles', 'add-font-files', 'add-web-font', '-', { label: 'Font Preview Size', items: FONT_PREVIEWS.map((v) => `font-preview-${v}`) }, '-', 'type-on-arc', 'type-on-circle', 'type-path-flip', 'type-path-release', '-', 'type-in-shape', 'type-shape-release'] }, 'edit-text', 'warp-text', 'type-on-path', 'type-in-shape', { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] }, '-',
+      { label: 'Vector Artwork', items: ['new-vector-layer', 'edit-vector-artwork', 'place-vector-artwork', '-', 'convert-shape-artwork', 'rasterize-artwork'] },
+      { label: 'Rasterize', items: ['rasterize-type', 'rasterize-shape', 'rasterize-fill', 'rasterize-smart', 'rasterize-artwork', 'rasterize-vmask', 'rasterize-style', '-', 'rasterize', 'rasterize-all'] }, 'layer-bits-8', 'layer-bits-16', { label: 'Type', items: ['check-spelling', 'find-replace-text', 'paste-lorem-ipsum', '-', { label: 'Orientation', items: ['type-horizontal', 'type-vertical'] }, { label: 'Language Options', items: ['language-default', 'language-east-asian', 'language-middle-eastern', 'language-south-asian'] }, { label: 'Text Direction', items: ['type-direction-auto', 'type-direction-ltr', 'type-direction-rtl'] }, { label: 'Anti-Alias', items: ['none', 'sharp', 'crisp', 'strong', 'smooth', 'windows-lcd', 'windows'].map((how) => `type-aa-${how}`) }, { label: 'Style', items: ['type-all-caps', 'type-small-caps', 'type-underline', 'type-strikethrough', '-', 'reset-character', 'reset-paragraph'] }, { label: 'OpenType', items: ['liga', 'calt', 'dlig', 'swsh', 'onum', 'salt', 'titl', 'ornm', 'ordn', 'frac'].map((tag) => `type-ot-${tag}`) }, 'convert-point-text', 'convert-paragraph-text', '-', 'type-work-path', 'type-to-shape', '-', 'type-angle', 'type-range-style', 'type-range-character-style', '-', 'update-all-text', 'resolve-missing-fonts', 'replace-missing-fonts', 'save-default-type-styles', 'load-default-type-styles', 'add-font-files', 'add-web-font', '-', { label: 'Font Preview Size', items: FONT_PREVIEWS.map((v) => `font-preview-${v}`) }, '-', 'type-on-arc', 'type-on-circle', 'type-path-flip', 'type-path-release', '-', 'type-in-shape', 'type-shape-release'] }, 'edit-text', 'warp-text', 'type-on-path', 'type-in-shape', { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] }, '-',
       { label: 'Layer Mask', items: ['mask-reveal-all', 'mask-hide-all', 'mask-reveal-selection', 'mask-hide-selection', 'mask-from-transparency', '-', 'delete-mask', 'apply-mask', '-', 'toggle-mask', 'link-mask', 'mask-invert', 'mask-properties', '-', 'mask-view-alone', 'mask-view-red'] },
       { label: 'Vector Mask', items: ['vmask-reveal-all', 'vmask-hide-all', 'vmask-current-path', 'vmask-delete', '-', 'vmask-enable', 'vmask-link', 'vmask-invert'] }, 'clip', 'mask-all-objects', '-',
       'group', 'ungroup', 'move-out', 'hide-layers', '-',
@@ -6311,13 +6429,18 @@ export function startApp(): void {
     for (const ev of ['active', 'doc', 'selection', 'history', 'tool'] as const) engine.on(ev, () => native.refresh());
     engine.on('projects', () => { void native.build().catch(() => undefined); });   // Open Recent and what is enabled
     onLanguage(() => { void native.build().catch(() => undefined); });
+    linkMenus.add(() => { void native.build().catch(() => undefined); });
   }
-  contextMenu.setItems(['duplicate-dialog', 'delete-layer', 'rename', 'edit-text', 'warp-text', 'type-in-shape', '-',
+  const layerMenu = (): void => contextMenu.setItems(['duplicate-dialog', 'delete-layer', 'rename', 'edit-text', 'warp-text', 'type-in-shape', '-',
     { label: 'Smart Objects', items: ['convert-smart', 'smart-new-via-copy', 'smart-convert-to-layers', 'smart-export-contents', { label: 'Stack Mode', items: STACK_MODES.map((m) => `stack-mode-${m.id}`) }, 'rasterize', 'edit-contents', 'replace-contents', '-', 'smart-convert-to-linked', 'update-linked', 'relink', 'embed-linked', 'smart-reveal-linked', '-', 'smart-filters', 'add-filter-mask', 'toggle-filter-mask', 'delete-filter-mask'] },
-    { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions'] },
+    { label: 'Shape', items: ['new-shape-path', 'shape-color', 'shape-style', 'shape-style-copy', 'shape-style-paste', 'shape-corners', '-', 'apply-redactions', '-', 'convert-shape-artwork'] },
+    { label: 'Vector Artwork', items: ['edit-vector-artwork', 'rasterize-artwork'] },
     { label: 'Layer Style', items: ['layer-style', '-', 'copy-layer-style', 'paste-layer-style', 'clear-layer-style'] },
     { label: 'Layer Comps', items: ['layer-comp-new', 'layer-comp-apply', 'layer-comp-update', 'layer-comp-options', 'layer-comp-duplicate', 'layer-comp-delete', '-', 'layer-comp-last-state', 'layer-comp-next', 'layer-comp-previous'] }, '-',
-    { label: 'Layer Mask', items: ['mask-reveal-all', 'mask-hide-all', '-', 'apply-mask', 'delete-mask', 'toggle-mask', 'link-mask'] }, 'clip', 'link-layers', 'select-linked', '-', 'hide-layers', 'show-only-layer', 'show-all-layers', { label: 'Color Label', items: ['layer-label-none', '-', ...LAYER_LABELS.map((c) => `layer-label-${c}`)] }, { label: 'Role', items: ['layer-role-none', '-', ...LAYER_ROLES.map((r) => `layer-role-${r}`)] }, '-', 'group', 'ungroup', 'move-out', 'merge', 'merge-visible', 'flatten', '-', 'copy-layers', 'paste-layers', 'layer-quick-export-png', 'layer-export-as', '-', 'layer-pixels', 'layer-bits-8', 'layer-bits-16', { label: 'Convert Bit Depth', items: ['depth-8', 'depth-16'] }]);
+    { label: 'Layer Mask', items: ['mask-reveal-all', 'mask-hide-all', '-', 'apply-mask', 'delete-mask', 'toggle-mask', 'link-mask'] }, 'clip', 'link-layers', 'select-linked', '-', 'hide-layers', 'show-only-layer', 'show-all-layers', { label: 'Color Label', items: ['layer-label-none', '-', ...LAYER_LABELS.map((c) => `layer-label-${c}`)] }, { label: 'Role', items: ['layer-role-none', '-', ...LAYER_ROLES.map((r) => `layer-role-${r}`)] }, '-', 'group', 'ungroup', 'move-out', 'merge', 'merge-visible', 'flatten', '-', 'copy-layers', 'paste-layers', 'layer-quick-export-png', 'layer-export-as', ...formLink.menu('layer'), 'link-send-back', '-', 'layer-pixels', 'layer-bits-8', 'layer-bits-16', { label: 'Convert Bit Depth', items: ['depth-8', 'depth-16'] }]);
+  layerMenu();
+  linkMenus.add(layerMenu);
+  engine.on('active', layerMenu);
   fillMenu.setItems([{ label: 'New Fill Layer', items: ['new-fill-solid', 'new-fill-gradient', 'new-fill-pattern'] }, { label: 'New Adjustment Layer', items: ADJUSTMENT_KINDS.map((k) => `new-adj-${k}`) }]);
   const tabMenu = new PopupMenu(commands, null, true);
   tabMenu.setItems(['close-tab', 'close-others', 'close-tabs-right', 'close-all', '-', 'pin-tab', 'reopen-closed-tab', '-', 'next-document', 'previous-document']);
@@ -6760,19 +6883,25 @@ export function startApp(): void {
   async function offerRecovery(): Promise<void> {
     const found = await recovery.list();
     if (!found.length) return;
-    await earlier.add(found);   // kept for File > Earlier States before the copies are reopened, offered or cleared
+    const safe = await earlier.add(found);   // kept for File > Earlier States before the copies are reopened, offered or cleared
+    const back: string[] = [], stuck: string[] = [];
+    const settle = async (): Promise<void> => {
+      // Fresh copies first, then those they came from are removed: a crash in between loses nothing. A copy that did not open stays for the next start.
+      await keepModified();
+      for (const id of back) await recovery.drop(id);
+      await keepModified();   // a fresh copy that found no room beside the old ones has it now
+      if (stuck.length) toast(`${stuck.join(', ')}: ${t('This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.')}`, 'error');
+    };
     if (loadPrefs().restoreSession && !engine.projects.length) {
       let meta: { order?: string[]; active?: string | null } = {};
       try { meta = JSON.parse(localStorage.getItem(SESSION) ?? '{}') as typeof meta; } catch { /* by age */ }
       const at = (id: string): number => { const i = meta.order?.indexOf(id) ?? -1; return i < 0 ? 1e9 : i; };
       const ordered = [...found].sort((a, b) => at(a.id) - at(b.id) || a.savedAt - b.savedAt);
       let active: string | null = null, n = 0;
-      for (const r of ordered) { const p = await reopen(r, r.name); if (p) { n++; if (r.id === meta.active) active = p.id; } }
+      for (const r of ordered) { const p = await reopen(r, r.name); if (p) { n++; back.push(r.id); if (r.id === meta.active) active = p.id; } else stuck.push(r.name); }
       if (active) engine.switchTo(active);
       engine.emit('projects', null);
-      // Fresh copies first, then the last session's removed: a crash in between loses nothing.
-      await keepModified();
-      for (const r of await recovery.list()) if (!engine.projects.some((p) => p.id === r.id)) await recovery.drop(r.id);
+      await settle();
       if (n) toast(`Reopened ${n === 1 ? 'the document' : `${n} documents`} from last time.`, 'info');
       return;
     }
@@ -6780,10 +6909,10 @@ export function startApp(): void {
     for (const r of found) if (r.modified === false) await recovery.drop(r.id);
     if (!lost.length) return;
     const names = lost.map((r) => r.name).join(', ');
-    if (!(await confirmAction('Recover unsaved work?', `formvis closed with unsaved changes in ${names}. Open them again?`, 'Recover'))) { await recovery.clear(); return; }
-    for (const r of lost) await reopen(r, `${r.name} (recovered)`);
+    if (!(await confirmAction('Recover unsaved work?', `formvis closed with unsaved changes in ${names}. Open them again?${safe ? '' : ` ${t('Cancel deletes these copies for good.')}`}`, 'Recover'))) { await recovery.clear(); return; }
+    for (const r of lost) if (await reopen(r, `${r.name} (recovered)`)) back.push(r.id); else stuck.push(r.name);
     engine.emit('projects', null);
-    await recovery.clear();
+    await settle();
   }
   if (import.meta.env.DEV) Object.assign((window as unknown as { formvis: object }).formvis, { errorLog, comfyDot, keepModified, finalSave, offerRecovery, setRecoveryDelay: (ms: number) => { recoveryDelay = ms; } });
 
@@ -6826,5 +6955,7 @@ export function startApp(): void {
     updatePrefs({ whatsNewSeen: VERSION });
     whatsNew.show();
   }
+  recovery.unreadable = (why) => errorLog.add('Recovery copy', why);
+  void recovery.away().then((away) => { if (away) toast(t('The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.'), 'info', { ms: 0 }); });
   void Promise.race([faces, new Promise((r) => window.setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => { revealApp(); void offerRecovery().then(() => { offerWhatsNew(); }); }));
 }

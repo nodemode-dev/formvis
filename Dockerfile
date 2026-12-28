@@ -1,8 +1,13 @@
 FROM node:22-slim AS frontend
 WORKDIR /src/frontend
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
+COPY setup/formvector.py /src/setup/formvector.py
 COPY frontend/ ./
+RUN python3 /src/setup/formvector.py
 COPY docs/MANUAL.md /src/docs/MANUAL.md
 RUN npx vite build
 

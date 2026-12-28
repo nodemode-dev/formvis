@@ -235,6 +235,10 @@ export function liveText(l: Layer | null | undefined): boolean {
   return !!l?.text && !!l.raster && l.text.rendered === textKey(l.raster);
 }
 
+/** What keeps `l`'s type live on `raster`, its own pixels in another depth, colour mode or profile; nothing for any other layer. */
+export const typeOn = (l: Layer, raster: Raster | null): Partial<Layer> =>
+  (raster && raster !== l.raster && l.text && liveText(l) ? { text: { ...l.text, rendered: textKey(raster) } } : {});
+
 /** The padding and font ascent and descent `renderText` uses, for placing things on its first baseline. */
 export function textMetrics(t: TextSpec): { pad: number; ascent: number; descent: number } {
   const probe = ctxOf(createSurface(1, 1));

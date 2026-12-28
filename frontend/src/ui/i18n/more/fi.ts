@@ -1458,5 +1458,7 @@ export const fi: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Sovellusvalikon kohdetta ei voitu muuttaa.',
   'Interface size': 'Käyttöliittymän koko',
   'Custom size (%)': 'Oma koko (%)',
+  'Cancel deletes these copies for good.': 'Peruuta poistaa nämä kopiot pysyvästi.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Tätä palautuskopiota ei voitu avata, joten se säilytettiin. formvis yrittää uudelleen seuraavassa käynnistyksessä.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Tekstin koko skaalaa käyttöliittymän tekstit. Käyttöliittymän koko zoomaa koko ikkunaa 50–200 %; Näytä-valikon käyttöliittymän lähennys- ja loitonnuskomennot muuttavat sitä 10 %:n askelin.',
 };

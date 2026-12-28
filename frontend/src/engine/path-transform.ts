@@ -41,7 +41,7 @@ export function boxMap(from: Transform, to: Transform): Mat {
 export function mappedPath(vp: VectorPath, indices: readonly number[], m: Mat | ((q: Pt) => Pt)): VectorPath {
   const pick = new Set(indices);
   const moved = mapPath(vp, typeof m === 'function' ? m : (q) => applyMat(m, q.x, q.y));
-  return { subpaths: vp.subpaths.map((sp, i) => (pick.has(i) ? moved.subpaths[i] : sp)) };
+  return { ...moved, subpaths: vp.subpaths.map((sp, i) => (pick.has(i) ? moved.subpaths[i] : sp)) };
 }
 
 /** A turn of `quarters` quarter turns about a point. */

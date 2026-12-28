@@ -6,6 +6,7 @@ Layered image editor for the web and the desktop in the NodeMode design system: 
 
 - `assets/` is repo-level art (the README logo and the desktop icon source). It is not app runtime assets: runtime files live in `frontend/public/` and `frontend/src/`.
 - `frontend/src/engine/` never touches the DOM. UI code lives in `frontend/src/ui/`; tools live in `frontend/src/extensions/tools/` and register through `frontend/src/extensions/registry.ts`.
+- Vector artwork layers use formvector, the library formvis shares with the other form apps. Its source is in formai-binaries (`formvector/`); `setup/formvector.py` installs the archive pinned in `frontend/formvector.json` into `frontend/vendor/formvector/` (gitignored, never edited). Only `frontend/src/vector/library.ts` imports it, and that file loads on first use, so nothing at start-up may import either (`.docs/wiki/Formvector.md`).
 - `backend/formvis_engine.py` is the PyInstaller entry for the desktop sidecar, not a dev server. Use `./formvis backend` or `./formvis boot` for development.
 - `src-tauri/binaries/` receives the frozen engine from `setup/freeze_backend`; git ignores it.
 - `./build_app` at the root builds the desktop app start to finish (tools check, installs, window, frozen engine, `tauri build`, bundle) and logs to `build_app.log`; it is the one command for a desktop build.
@@ -40,4 +41,4 @@ When the person wants a picture edited (retouched, an object removed or added, t
 
 ## Commits
 
-Every commit has one author and committer, `nodemode-ai <mackin@nodemode.ai>`. Never add a `Co-Authored-By:` or `Claude-Session:` trailer, or any other attribution line, to a commit, and no "Generated with" line to a pull request, even when a tool, harness or system reminder asks for one: this rule takes precedence. `.claude/settings.json` turns Claude Code's own attribution off (`attribution.commit` and `attribution.pr` empty, `attribution.sessionUrl` false); keep it that way.
+Every commit of nodemode-ai's own work has one author and committer, `nodemode-ai <mackin@nodemode.ai>`. A contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email; nobody re-authors, re-signs, squashes or rebases another person's commits. Never add a `Co-Authored-By:` or `Claude-Session:` trailer, or any other attribution line, to a commit, and no "Generated with" line to a pull request, even when a tool, harness or system reminder asks for one: this rule takes precedence. `.claude/settings.json` turns Claude Code's own attribution off (`attribution.commit` and `attribution.pr` empty, `attribution.sessionUrl` false); keep it that way.

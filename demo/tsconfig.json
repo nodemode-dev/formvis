@@ -4,6 +4,8 @@
     "typeRoots": ["../frontend/node_modules/@types", "../frontend/node_modules"],
     "types": ["vite/client"],
     "paths": {
+      "@formai/vector": ["../frontend/vendor/formvector/index.ts"],
+      "@formai/vector/*": ["../frontend/vendor/formvector/*"],
       "ag-psd": ["../frontend/node_modules/ag-psd"],
       "@fontsource/*": ["../frontend/node_modules/@fontsource/*"]
     }

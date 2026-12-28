@@ -1,4 +1,5 @@
 import type { Engine } from '../engine';
+import { delivery } from '../io/deliver';
 import { loadPrefs } from './prefs';
 import { Dialog } from './dialogs';
 import { el, setText } from './dom';
@@ -132,10 +133,6 @@ export class PerfDialog extends Dialog {
   }
 
   private save(): void {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([this.text.value], { type: 'text/plain' }));
-    a.download = `formvis-performance-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    void delivery.file(new Blob([this.text.value], { type: 'text/plain' }), `formvis-performance-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`);
   }
 }

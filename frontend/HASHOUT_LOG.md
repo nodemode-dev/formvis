@@ -2,6 +2,37 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Vector artwork over Send To · _v2.18.0 (ui/form-link.ts layerFiles, svgOf, answer, bring, replace, sendBack; ui/vector-art.ts replaceFile, projectOf, put; vector/library.ts projectFromArtwork; engine/link-ops.ts replaceFromLink; backend app/services/form_link.py ACCEPTS)
+
+- Kind: feature · logged 2026-12-26. An artwork layer goes out as its SVG and, to an app that takes `fpth`, a FormPath project beside it with the layer's artboard alone and its pictures as files. FormPath opens the project first and answers with both, so the drawing keeps its objects both ways. formvis now says it takes `fpth`.
+- An answer for an artwork layer goes through `setArtwork`, one step that keeps the place, scale, turn, mask, style and filters; the pixel path stays for a picture and for a document that cannot draw artwork. `replaceFromLink` clears `art`, or the old drawing would be drawn over a picture that came back.
+- Place as Layer and Open take the project before the SVG. Open took the SVG first, and formvis's own shapes and type lost the colors, weights and letter places of a FormPath page. Send Back of such a document returns the drawing itself (`onlyArtwork`) as long as nothing else shows in it and the layer has no look of its own; after that it returns what the document looks like. A `.cdr` or `.cmx` page brought in as a smart layer holds its SVG, so it is vector artwork without more code.
+- Removed: `&& !s.filters.length && !s.deform && !s.stack && !s.warp` (svgOf; filters and warps stay on the layer and run again).
+- Verified: FormVis and FormPath windows in headless Chrome over one hand-over folder: a scaled, turned, masked layer with a picture sent, an object deleted there, Replace Layer, one undo, one redo; an SVG-only layer; and FormPath's artboard placed here and sent back.
+
+## Vector artwork layers · _v2.18.0 (engine/vector-art.ts new; ui/vector-art.ts new; vector/library.ts new; ui/i18n/vector-art.ts new; engine/types.ts VectorArt, SmartObject.art; engine/index.ts artSource, artLoad, flattenedAt, artFollowing, artPixels, addArtwork, setArtwork, shapeContent, shapesToArtwork; engine/renderer.ts sharp, squares; stage.ts; io/project-io.ts smartArtwork; io/psd.ts svgRaster, uprightQuad, sniffLinked; io/images.ts svgPicture; ui/dialogs.ts holdDialogs; app.ts new-vector-layer, edit-vector-artwork, place-vector-artwork, convert-shape-artwork, rasterize-artwork; formvector.json new)
+
+- Kind: feature · logged 2026-12-26. The family's vector library (`@formai/vector`, fetched by `setup/formvector.py` into `vendor/formvector`, pinned in `formvector.json`) gives FormVis its editor and its drawing.
+- An artwork layer is a smart object, not a new layer kind: masks, styles, blend modes, clipping, groups, transforms, PSD and older projects all know smart objects already. `SmartObject.original` holds the SVG and `SmartObject.art` the library's document and the artboard that is the layer. The document is never changed in place, so history shares it between steps. An SVG placed as a smart object has no document and counts as artwork too.
+- Sharp at any size: `ArtSharp` draws only the part of the layer in view, from its paths, when the view scale passes the layer's pixel density. What it drew is kept until the view leaves it; a drawing that took over 24 ms waits 90 ms after the last view change, with the older drawing scaled meanwhile. Exports, Save for Web and rasterizing draw at the size of the file, never from that cache. A layer with a warp, live smart filters or a non-color document keeps its pixels.
+- Start-up: only `vector/library.ts` imports the library and only `ui/vector-art.ts` imports that, on demand. Built: index 3,462,918 to 3,476,540 bytes, engine 711,339 to 714,860; the library, its styles and paper are chunks of 1,447,378 and 58,658 bytes that no start asks for.
+- The project format stays at version 1: a new key, `smartArtwork`, that an older FormVis ignores.
+- PSD: contents that are an SVG came back as pixels with a note. `sniffLinked` knows an SVG by its first bytes. Corners that are a plain box, also turned or flipped, become the layer's transform instead of a warp, because a warped smart object is drawn from pixels; `walk` cannot wait, so those layers are drawn at their placed size after it.
+- `holdDialogs` keeps the app's own shortcuts and dialogs out while the editor covers the window, so Escape and the tool letters are the editor's.
+- The demos carry a small stand-in for `vector/library` (demo/HASHOUT_LOG.md).
+- No removed code.
+- Verified in headless Chrome with the processor slowed four times: an ellipse drawn with the pointer and Done, reopened with a double-click; save and reopen, and a PSD written and read for five placements, each with no pixel changed; an `.fpth` with two artboards and a picture; no layout shift as the editor opens. Not run: a GPU, macOS, Windows, the desktop shell.
+## Send To, work from other Form apps, and .cdr and .cmx drawings · _v2.18.0 (ui/form-link.ts, io/form-link.ts, io/link-svg.ts, engine/link-ops.ts, ui/panels/drawing-pages.ts, ui/i18n/link.ts new; app.ts FormLink, menus, layerMenu, openSvgLayers, addSvgLayers, importFiles; engine/index.ts replaceFromLink; ui/i18n.ts load; automation/command-meta.ts; styles/dialogs.css)
+
+- Kind: feature · logged 2026-12-26. The window reads `/api/link/inbox` and `/apps` every 5 seconds (30 while hidden) and shows one notice a parcel; nothing opens by itself, and a notice closed with its X leaves the parcel waiting (`link-inbox` shows it again). The parcel is taken when the person chooses, released when opening fails, and deleted once it is open.
+- `link-to-[app]` and `link-layer-to-[app]` are made and removed as apps come and go, marked risky so an agent's `run_command` asks first. They are not in command-meta, since the catalogue file must not follow one computer's apps: run `agents sync` with no other Form app running.
+- What goes out: SVG for a shape layer, a smart layer still holding its SVG, or a document of plain shapes only; a PSD for an 8-bit RGB document; a PNG for the rest. Mask, effects, opacity and blend mode are not sent with a layer, because they stay on it and would be applied twice when it returns. `plainShape` keeps out what SVG cannot say (pattern, sweep gradient, inside or outside stroke, path operations).
+- What comes back is centred on the layer's box, so an answer of the same size lands on the same pixels; a smart object goes through `restackSoon`, so its filters run again; one returned shape stays an editable shape, several become a smart layer with the SVG inside.
+- The document's id changes when a session is restored but layer ids do not, so an answer looks for its layer in every open document. Send Back's address lives in memory only.
+- The window has its own small client instead of formlink's TypeScript one, so a build does not need `frontend/vendor`. `link.apps` asks `/status` once before anything else: every engine answers it, while the other routes exist only where formlink is installed, and a 404 at start failed the window smoke test on a slow computer (2026-12-28).
+- Drawings: the engine turns the file into SVG pages, which go down the existing SVG path with the answer already given (`svgAnswers`). `Dialog.remember` puts checkboxes back by label, so the page ticks are set after `open`.
+- Removed: `const openSvgLayers = async (svgText: string | null): Promise<void> => {`, `let text = svgText, name = 'SVG';`, `contextMenu.setItems(['duplicate-dialog',` (app.ts, now inside `layerMenu`).
+
 ## The canvas follows the hand again · _v2.17.2 (engine/viewport.ts held; engine/index.ts panRange, settleView, grabPan, flick, KEEP_SHARE; ui/stage.ts bindTouch, bindPointer; extensions/tools/hand.ts move; ui/select-mask-workspace.ts move; ui/panels/page-prefs.ts note)
 
 - Kind: fix · logged 2026-12-26. The owner's recording from Linux, 2.17.1: on a new canvas, Space and drag closed the hand and nothing moved. The same on every system, since 2.13.0: Keep View on Canvas, on by default, ran `settleView` after each pan, and a picture that fits the view was put back in the middle in the same call. The Hand tool, the middle button and two fingers went the same way. Two tests of the repository, `test_middle_button_drag_pans_and_space_drag_pans_with_any_tool` and `test_hand_tool_drag_pans_the_view`, had failed on main since then.
@@ -27,6 +58,98 @@ engine/index.ts flick:
 - Kind: fix · logged 2026-12-26. Found while reproducing the entry above. Under X11 the desktop app turns WebKitGTK's DMA-BUF renderer off (`apply_display_server`), and there the web view shows a WebGL canvas one frame late. A new document stayed black until the pointer moved over it, and while a layer was dragged its pixels trailed the transform box by one step, for as long as the pointer rested. A small page with one WebGL and one 2D canvas does the same; `gl.finish()` does not help, one more draw does, and with the DMA-BUF renderer on there is no delay.
 - `queue` now draws the last WebGL frame once more when nothing newer is asked for. Only for WebKitGTK (`LATE_WEBGL` reads the user agent) and only with the WebGL2 display, so other systems and the CPU renderer draw as before.
 - No removed code.
+
+## Settings a project lost on opening are kept · _v2.17.3 (io/project-io.ts serialize, vectorFrom, deserialize, variablesFrom; engine/types.ts effectsFromData keepOff; engine/timeline.ts timelineFrom; engine/paths.ts pathFrom; engine/path-transform.ts mappedPath; engine/index.ts drawShape; extensions/tools/pen.ts; .docs/wiki/Project-Format.md)
+
+- Kind: fix · logged 2026-12-25. The writer and the reader list every field by name, so a field added to the engine alone is lost without a sign. Now written and read: a note's author and color, Image Assets on Save, the clear entry of Indexed Color, an artboard's preset, the footage view of a clip (Show Altered Video off). Written before and now read too: the live settings of a line, arrow or heart (a level line's box has no height), the lock against leaving an artboard, a Pixel Replacement variable's alignment and clip choice, a measurement's gray values, density, center and histogram, a converted frame's Fill Opacity. Older files lack the new keys and open as before; older formvis passes over them.
+- A path's fill rule was left out for shapes and vector masks, which filled the holes of an even-odd one. The pieces that joined, transformed or cut a path dropped it too.
+- A layer style with every effect switched off was neither written nor read. `effectsFromData(raw, true)` keeps it, for layers and for frames; dialogs and presets still ask for one that shows something. Patterns named by a switched-off effect travel with the file.
+- `pathFrom` stopped at 1,000 outlines of 10,000 points; both are 1,000,000 now, more than the engine service's limit on a manifest's values lets through. The bound only guards against a damaged file.
+
+## Animation frames, keyframes, comps, frame folders and paths follow the canvas · _v2.17.3 (engine/canvas-carry.ts new; engine/history.ts Carried, addCarried; engine/snapshot-ops.ts revertToSnapshot; engine/types.ts Doc.canvas; engine/index.ts carryMeasure, carryKept, undoNow, redoNow, matchFrame, reconcileFrame, straightenCrop, deleteCroppedPixels, fillOpenedEdges, perspectiveCrop; engine/document-size.ts; engine/frame-ops.ts selectFrame; engine/artboard-ops.ts moveArtboard; engine/timeline.ts timelineFrom)
+
+- Kind: fix · logged 2026-12-25. Crop, Canvas Size, Trim, Image Size, flips, rotation and Perspective Crop moved the layers' own boxes, but frames, Position keyframes and layer comps keep a place of their own for every layer, a frame folder keeps its shape, and paths are kept outside the document. `carryKept` takes them all along and is called from `carryMeasure`, which every one of these commands already calls; a new canvas command must call it too. A place is carried relative to its layer: new corner plus the turned or scaled distance from the old corner. Image Size scales the styles kept in frames and comps as it does the layers'.
+- A keyed axis after a quarter turn: the X keys become the Y keys and the other way round, times and holds kept. At any other angle both axes get a key wherever either had one, and one more before a held value jumps while the other axis moves, so every whole frame shows the same picture.
+- Undo. Frames and paths made since are not steps of their own, so putting whole copies back (as `Snapshot.frames` and `paths` do) would lose them. The step keeps how to go back and forth instead (`Carried`), collected like patches so nested steps and grouped commands pass theirs on; what was not touched since gets its exact old numbers back, the rest is mapped back.
+- Snapshots hold the document alone, so going back to one from before a crop would now leave frames and paths on the cropped canvas. `Doc.canvas` says how far the canvas is from the one the document was opened with (a 3 by 3 matrix and the style scale, not saved), and `carryBetween` takes them from one to the other. On the same canvas a snapshot leaves them alone, as before.
+- Undoing Select Frame wrote the restored layers into the frame being left, because the timeline was read before the right frame was chosen again. The step now chooses it before anything redraws. With that frame deleted since, no frame is selected.
+- Crop. Delete Cropped Pixels leaves whole a layer that another frame, a keyframe or a comp shows elsewhere, and now also vector shapes (their outline was left behind, against its own comment) and clips. Content-aware and colour fills of opened edges go on a layer beneath when the bottom layer is a smart object, type, shape or clip, which had become plain pixels; a fill layer covers the new canvas by itself.
+- A frame folder's mask does not move when the folder's contents are transformed, so its shape stays too; it moves with its artboard.
+- Replaced: `const effects = scaleStyles && l.effects ? effectsFromData(scaledEffects(l.effects, k)) ?? l.effects : l.effects;`, `if (!l.raster || l.isGroup || l.adjustment || l.smart || l.text || l.shape) continue;`, `this.reconcileFrame(p, e.name === 'Select Frame');`.
+
+## Type stays live through a change of depth, colour mode or profile · _v2.17.3 (engine/text.ts typeOn; engine/index.ts setDepth; engine/mode-ops.ts setCmyk, setRgbFromCmyk, setRgbFromLab, setGrayFromLab, convertMode, deriveChannels; engine/profile-ops.ts)
+
+- Kind: fix · logged 2026-12-25. Each of these draws a layer's pixels again and left `text.rendered` naming the old raster, so type was plain pixels from then on and its words were not saved. Only Grayscale paired them again. `typeOn(l, raster)` is that pairing, spread beside every new `raster`.
+- The type's own colour follows only where the mode cannot hold it: grey from Lab by its lightness, RGB from Duotone through the inks. Elsewhere it keeps its numbers, as Convert to Profile already said it does, so setting the words again uses them.
+
+## Image Size keeps type, shapes, smart objects and clips live · _v2.17.3 (engine/document-size.ts resampleImage, keepsPixels, SizeHost.shapeResized; engine/index.ts shapeResized)
+
+- Kind: fix · logged 2026-12-25. `resampleImage` gave every layer a new raster. Type is live only while `text.rendered` names its raster, a smart object's scale is read as box over raster, and a clip's other frames have the old size, so all three broke. Their box alone is scaled now, as Free Transform does; a mask tied to the box stays as it is, since `restack` counts on it having the raster's size. They no longer count against the megapixel limit: nothing is made for them.
+- A vector shape kept its outline, live settings and stroke in the old document's pixels. `shapeResized` takes them into the new box and draws the shape afresh. It reads the scale from box over raster, so a shape turned and then scaled comes out right too. A raster much larger than its outline (a shape cut by Delete Cropped Pixels before this version) is resampled as before.
+- Type is drawn scaled, not set again at the new size: setting it needs its fonts loaded, which cannot happen inside one step.
+- Replaced: `const transform = scaleBox(l.transform, sx, sy);`, `if (l.shape) {`, `} else if (l.raster) {`, `placement: mask.placement ? scaleBox(mask.placement, sx, sy) : null`.
+
+## Agent tools: the right document, every value, and an error when nothing was done · _v2.17.3 (automation/agent-bridge.ts EDITS, stay, free, watchFor, forward, run, act; automation/catalogue.ts adjustmentFrom, withValues, curveOf, adjustVariants; automation/fal-tools.ts; engine/index.ts fill, historyIdle; app.ts openFiles)
+
+- Kind: fix · logged 2026-12-25. `run` is now a frame around `act` (the old `run`). For the tools in `EDITS` it waits up to 20 seconds for a save or a stroke, then refuses with the reason; afterwards it looks at the history, and an answer that left no step becomes an error with the last notice. Inside an extension's open step the history stands still, so `watchFor` compares the document there. `true` in EDITS: the tool has done nothing without a step; `false`: the document may already be as asked, so only a notice makes it an error.
+- `__open` answers with the document that was not there before, or fails with what `openFiles` caught; it reported the active document whatever happened, and the engine then took that one for the file's. `stay` brings a document forward again after a question or a model; Generative Fill, Generative Expand, Upscale and Select by Text lacked it, and Select by Text took its picture before the question.
+- add_adjustment dropped its params for hsv, levels, curves, exposure, gradientMap and grain. `adjustmentFrom` serves it and set_adjustment, `withValues` is shared with adjust.apply; a number past its range is clamped as the skills say, an unknown name is an error. adjust.apply now writes hsv as `hsvSettings`, as the panel does, and takes points for curves and two colors for gradientMap.
+- undo and redo count the steps that were made, waiting for those brought back from the engine. `fill` returns the promise of a type layer's edit.
+- Removed: `const own = ({ grain: 'grainSettings', exposure: 'exposureSettings' } as Record<string, string>)[l.adjustment.kind];`, `else if (kind === 'hsv') { delete base.hsvSettings; Object.assign(base, vals); }`, `for (let i = 0; i < n; i++) name === 'undo' ? e.undo() : e.redo();`.
+
+## A save and a close stay with their document · _v2.17.3 (app.ts saveWork, generateAssets, postHostSave, fireEvent, requestClose; io/image-assets.ts assetFiles; engine/index.ts exportBlob, renderLayerAlone, renderGroupAlone)
+
+- Kind: fix · logged 2026-12-25. Editing goes on while a save runs, but what follows it read `engine.current`: with another tab chosen meanwhile, its image assets were written, or it was posted to the page around an embedded window. The document is taken before the wait and passed on; the three engine methods take it as a last argument, the active one by default. What Script Events ties to Save runs only while that document is on show, since an action works on the active one.
+- Closing a tab asks again when the document changed during its save or while its copy for Reopen Closed Tab was made. Apply to All answers the first question only.
+- Removed: `const p = engine.current;` in generateAssets, postHostSave and assetFiles.
+
+## A recovery copy that does not open is kept · _v2.17.3 (app.ts offerRecovery; ui/i18n/more/*.ts; ../docs/MANUAL.md)
+
+- Kind: fix · logged 2026-12-25. After the restore every copy without an open document was dropped, also one that had failed to reopen, and past 512 MB in all Earlier States had not kept it either. Only the copies that did reopen are dropped now, after the fresh ones are written; the others are named and stay. Edit > Purge > Working Files deletes them. When Earlier States did not take the set, the question says that Cancel deletes the copies.
+- `keepModified` runs once more after the old copies are gone: with the store nearly full a fresh copy finds no room beside the old one, and nothing else writes it before the next change.
+- Two strings, in the 27 full tables. Written without a native reader.
+- Removed: `for (const r of await recovery.list()) if (!engine.projects.some((p) => p.id === r.id)) await recovery.drop(r.id);`, `await recovery.clear();` after the reopening.
+
+## Rasterizing a layer style takes the layer's masks into the pixels · _v2.17.3 (engine/file-scripts.ts bakeEffects; engine/index.ts flattenAllEffects, rasterizeLayerStyle; ../docs/MANUAL.md)
+
+- Kind: fix · logged 2026-12-25. The style was drawn from the layer without its masks and the old mask was put back over it, so a stroke or shadow moved from the masked outline to the hidden full one. The layer is now drawn with the masks that are on, and those go into the pixels: outside its own box a mask shows everything, so it could not have been kept over a style that reaches past it. A mask that is off, or has no pixels, stays on the layer as before; a layer without a mask gives the same bytes as before.
+- `maskTarget` is cleared when the active layer lost its mask, as Flatten All Masks does.
+- Removed: `mask: null, vectorMask: null` in bakeEffects's `alone`.
+
+## Every export goes through the app's hand-over · _v2.17.3 (io/deliver.ts new; app.ts deliverFile, delivery.file, assembleTiles; io/api.ts writePath, exportFile, largeSaveTo; ui/panels/filter-panel.ts, tool-presets-dialog.ts, liquify-dialog.ts, color-table-dialog.ts, connection-settings.ts write; ui/perf-recorder.ts save; plugins/host.ts exportAs; plugins/modules.ts formats)
+
+- Kind: fix · logged 2026-12-25. Nine places wrote their file through a hidden download link. The shell sets no download handler, and wry's macOS web view then answers `shouldPerformDownload` with Cancel (wry 0.55.1, wkwebview/navigation.rs navigation_policy), so on a Mac nothing was written and nothing said so. `delivery.file` is the app's `deliverFile` for code built without the app's `deliver` argument. Do not click a download link anywhere but in `deliverFile`'s browser branch.
+- Read in the source of the web view crate, not run on a Mac.
+- Removed: the eight `document.createElement('a')` links with `a.download`, `a.click()` and `URL.revokeObjectURL` in the files named.
+
+## Recovery copies of a launch on another port · _v2.17.3 (io/recovery.ts held, askEngine, fromEngine, toEngine, recovery; io/api.ts recoveryCopies, keepRecovery, readRecovery, dropRecovery; app.ts startApp end)
+
+- Kind: fix · logged 2026-12-25. The why is in `backend/HASHOUT_LOG.md`. The record's fields besides the manifest and the files travel in the manifest under `recovery`, so a copy is an ordinary project file that can also be opened by hand. `clear` drops only the engine's copies this window has read: one that could not be read is reported to the error log and stays.
+- Removed: the four one-line members of `recovery`, which spoke to IndexedDB alone.
+
+## Save As asks before it replaces a project whose ending it added · _v2.17.3 (app.ts projectPath, saveToDisk, saveCopy)
+
+- Kind: fix · logged 2026-12-25. The save panel asks only about the name it was given. On Linux it hands over `photo` as typed; formvis then added `.fvd` and wrote over `photo.fvd`. `projectPath` adds the ending and asks when that file exists; a path that came with the ending was already asked about.
+- Removed: `if (!/\.fvd$/i.test(path)) path = `${path}.fvd`;` (saveToDisk) and the same as `const target` (saveCopy).
+
+## A step starts before its tool readies the layer · _v2.17.3 (engine/history.ts grown, noteGrown, ungrown, begin, pendingDoc, startOf, onlyGrown, end; engine/index.ts target, edit, marksKeep; engine/image-edit.ts regionEdit; engine/pixel-move.ts sampleOriginal; engine/derive.ts grownOf, growChannels; engine/paint-ops.ts grownFloats, growLayer, growPlaced; engine/mode-ops.ts deriveChannels)
+
+- Kind: fix · logged 2026-12-25. `Engine.target` grows a layer to the canvas so a tool can work past its edge. The brush opens its step first; Fill, Clear, Invert, the auto adjustments, the Paint Bucket, the Gradient tool, Move Pixels and the filters call `target` first, so their step's snapshot already held the grown layer and Undo left its box as large as the canvas. `target` now tells the history (`noteGrown`), and whichever step opens next while nothing else changed starts from the document before. It is in `History.begin` and not in the callers, because a step that opened without it would take the older document as its start and Undo would lose the steps between.
+- A layer's 16-bit, CMYK or Lab floats kept their old size when its raster grew, so the edit went into them at the wrong places. They now grow with it (`growChannels`), and `grownOf` lets `deriveChannels` see that they are still the layer's own floats, so only the edited pixels are derived and the rest keep their full depth.
+- `grownOf` also gives the raster the floats grew with: a layer that has another raster by the end of the step (a filter that reaches past the edge, Delete Cropped Pixels) takes its floats from that one, or they would stay the size of the canvas.
+- What is kept by a step's start document (`markSteps`, the sampler points and the ruler line) goes under `History.startOf`, since Undo looks for the document from before the layer grew.
+- The eyedroppers read the layer as it is; growing a copy to the canvas for every point only added clear pixels.
+- No removed code beyond the changed lines.
+
+## Count marks keep their group when the canvas changes · _v2.17.3 (engine/guides-ops.ts carryMarks)
+
+- Kind: fix · logged 2026-12-25. Removed: `[{ x: q.x, y: q.y }]`, which left out `g`.
+
+## Nested smart objects of any depth, and outlines of any length · _v2.17.3 (io/project-io.ts NAME_ROOM, serialize, deserialize; engine/paths.ts pathFrom)
+
+- Kind: fix · logged 2026-12-25. Each level of nesting puts its layer's id in front of every file name inside, and the engine takes 200 characters, so a masked layer four smart objects deep could not be saved. A name past `NAME_ROOM` is kept as `<id>.nx.<number>`, listed in the record's `smartNestedNames`. Names that fit stay as they were, so older versions open every project they could have saved themselves.
+- `pathFrom` stopped at 10,000 points an outline and dropped the rest without a word; it stops at 1,000,000.
+- Removed: `for (const f of s.files) files.push({ name: prefix + f.name, blob: f.blob });`, `.anchors.slice(0, 10000)`.
 
 ## Right-click no longer opens the browser's menu · _v2.17.1 (ui/browser-menu.ts new; main.ts; public/splash.html; src-tauri/src/browser_menu.rs new; src-tauri/src/main.rs window builder; src-tauri/src/window_state.rs CRASH_PAGE)
 

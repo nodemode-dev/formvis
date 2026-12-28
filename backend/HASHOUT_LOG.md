@@ -2,6 +2,54 @@
 
 Living log for the engine service side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## The vector library's pin, and `.fpth` files · _v2.18.0 (../setup/formvector.py new; ../setup/formvector_update.py new; ../setup/collect_licenses.py; app/routers/io.py DISK_KINDS; app/routers/mcp.py place_image; ../Dockerfile; ../.github/workflows/ci.yml, e2e.yml, formvector-update.yml new)
+
+- Kind: feature · logged 2026-12-26. `formvector.py` is FormPath's: it reads `frontend/formvector.json`, checks the archive's SHA-256 and unpacks it into `frontend/vendor/formvector`, which is not tracked; `FORMVECTOR_ARCHIVE` names a local archive instead. The npm scripts call it before they build, test or type check, so the Docker image needs python3 in its Node stage.
+- `collect_licenses.py --check` compares `licenses/formvector` with the hashes the pin records, so an update that forgets the notices fails.
+- `.fpth` is a kind the engine may read from a path the user opened, as `.svg` is. `place_image` with `smart_object` keeps an SVG as vector artwork.
+- No removed code.
+## Send To through formlink, and the drawing reader · _v2.18.0 (app/services/form_link.py, app/routers/form_link.py, app/services/drawing.py, app/services/vectorimport.py, app/data/vectorimport.json, formlink.json, ../setup/formlink.py new; app/main.py; app/routers/io.py drawing, drawing_install; app/routers/mcp.py link_apps, link_send, link_open, open_file; formvis_engine.py announce_port; oc_install, oc_install.bat; ../setup/freeze_backend, freeze_backend.bat; ../.gitignore)
+
+- Kind: feature · logged 2026-12-26. `setup/formlink.py` is formlink's own install script, unchanged; it unpacks the archive pinned in `formlink.json` into `vendor/`, which git ignores. Without it the engine starts, `/api/link/status` says what is missing and the window shows no Send To, so a plain install does not depend on the release.
+- Every `/api/link` route asks for the window key, reads included: `WindowKeyGuard` lets reads through, and a parcel is the person's work.
+- Presence starts in `announce_port` for the packaged engine, which knows the port it got. `uvicorn app.main:app` does not tell the app its port, so a development engine is announced at the window's first call.
+- `open_app` starts only a path from FormPortal's record, found again by formlink; no path is taken from a caller.
+- FormDepth's hand-off is untouched: it writes its own folder and calls `open_file` over `/mcp`.
+- `services/vectorimport.py` is the family's client, copied unchanged: replace it whole, do not edit it. `data/vectorimport.json` is its record; until the release fills in `targets`, the install answers that there is no drawing reader for this computer, and `VECTORIMPORT_BIN` names a local one.
+- Not run: the frozen engine, Windows and macOS.
+
+## An approved agent call stays with its document · _v2.17.3 (app/routers/mcp.py _held, _ask, _on_show, _write_back, _agent_call, _BLENDS, _LAYER_BLENDS, add_adjustment, set_adjustment, set_layer, set_filter)
+
+- Kind: fix · logged 2026-12-25. The path of a save with no path came from the document active at the call, but the window packed the one active after the approval, so another tab chosen meanwhile was written over the file. Before the person is asked, `_on_show` now reads the active document; the question names it, and `_held` sends its id with the request as `document`. The window brings it forward or refuses. This covers every tool that asks and works in the window (save, the exports, timeline_render, risky commands), not `ui_window` quit.
+- `_on_show` asks with `once`, so it also works before outside agents are allowed; the name then stays out of the question, because the words of a declined question go back to the agent.
+- `blend` is an enum in set_layer and set_filter. The lists repeat LAYER_BLEND_MODES and BLEND_MODES of `frontend/src/engine/types.ts`: change both.
+- Removed: `"blend": {"type": "string"}` (twice); from set_adjustment's text `Takes the parametric adjustments (such as photoFilter, colorBalance, channelMixer, selectiveColor), grain and exposure; apply_preset sets gradientMap, curves and levels from a preset.`
+
+## The desktop app's pickers read every kind they offer · _v2.17.3 (app/routers/io.py DISK_KINDS, read_path; ../frontend/src/io/api.ts readPath; ../frontend/src/io/native-file-picker.ts pick; ../frontend/src/app.ts openPaths)
+
+- Kind: fix · logged 2026-12-25. `DISK_KINDS` was not extended when the window learned .af, .psdt, .krz, .svgz, .dds and most camera raw kinds, so File > Open offered them and the engine refused them. Since _v2.12.1 every other picker of the desktop app (LUTs, color tables, styles, actions, shortcuts, profiles, fonts, video, 3D models) reads through the same route and met the same refusal. The list has the window's own kinds now, and `kinds` names what else the window takes there: the plug-ins' formats in Open, the ending of the chosen file in the other pickers. A file with no ending is still refused, and the route still answers only formvis's window.
+
+## Exports through the save panel for every file kind · _v2.17.3 (app/routers/io.py EXPORT_TYPES, PLUGIN_KIND, export, write_path; app/routers/large.py _assembled, save_assembled)
+
+- Kind: fix · logged 2026-12-25. The page side is in `frontend/HASHOUT_LOG.md`. `.xmp` and `.md` join `EXPORT_TYPES`. A format a plug-in added has an ending no list can know, so the window names it in `kind`; the ending must still be the file's own, and the plain lists stay as they were for everything else. `save_assembled` copies an assembled picture to the chosen path on the engine's side, since such a picture is never held in the page.
+- No removed code.
+
+## The window's port is not given up when another program holds it · _v2.17.3 (app/core/window_origin.py STATE, kept_ports, _bind_if_free, listen; app/routers/recovery.py new; app/main.py)
+
+- Kind: fix · logged 2026-12-25. `listen` wrote the port it had to take instead into `window.port`, so one busy start moved the window to another origin for good, and the recovery copies, Earlier States, imported brushes and file links in the web view's IndexedDB stayed behind the old one. `window.port` now keeps `port`, the window's own, and `spare`, used only while the first is busy; the spare is kept too, so a port that stays busy does not give a new origin at every start.
+- Keeping the port alone would lose the other half: work done in a launch on the spare port is in the spare origin, and the next launch goes home. So in such a launch (`STATE["away"]`) the window keeps its recovery copies with the engine, as project files in `Recovery` in the data folder, and every launch lists what is there. Launches on the window's own port keep using IndexedDB, unchanged.
+- `/api/recovery` answers only the desktop's own window, reads included: a copy is somebody's open document.
+- Removed: `def last_port(data: Path) -> int | None:` (replaced by `kept_ports`), `_write(data / PORT_NAME, json.dumps({"port": port}))`.
+
+## A project that is saved opens again · _v2.17.3 (app/core/config.py MAX_MANIFEST_BYTES, MAX_MANIFEST_VALUES, MAX_ASSET_BYTES, MAX_PROJECT_FILES; app/core/runtime.py allow_open_files; app/main.py lifespan; app/services/project_format.py Asset, parse_manifest, check_sizes, _collect, open_zip, write_zip; app/services/sessions.py create, _kept_as; app/routers/projects.py _form, _sent, _opened, _atomic, _write_project)
+
+- Kind: fix · logged 2026-12-25. The save measured the compact text the window sent, then wrote it indented (3.5 to 8 times larger, more in nested smart objects), and the open measured that against the same 4 MiB. The text is now written as it was sent and checked, and both ways use one `parse_manifest`, `check_sizes` and `validate`: never give one side a check or a limit of its own. Indented manifests of older versions are far below the new ceiling and open.
+- The framework's form reader stops a field at 1 MiB and a request at 1,000 files, long before formvis's own limits. `_form` reads the form with the project limits; do not put `Form` or `File` parameters back on these routes.
+- The ceiling against a hostile file is the number of values as well as the size: 256 MiB of `{},` in a 230 KB zip would take gigabytes as Python objects, while a 40,000,000 character 3D model is one string. Counting `,`, `[` and `{` in the bytes costs a tenth of a second.
+- A CMYK layer's floats are 20 bytes a pixel, so 512 MiB stopped at 26.8 megapixels. The asset limit is a constant (a browser's largest canvas, 268,435,456 pixels, at 20 bytes), not this computer's pixel budget, so a file from a larger computer opens on a smaller one. Pictures are copied stream to stream both ways, never held whole: an 800 MB layer saved and opened with the engine at 127 MB. They stay stored, not deflated: the save is several times faster and older versions read them.
+- Each part over a megabyte is an open temporary file in the framework, and a program may start with room for 256 (macOS), hence `allow_open_files`. Windows stops a path at 260 characters, hence `_kept_as` for the long names of nested smart objects in the session folder.
+- Removed: `json.dumps(manifest, indent=2)` (write_zip), `if size > config.MAX_MANIFEST_BYTES: raise ProjectError("The manifest is too large.")` (_collect), `read_zip(data: bytes)`, `_manifest`, `_assets`, `_validated` (projects.py).
+
 ## `run mcp`, and lists that answer with formvis closed · _v2.17.0 (engine_mcp.py new; formvis_engine.py main, run_mcp, answers_alone; ../setup/mcp_stdio.py ALONE, LISTS, answer_alone, source_answers, rejoin, forward, main `--check`; ../setup/agents.py launch, manifest; ../formvis; ../formvis.bat; ../src-tauri/src/packaged.rs command_line)
 
 - Kind: feature · logged 2026-12-21. The family's command is `[program] run mcp`; `mcp` and `--mcp` keep working. Before, a client that only listed the tools started the whole app and waited for its engine; now `initialize`, the lists, `prompts/get` and `ping` are answered inside the process from the same `/mcp` route (`engine_mcp.Session.ask_inside`), and the app is started at the first message that needs it.

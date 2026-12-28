@@ -6,7 +6,7 @@ Opening pictures, saving projects, and writing every export format. Back to [[Us
 
 - **File > New Canvas...** sets the size, resolution, color mode (RGB, Grayscale or Bitmap) and background. File > New from Clipboard starts from what you copied; Generate > New Canvas from Model Preset... starts at a generative model's own size.
 - **File > Open Project...** (Ctrl+O) opens FormVis projects (`.fvd`, and `.fmv` from before v1.87.0), PSD and PSB, OpenRaster (`.ora`) and images: PNG, JPEG, WebP, AVIF, GIF, TIFF, HEIC, QOI, TGA, ICO, PBM, PGM, PPM, PAM, DPX, Radiance HDR, OpenEXR, camera raw and more. Dropping files on the window opens them too. File > Open Recent lists the last files.
-- **File > Import Images...** (Shift+Ctrl+O) and Import Images from Folder... bring pictures in; Place Embedded... and Place Linked... put one into the current document as a smart object; Place 3D Model... places a `.glb` or `.gltf` model as a rendered layer.
+- **File > Import Images...** (Shift+Ctrl+O) and Import Images from Folder... bring pictures in; Place Embedded... and Place Linked... put one into the current document as a smart object; Place 3D Model... places a `.glb` or `.gltf` model as a rendered layer; Place Vector Artwork... places an `.svg` or a FormPath `.fpth` file as artwork that stays editable ([[Manual-Type-and-Shapes]]).
 - **Camera raw.** Opening one RAW file (DNG, CR2, CR3, NEF, ARW and the rest) shows Camera Raw first: a half-size preview, White Balance (As Shot, Auto or Daylight), Temperature and Tint, and 8 or 16 bits per channel. The curve, mixer, grading, lens and geometry controls are in Filter > Develop afterwards. Several RAW files opened at once use the defaults (Preferences > Camera Raw Defaults).
 - **Very large pictures** (over 30,000 pixels a side or 100 megapixels, up to 65,535 a side) open as a reduced copy, a region at full size, or tiles at full size, each tile its own document. File > Export > Assemble Tiles... puts edited tiles back together as one PNG. The dialog says how much memory opening needs.
 
@@ -51,7 +51,13 @@ Limits: AVIF, PDF, DPX, QOI, PNM, TGA and ICO carry no metadata; Include ICC Pro
 - **File > Automate:** Actions... (record and play steps), Batch... (an action over a folder), Create Droplet... (a small file to drop pictures on), Fit Image..., Contact Sheet II..., Crop and Straighten Photos, Photomerge..., Merge to HDR..., Lens Correction... and Conditional Mode Change.... Load Actions... reads `.atn` files.
 - **File > Scripts:** Delete All Empty Layers, Flatten All Layer Effects, Flatten All Masks (each one undoable step), Image Processor..., Script Events Manager..., Load Files into Stack... and Statistics....
 
+## Drawings (.cdr and .cmx)
+
+Open, Import Images, Place Embedded and dropping a file read `.cdr` and `.cmx` drawings (formvis does not write them). You choose the pages when there are several, and whether each comes in as a smart layer, as editable shape layers or as pixels. The first time, formvis offers to install the drawing reader.
+
 ## Sending to other apps
+
+File > Send To hands the document to another Form app on this computer; the layer menu's Send To hands over the active layer. That app asks before opening it. Work another app sends here waits in a notice with Open, Place as Layer and Decline (File > Work from Other Form Apps shows it again), and Send Back returns it. Work that comes back can replace the layer or document it left from, as one undo step. A vector artwork layer goes to FormPath as its whole drawing and comes back as vector artwork ([[Manual-Type-and-Shapes]]).
 
 File > Send to NodeMode... and Send to ComfyUI... put the image, a layer, the selection or every layer in the other app ([[Manual-Generative-AI]]). File > Print... (Ctrl+P) prints.
 

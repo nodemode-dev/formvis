@@ -9,3 +9,4 @@ if not exist venv %PY% -m venv venv
 call venv\Scripts\activate.bat
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+python ..\setup\formlink.py || echo [formvis] formlink did not install, so File, Send To is off; the rest works. Retry with python setup\formlink.py

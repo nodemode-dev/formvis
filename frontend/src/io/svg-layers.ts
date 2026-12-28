@@ -235,7 +235,8 @@ export function svgToShapes(text: string): SvgLayers {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
   const root = doc.documentElement;
   if (!root || root.localName.toLowerCase() !== 'svg' || doc.getElementsByTagName('parsererror').length) throw new Error('That file is not a readable SVG.');
-  const len = (v: string | null): number => { const n = v ? parseFloat(v) : NaN; return Number.isFinite(n) && n > 0 && !(v ?? '').trim().endsWith('%') ? n : NaN; };
+  const units: Record<string, number> = { in: 96, cm: 96 / 2.54, mm: 96 / 25.4, pt: 96 / 72, pc: 16 };
+  const len = (v: string | null): number => { const n = v ? parseFloat(v) : NaN; return Number.isFinite(n) && n > 0 && !(v ?? '').trim().endsWith('%') ? n * (units[/(in|cm|mm|pt|pc)\s*$/i.exec(v ?? '')?.[1].toLowerCase() ?? ''] ?? 1) : NaN; };
   const vb = numList(root.getAttribute('viewBox') ?? '');
   let width = 512, height = 512, base: Mat = IDENT;
   if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {

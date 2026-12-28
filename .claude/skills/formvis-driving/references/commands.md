@@ -1,17 +1,17 @@
 # formvis commands
 
-Generated from the window's command catalogue (1698 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
+Generated from the window's command catalogue (1708 commands) by `./formvis agents sync`; do not edit by hand. The live list is `GET /api/commands` or the MCP tools `list_commands` and `describe_command`; run one with `run_command`, several as one undo step with `run_commands`.
 
 ## Contents
 
 - Edit: 108
 - Extensions: 3
-- File: 102
+- File: 107
 - Filter: 142
 - Generate: 8
 - Help: 5
 - Image: 122
-- Layer: 282
+- Layer: 287
 - Paint: 1
 - Paths: 12
 - Select: 47
@@ -210,6 +210,11 @@ Generated from the window's command catalogue (1698 commands) by `./formvis agen
 | `insert-action-step` | Insert Action Step... |  | Adds a nested Play Action step (plays another named action) or an Insert Menu Item step (runs one command by id) to a recorded action. |
 | `insert-conditional` | Insert Conditional... |  | Adds a conditional step to a recorded action: when the document is landscape, portrait or square, 8, 16 or 32 bit, has a selection, unsaved changes, several layers, or an active type, smart object or masked layer, it plays one named action, otherwise another. Without parameters it opens the Actions dialog. (changes the picture) |
 | `lens-correction-batch` | Lens Correction... |  | Opens the Lens Correction batch: one set of distortion, fringe, vignette, perspective and edge settings applied to chosen pictures or a folder, saved as the source type, PNG or JPEG in one zip. (asks first) |
+| `link-inbox` | Work from Other Form Apps |  | Shows the notices of work other Form apps sent here that still waits, and returns its ids, titles and senders. |
+| `link-none` | No Form App Takes This |  | Stands in the Send To menu when no other Form app on this computer takes the document or layer. |
+| `link-open` | Open Work from a Form App |  | Answers work another Form app sent: opens it as a document, places it as a layer, replaces the layer or document it was sent out from in one undo step, or declines it. Params id and how. (changes the picture) (asks first) |
+| `link-send` | Send to a Form App |  | Sends the document or the active layer to another Form app on this computer, by the app's id; shapes go as SVG where the app takes it, a document as a PSD with its layers, anything else as PNG. That app asks its person before opening it. (asks first) |
+| `link-send-back` | Send Back |  | Sends the document, or the active layer when that is what came, back to the Form app it came from, which puts it in place of the original in one undo step. (asks first) |
 | `list-actions` | List Actions |  | Returns the recorded actions with their step counts and which one is recording, or one action's steps with their kind, label and on or off state. |
 | `load-actions` | Load Actions... |  | Loads actions from an .atn file (base64) or formvis JSON; steps with no formvis equivalent stay in the action grayed and are skipped when it plays. |
 | `load-files-stack` | Load Files into Stack... |  | Loads image files (files, or documents true for the open ones) as the layers of one new document, optionally aligned and as a smart object stack; without parameters it opens the dialog. (changes the picture) |
@@ -585,6 +590,7 @@ Generated from the window's command catalogue (1698 commands) by `./formvis agen
 | `bring-front` | Bring to Front | Shift+Mod+] | Moves the layer to the top. (changes the picture) |
 | `clear-layer-style` | Clear Layer Style |  | Removes all effects from the layer. (changes the picture) |
 | `clip` | Create Clipping Mask | Alt+Mod+G | Clips the layer to the one below. (changes the picture) |
+| `convert-shape-artwork` | Convert Shape Layer to Vector Artwork |  | Turns the selected shape layers into vector artwork that looks the same and opens in the vector editor. (changes the picture) |
 | `convert-smart` | Convert to Smart Object |  | Converts the layer to a smart object. (changes the picture) |
 | `copy-layer-style` | Copy Layer Style |  | Copies the layer style. |
 | `copy-layers` | Copy Layers |  | Copies the selected layers as objects, with masks, styles, live text and folder contents, for Paste Layers in any open document. |
@@ -610,6 +616,7 @@ Generated from the window's command catalogue (1698 commands) by `./formvis agen
 | `edit-adjustment` | Edit Adjustment... |  | Shows the settings of the active adjustment layer in the Properties panel. (changes the picture) |
 | `edit-contents` | Edit Contents |  | Opens the smart object source for editing. (changes the picture) |
 | `edit-relight` | Edit Lighting... |  | Reopens the lights of the selected Relight layer. (changes the picture) |
+| `edit-vector-artwork` | Edit Vector Artwork... |  | Opens the active vector artwork layer in the vector editor, or, with svg, puts that SVG text in its place. The layer keeps its position, scale, mask and style. (changes the picture) |
 | `embed-linked` | Embed Linked |  | Embeds the linked file in the document. (changes the picture) |
 | `extrude-3d` | New 3D Extrusion from Selected Layer... |  | Extrudes the selected shape, type or pixel layer into 3D with depth, bevel, light and material, rendered to a layer that keeps its settings. (changes the picture) |
 | `film-apply-look` | Apply Film Look |  | Adds a Film Look adjustment layer with a named film look (negative, slide, black and white or cine: tone curve, color and speed-based grain); params look, strength and grain. (changes the picture) |
@@ -734,6 +741,7 @@ Generated from the window's command catalogue (1698 commands) by `./formvis agen
 | `new-relight-layer` | Relight Layer... |  | Adds a Relight layer that lights what lies beneath it with virtual lights, on this computer. (changes the picture) |
 | `new-shape-layer` | Shape Layer |  | Adds a shape layer from a kind (rectangle, ellipse, triangle, polygon, star, line, arrow, heart), a box, fill and stroke colors, stroke width, type, alignment, caps and corners, corner radius, sides or star points, and an optional gradient fill with its angle and end color. (changes the picture) |
 | `new-type-layer` | Type Layer |  | Adds a type layer from text, position, size, color, orientation and an optional paragraph box; with no text it starts typing on the canvas. (changes the picture) |
+| `new-vector-layer` | Vector Layer... |  | Opens an empty artboard the size of the canvas in the vector editor; Done makes a vector artwork layer. With svg the layer is made at once from that SVG text, at x, y, width and height when given. (changes the picture) |
 | `panorama-apply-view` | Apply View to Panorama |  | Projects the current panorama edit view back onto its source panorama as a new layer named Panorama edit, one undo step. (changes the picture) |
 | `panorama-view` | Spherical Panorama... |  | Opens the active document, taken as an equirectangular picture, as a sphere you turn by dragging, with yaw, pitch and field of view; Edit View makes the current view a new document. (changes the picture) |
 | `paste-layer-style` | Paste Layer Style |  | Pastes the copied layer style. (changes the picture) |
@@ -748,8 +756,10 @@ Generated from the window's command catalogue (1698 commands) by `./formvis agen
 | `pick-layer-7` |  |  | Selects the layer in this slot from the layers under the pointer (right-click the canvas with the Move tool). |
 | `pick-layer-8` |  |  | Selects the layer in this slot from the layers under the pointer (right-click the canvas with the Move tool). |
 | `pick-layer-9` |  |  | Selects the layer in this slot from the layers under the pointer (right-click the canvas with the Move tool). |
+| `place-vector-artwork` | Place Vector Artwork... |  | Places an .svg, .svgz or FormPath .fpth file as vector artwork, a layer for each artboard of a FormPath project. (changes the picture) |
 | `rasterize` | Rasterize Layer |  | Rasterizes the active layer. (changes the picture) |
 | `rasterize-all` | Rasterize All Layers |  | Rasterizes every vector, text and smart layer. (changes the picture) |
+| `rasterize-artwork` | Rasterize Vector Artwork |  | Turns the selected vector artwork layers into pixels, drawn at the size they show. (changes the picture) |
 | `rasterize-fill` | Rasterize Fill Content |  | Turns a fill layer into pixels. (changes the picture) |
 | `rasterize-shape` | Rasterize Shape |  | Turns a shape layer into pixels. (changes the picture) |
 | `rasterize-smart` | Rasterize Smart Object |  | Turns a smart object into pixels. (changes the picture) |

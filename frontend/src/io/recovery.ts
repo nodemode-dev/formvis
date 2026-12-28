@@ -1,4 +1,6 @@
-import type { FilePart } from './api';
+import { onAndroid } from './android';
+import { api, type FilePart } from './api';
+import { hasPanels } from './disk';
 
 /** modified and libraryName (1.52.4, session restore): whether the copy has unsaved changes (older copies, without it,
  *  are unsaved, as only unsaved documents were kept then) and the library entry it was saved to. */
@@ -41,11 +43,61 @@ function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<
   }));
 }
 
+/** The desktop window's storage belongs to its address, port included. In a launch that had to take another port the
+ *  engine keeps the copies as files, and every launch lists those beside its own, so none stays out of reach. `held`
+ *  are the ids it was seen to hold; a copy that could not be read is not among them and is never dropped. */
+const held = new Set<string>();
+let away: boolean | null = null;
+
+async function askEngine(): Promise<{ away: boolean; copies: string[] }> {
+  if (!hasPanels() && !onAndroid()) return { away: false, copies: [] };
+  try {
+    const now = await api.recoveryCopies();
+    away = now.away;
+    return now;
+  } catch { return { away: away === true, copies: [] }; }
+}
+
+async function fromEngine(): Promise<RecoveryRecord[]> {
+  const found: RecoveryRecord[] = [];
+  for (const id of (await askEngine()).copies) {
+    try {
+      const o = await api.readRecovery(id), { recovery: about, ...manifest } = o.manifest;
+      const files = await Promise.all(Object.entries(o.images).map(async ([name, url]) => ({ name, blob: await api.fetchAsset(url) })));
+      found.push({ name: 'Untitled', savedAt: 0, ...(about as Partial<RecoveryRecord>), id, manifest, files });
+      held.add(id);
+    } catch (err) { recovery.unreadable?.(err instanceof Error ? err.message : String(err)); }
+  }
+  return found;
+}
+
+async function toEngine(r: RecoveryRecord): Promise<boolean> {
+  const { manifest, files, ...about } = r;
+  try {
+    await api.keepRecovery(r.id, { ...manifest, recovery: about }, files);
+    held.add(r.id);
+    return true;
+  } catch { return false; }
+}
+
 export const recovery = {
-  keep: (r: RecoveryRecord): Promise<boolean> => run('readwrite', (s) => s.put(r)).then((v) => v !== null),
-  drop: (id: string): Promise<void> => run('readwrite', (s) => s.delete(id)).then(() => undefined),
-  list: (): Promise<RecoveryRecord[]> => run<RecoveryRecord[]>('readonly', (s) => s.getAll() as IDBRequest<RecoveryRecord[]>).then((v) => (Array.isArray(v) ? v.filter((r) => r && typeof r.id === 'string' && r.manifest && Array.isArray(r.files)) : [])),
-  clear: (): Promise<void> => run('readwrite', (s) => s.clear()).then(() => undefined),
+  /** Told why, when a copy the engine holds could not be read. */
+  unreadable: null as ((why: string) => void) | null,
+  /** True in a launch away from the window's own address. */
+  away: async (): Promise<boolean> => away ?? (await askEngine()).away,
+  keep: async (r: RecoveryRecord): Promise<boolean> => ((await recovery.away()) && (await toEngine(r))) || (await run('readwrite', (s) => s.put(r))) !== null,
+  async drop(id: string): Promise<void> {
+    await run('readwrite', (s) => s.delete(id));
+    if (held.has(id)) await api.dropRecovery(id).then(() => { held.delete(id); }, () => undefined);
+  },
+  async list(): Promise<RecoveryRecord[]> {
+    const own = await run<RecoveryRecord[]>('readonly', (s) => s.getAll() as IDBRequest<RecoveryRecord[]>);
+    return [...(Array.isArray(own) ? own.filter((r) => r && typeof r.id === 'string' && r.manifest && Array.isArray(r.files)) : []), ...await fromEngine()];
+  },
+  async clear(): Promise<void> {
+    await run('readwrite', (s) => s.clear());
+    for (const id of [...held]) await recovery.drop(id);
+  },
 };
 
 const signature = (records: RecoveryRecord[]): string => records.map((r) => `${r.name}:${r.modified !== false ? 1 : 0}:${r.files.reduce((n, f) => n + f.blob.size, 0)}`).sort().join('|');

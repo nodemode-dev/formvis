@@ -4,6 +4,7 @@ import { readFileSync, renameSync, existsSync } from 'node:fs';
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const frontend = here('../../frontend');
 const shim = here('../../demo/src/shim/wasm-kernels.ts');
+const vectorShim = here('../../demo/src/shim/vector-library.ts');
 const appPage = here('../../frontend/index.html');
 const outDir = here('.');
 
@@ -11,7 +12,7 @@ const useShim = () => ({
   name: 'formvis-retouch-wasm-shim',
   enforce: 'pre',
   resolveId(source) {
-    return /(^|\/)wasm-kernels$/.test(source) ? shim : null;
+    return /(^|\/)wasm-kernels$/.test(source) ? shim : /(^|\/)vector\/library$/.test(source) ? vectorShim : null;
   },
 });
 

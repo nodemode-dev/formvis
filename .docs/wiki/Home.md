@@ -2,7 +2,7 @@
 
 formvis is a layered image editor for the web and the desktop, built in the NodeMode design system. It saves its own `.fvd` projects (older `.fmv` and `.formvis` projects still open) and opens NodeMode canvasor projects. It runs in a browser, inside NodeMode as a full-screen portal app, as a Tauri desktop app, and as an Android app that is still in testing. Outside agents drive it over MCP and from a command line through the same command catalogue the menus use.
 
-**Current version:** v2.17.2 · **Stack:** TypeScript and Vite (window), Python and FastAPI (engine), Rust (Tauri 2 shell and the wgpu renderer), Kotlin with Chaquopy (Android shell) · **Platforms:** macOS, Windows, Linux, web (browser), Android (in testing)
+**Current version:** v2.18.0 · **Stack:** TypeScript and Vite (window), Python and FastAPI (engine), Rust (Tauri 2 shell and the wgpu renderer), Kotlin with Chaquopy (Android shell) · **Platforms:** macOS, Windows, Linux, web (browser), Android (in testing)
 
 ## Status at a glance
 
@@ -28,6 +28,7 @@ The README's Status note, `CHANGELOG.md` and `./formvis counts --commands` (how 
 | [[Getting-Started]] | Install, boot, every dispatcher command, ports, the desktop download and the Android APK |
 | [[Architecture]] | How the window, the engine, the shells, the MCP server and the skills fit together |
 | [[Engine]] | The document engine in `frontend/src/engine/` |
+| [[Formvector]] | The shared vector library behind vector artwork layers: the pin, installing it, moving the pin |
 | [[Tools]] | The tool registry and the tool modules |
 | [[Brushes]] | Strokes, dynamics, `.abr` brushes, pen pressure |
 | [[Colour]] | Modes, depth, profiles, LittleCMS, Color Settings, DPX |

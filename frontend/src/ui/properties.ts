@@ -1,5 +1,6 @@
 import type { Engine } from '../engine';
 import { LAYER_ROLES, LAYER_ROLE_LABELS, layerRoleOf, type Layer, type ParaAttrs, type TextSpec } from '../engine/types';
+import { isArtwork } from '../engine/vector-art';
 import { baseDirection, paraOf } from '../engine/text';
 import { TYPE_LANGUAGES, setType } from '../extensions/tools/type';
 import { TEXT_ANTIALIAS, dropParaKeys } from '../engine';
@@ -39,7 +40,7 @@ function numField(unit: string, label: string, min: number, max: number, step: n
   return { root, set: (v) => { if (document.activeElement === input) return; input.value = v === null ? '' : String(Math.round(v * 100) / 100); input.disabled = v === null; } };
 }
 
-const kindIcon = (l: Layer): string => (l.isGroup ? 'folder' : l.adjustment ? 'halfCircle' : l.text ? 'typeTool' : l.vector ? 'rectTool' : l.smart ? 'smartObject' : 'image');
+const kindIcon = (l: Layer): string => (l.isGroup ? 'folder' : l.adjustment ? 'halfCircle' : l.text ? 'typeTool' : l.vector ? 'rectTool' : isArtwork(l) ? 'vectorArt' : l.smart ? 'smartObject' : 'image');
 
 /** The theme's text colour as r, g, b, for what is painted on canvases (brush tips, previews): near white in the dark
  *  themes, near black in the light ones, so nothing painted disappears into its background. */
@@ -216,7 +217,7 @@ export class PropertiesColumn {
       <div class="cv-props-transform cv-props-vmask-acts" hidden><button class="cv-btn" type="button" data-pcmd="vmask-invert">Invert</button></div>
       <button class="cv-props-section cv-props-live-head" type="button" aria-expanded="true" hidden>${icon('chevronDown', 12)}<span>Live Content</span></button>
       <dl class="cv-props-doc cv-props-live" hidden><dt>Kind</dt><dd data-live="kind"></dd><dt>Detail</dt><dd data-live="detail"></dd></dl>
-      <div class="cv-props-transform cv-props-live-acts" hidden><button class="cv-btn" type="button" data-pcmd="layer-content-options" data-live-for="fill adjustment" hidden>Edit...</button><button class="cv-btn" type="button" data-pcmd="edit-contents" data-live-for="smart" hidden>Edit Contents</button><button class="cv-btn" type="button" data-pcmd="smart-filters" data-live-for="smart" hidden>Smart Filters...</button><button class="cv-btn" type="button" data-pcmd="update-linked" data-live-for="link" hidden>Update</button><button class="cv-btn" type="button" data-pcmd="relink" data-live-for="link" hidden>Relink...</button><button class="cv-btn" type="button" data-pcmd="shape-style" data-live-for="shape" hidden>Fill and Stroke...</button><button class="cv-btn" type="button" data-pcmd="type-in-shape" data-live-for="shape" hidden>Fill with Text</button><button class="cv-btn" type="button" data-pcmd="type-shape-release" data-live-for="intext" hidden>Release from Shape</button><button class="cv-btn" type="button" data-pcmd="artboard-options" data-live-for="artboard" hidden>Artboard Options...</button></div>
+      <div class="cv-props-transform cv-props-live-acts" hidden><button class="cv-btn" type="button" data-pcmd="layer-content-options" data-live-for="fill adjustment" hidden>Edit...</button><button class="cv-btn" type="button" data-pcmd="edit-vector-artwork" data-live-for="artwork" hidden>Edit Vector Artwork...</button><button class="cv-btn" type="button" data-pcmd="edit-contents" data-live-for="contents" hidden>Edit Contents</button><button class="cv-btn" type="button" data-pcmd="smart-filters" data-live-for="smart" hidden>Smart Filters...</button><button class="cv-btn" type="button" data-pcmd="update-linked" data-live-for="link" hidden>Update</button><button class="cv-btn" type="button" data-pcmd="relink" data-live-for="link" hidden>Relink...</button><button class="cv-btn" type="button" data-pcmd="shape-style" data-live-for="shape" hidden>Fill and Stroke...</button><button class="cv-btn" type="button" data-pcmd="type-in-shape" data-live-for="shape" hidden>Fill with Text</button><button class="cv-btn" type="button" data-pcmd="type-shape-release" data-live-for="intext" hidden>Release from Shape</button><button class="cv-btn" type="button" data-pcmd="artboard-options" data-live-for="artboard" hidden>Artboard Options...</button></div>
       <button class="cv-props-section cv-props-quick-head" type="button" aria-expanded="true" hidden>${icon('chevronDown', 12)}<span>Quick Actions</span></button>
       <div class="cv-props-transform cv-props-quick" hidden><button class="cv-btn" type="button" data-pcmd="remove-bg" data-quick-for="pixel" hidden>Remove Background</button><button class="cv-btn" type="button" data-pcmd="select-subject" data-quick-for="pixel" hidden>Select Subject</button><button class="cv-btn" type="button" data-pcmd="convert-smart" data-quick-for="pixel" hidden>Convert to Smart Object</button><button class="cv-btn" type="button" data-pcmd="rasterize" data-quick-for="raster" hidden>Rasterize Layer</button><button class="cv-btn" type="button" data-pcmd="add-mask" data-quick-for="maskless" hidden>Add Layer Mask</button></div>
       <button class="cv-props-section cv-props-role-head" type="button" aria-expanded="true" hidden>${icon('chevronDown', 12)}<span>Generation Role</span></button>
@@ -342,7 +343,7 @@ export class PropertiesColumn {
       vf.density.set(vk ? vk.density ?? 100 : null);
       vf.feather.set(vk ? vk.feather ?? 0 : null);
       const fc = a?.fillContent, kinds = new Set<string>();
-      if (a?.smart) kinds.add('smart');
+      if (a?.smart) { kinds.add('smart'); kinds.add(isArtwork(a) ? 'artwork' : 'contents'); }
       if (a?.smart?.link) kinds.add('link');
       if (fc) kinds.add('fill');
       if (a?.adjustment) kinds.add('adjustment');
@@ -376,7 +377,7 @@ export class PropertiesColumn {
       for (const b of alignBody.querySelectorAll<HTMLButtonElement>('button')) if (b.disabled !== !a) b.disabled = !a;
       const hex = (c: { r: number; g: number; b: number }): string => `#${[c.r, c.g, c.b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
       if (a?.smart) {
-        setText(liveCell('kind'), a.smart.link ? 'Linked Smart Object' : 'Smart Object');
+        setText(liveCell('kind'), isArtwork(a) ? 'Vector Artwork' : a.smart.link ? 'Linked Smart Object' : 'Smart Object');
         setText(liveCell('detail'), `${a.smart.link ? `${a.smart.link.name}, ` : ''}${a.smart.filters.length} smart filter${a.smart.filters.length === 1 ? '' : 's'}`);
       } else if (fc) {
         setText(liveCell('kind'), fc.kind === 'solid' ? 'Solid Color fill' : fc.kind === 'gradient' ? 'Gradient fill' : 'Pattern fill');

@@ -25,6 +25,7 @@ export interface OpenedProject { session: string; name: string; manifest: Record
 /** The library's folder (1.58.8, L13): where it is, the default, whether it is fixed by the engine's environment, and
  *  the synced folders found on this computer with a Formvis folder suggested in each. */
 export interface LibraryFolder { folder: string; default: string; custom: boolean; fixed: boolean; synced: Array<{ label: string; base: string; suggested: string }> }
+export interface DrawingPage { svg: string; width: number; height: number; unit: string }
 export interface FilePart { name: string; blob: Blob }
 /** Sign-in for the user's own ComfyUI server; the secret is kept by the engine and only whether it is set comes back. */
 export interface ComfyAuth { mode: 'none' | 'basic' | 'bearer' | 'header'; user: string; header: string; hasSecret: boolean; store: 'system' | 'file' }
@@ -203,6 +204,10 @@ export const api = {
   async largeAssemble(name: string, width: number, height: number, places: Array<{ x: number; y: number }>, parts: FilePart[]): Promise<{ file: string; url: string; bytes: number }> {
     return (await (await request('/large/assemble', { method: 'POST', body: form({ name, width: String(width), height: String(height), places: JSON.stringify(places) }, parts) })).json()) as { file: string; url: string; bytes: number };
   },
+  /** A copy of an assembled picture at a path chosen in the save panel, made by the engine; the path written. */
+  async largeSaveTo(file: string, path: string): Promise<string> {
+    return ((await (await request(`/large/exports/${encodeURIComponent(file)}/save-to`, { method: 'POST', headers: LOCAL, body: form({ path }) })).json()) as { path: string }).path;
+  },
   async largeForget(id: string): Promise<void> { try { await request(`/large/${id}`, { method: 'DELETE' }); } catch { /* gone */ } },
 
   /** Plugins (1.52.6): the plugins folder's files. */
@@ -349,6 +354,8 @@ export const api = {
     return (await (await request('/comfyui/auth', { method: 'POST', body: form({ mode, user, header, ...(secret ? { secret } : {}), ...(forgetSecret ? { forget_secret: 'true' } : {}) }) })).json()) as ComfyAuth;
   },
 
+  /** The engine's /link routes (io/form-link.ts): File > Send To and what other Form apps sent here. */
+  async linkCall(path: string, init?: RequestInit): Promise<Response> { return request(`/link${path}`, init); },
   /** The engine's /comfyui/bridge routes (2.9.0); an error carries `detail.code` and `detail.detail` as `code` and `info`. */
   async bridgeCall(path: string, init?: RequestInit): Promise<Response> {
     if (!(await serviceReady())) throw new ApiError(NOT_RUNNING, 0);
@@ -776,6 +783,11 @@ export const api = {
   async imagePages(file: Blob, name: string): Promise<Array<{ index: number; width: number; height: number; mode: string }>> {
     return ((await (await request('/io/pages', { method: 'POST', body: form({}, [{ name, blob: file }], 'file') })).json()) as { pages: Array<{ index: number; width: number; height: number; mode: string }> }).pages;
   },
+  /** A .cdr or .cmx drawing's pages as SVG text; an ApiError of status 424 means the drawing reader is not installed. */
+  async drawingPages(file: Blob, name: string): Promise<{ pages: DrawingPage[]; warnings: string[]; fonts: string[] }> {
+    return (await (await request('/io/drawing', { method: 'POST', body: form({}, [{ name, blob: file }], 'file') })).json()) as { pages: DrawingPage[]; warnings: string[]; fonts: string[] };
+  },
+  async installDrawingReader(): Promise<void> { await request('/io/drawing/install', { method: 'POST' }); },
   async library(): Promise<LibraryItem[]> {
     return (await (await request('/projects')).json()) as LibraryItem[];
   },
@@ -796,14 +808,15 @@ export const api = {
   async openPath(path: string): Promise<OpenedProject> {
     return (await (await request('/projects/open-path', { method: 'POST', headers: { ...LOCAL, 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) })).json()) as OpenedProject;
   },
-  /** Any file at a path on this computer as a File, to open like one dropped on the window (1.87.0). */
-  async readPath(path: string): Promise<File> {
-    const blob = await (await request('/io/read-path', { method: 'POST', headers: LOCAL, body: form({ path }) })).blob();
+  /** Any file at a path on this computer as a File, to open like one dropped on the window (1.87.0). `kinds` are the endings, each with its dot, taken here beside the engine's own list of projects and pictures. */
+  async readPath(path: string, kinds: readonly string[] = []): Promise<File> {
+    const blob = await (await request('/io/read-path', { method: 'POST', headers: LOCAL, body: form({ path, kinds: kinds.join(',') }) })).blob();
     return new File([blob], path.split(/[\\/]/).pop() || 'file');
   },
-  /** An export written at a path the person chose in the desktop app's save panel (1.87.0). */
-  async writePath(path: string, blob: Blob): Promise<string> {
-    const r = await request('/io/write-path', { method: 'POST', headers: LOCAL, body: form({ path }, [{ name: 'file', blob }], 'file') });
+  /** An export written at a path the person chose in the desktop app's save panel (1.87.0); `kind` is the ending of a
+   *  format a plug-in added. */
+  async writePath(path: string, blob: Blob, kind = ''): Promise<string> {
+    const r = await request('/io/write-path', { method: 'POST', headers: LOCAL, body: form({ path, ...(kind ? { kind } : {}) }, [{ name: 'file', blob }], 'file') });
     return ((await r.json()) as { path: string }).path;
   },
   /** Size and modification time of files on this computer (1.87.1), for Home's recent files. */
@@ -845,6 +858,19 @@ export const api = {
     const body = form({}, files.map((f) => ({ name: f.name, blob: f })), 'files');
     if (paths.length) files.forEach((f, i) => body.append('paths', paths[i] ?? f.name));
     return (await (await request('/projects/import', { method: 'POST', body })).json()) as OpenedProject;
+  },
+  /** Recovery copies the engine keeps (routers/recovery.py): their ids, and whether this launch should keep its own there. */
+  async recoveryCopies(): Promise<{ away: boolean; copies: string[] }> {
+    return (await (await request('/recovery')).json()) as { away: boolean; copies: string[] };
+  },
+  async keepRecovery(id: string, manifest: object, files: FilePart[]): Promise<void> {
+    await request(`/recovery/${encodeURIComponent(id)}`, { method: 'POST', body: form({ manifest: JSON.stringify(manifest) }, files) });
+  },
+  async readRecovery(id: string): Promise<OpenedProject> {
+    return (await (await request(`/recovery/${encodeURIComponent(id)}`)).json()) as OpenedProject;
+  },
+  async dropRecovery(id: string): Promise<void> {
+    await request(`/recovery/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
   async fetchAsset(url: string): Promise<Blob> {
     return (await request(url.startsWith('/api') ? url.slice(4) : url)).blob();
@@ -888,8 +914,8 @@ export const api = {
     if (icc) body.append('icc', new Blob([icc as Uint8Array<ArrayBuffer>], { type: 'application/vnd.iccprofile' }), 'profile.icc');
     return (await request('/io/pdf-pages', { method: 'POST', body })).blob();
   },
-  async exportFile(blob: Blob, name: string, folder = ''): Promise<string> {
-    const r = await request('/io/export', { method: 'POST', body: form(folder ? { name, folder } : { name }, [{ name, blob }], 'file') });
+  async exportFile(blob: Blob, name: string, folder = '', kind = ''): Promise<string> {
+    const r = await request('/io/export', { method: 'POST', body: form({ name, ...(folder ? { folder } : {}), ...(kind ? { kind } : {}) }, [{ name, blob }], 'file') });
     return ((await r.json()) as { path: string }).path;
   },
   /** A file written into `folder` beside the document at `document` (Image Assets on save); the path written. */

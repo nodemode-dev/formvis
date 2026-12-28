@@ -4,6 +4,54 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.18.0 · 2026-12-26
+
+### Added
+
+- Vector artwork layers: Layer > New > Vector Layer opens an empty artboard in a vector editor with drawing tools, layers and color, and Done makes a layer of it. Double-click the layer's thumbnail to edit the drawing again. The layer stays sharp at any zoom, size and export scale, and takes masks, styles and blend modes like any other. With a warp or live smart filters it keeps its pixels.
+- Layer > Vector Artwork places an SVG or a FormPath `.fpth` project, a layer for each artboard, turns a shape layer into artwork, and turns artwork into pixels. An SVG placed as a smart layer opens in the vector editor too.
+- File > Send To sends the document or the active layer to another Form app on the same computer. A vector artwork layer goes to FormPath as its whole drawing and comes back editable, in the layer it left. Both apps must be running a version that has Send To; an installed one that is closed opens first. Nothing leaves your computer.
+- What another Form app sends waits in a notice with Open, Place as Layer and Decline. Send Back returns it, and Replace Layer or Replace Document puts what comes back in the original's place in one undo step. The way back is kept until formvis closes.
+- `.cdr` and `.cmx` drawings open, or are placed, a page at a time: as a smart layer that stays sharp, as shape layers or as pixels. formvis offers to install the separate program that reads them with the first such file. That program does not exist for every system until its first release, and formvis says so when there is none for your computer. In testing it opened files up to version 15 of the format; newer ones are untested. formvis does not write these formats.
+- Agents have three more tools, `link_apps`, `link_send` and `link_open`, 146 in all. They ask you before sending or opening.
+
+### Improved
+
+- An SVG smart object in a PSD opens as editable vector artwork when it is only moved, scaled, turned or flipped. It came in as pixels with a note that its contents could not be read.
+
+### Fixed
+
+- An SVG sized in inches, millimetres or points opens as shapes at its real size. A drawing 8.5 inches wide came in 8.5 pixels wide.
+
+### Known issues
+
+- Not checked for this version: macOS, Windows, Android, and drawing vector artwork on a graphics card.
+
+## 2.17.3 · 2026-12-25
+
+A fix release: projects save and open whole, and Image Size, Crop and Undo keep layers what they are.
+
+### Fixed
+
+- A project with very many shape points opens again after saving. It was saved with success and then refused as too large; projects saved that way open now.
+- Projects with much vector data, a large color profile or 3D model, more than 1,000 pictures, very large CMYK, 16-bit or 32-bit layers, or smart objects nested more than four deep can be saved. Saving and opening large ones takes far less memory, and a project over a limit is refused with the reason before anything is written.
+- Image Size keeps type editable; every type layer became plain pixels without a word. Smart objects no longer jump to their old size when a filter is changed afterwards, nor stars, lines, arrows and drawn shapes when their color, stroke or sides change, and a shape's stroke is scaled with it.
+- Type stays editable when a document goes from 32 bits to 16 or 8, or to another color mode or profile.
+- Crop, Canvas Size, Image Size, flips and rotation take every animation frame, Position keyframe, layer comp, path and picture frame along, and Undo brings them back. Only the frame on screen was right before, so an exported GIF showed the wrong part of the others. Undoing a change of frame no longer copies one frame over another, and count marks keep their group.
+- Undo of Fill, Clear, Invert, the auto adjustments, Paint Bucket, Gradient and similar gives a layer its own size back. In 16-bit, CMYK and Lab documents the same edits, and painting, on a layer smaller than the canvas land in the right place.
+- Rasterize Layer Style and Flatten All Layer Effects keep the look of a layer with a mask; a stroke or shadow moved to the edge of the hidden part.
+- Cropping with filled edges keeps a smart object, type or shape at the bottom as it is; the new area goes on a layer of its own beneath it.
+- Opening a project brings back what was lost on the way: note authors and colors, Image Assets on Save, line, arrow and heart settings, the artboard lock, Pixel Replacement alignment and clip, the transparent entry of Indexed Color, whole measurements, paths with more than 1,000 outlines, the holes of even-odd shapes and masks, and effects that are switched off.
+- A recovery copy that cannot be opened is named and kept for the next start instead of deleted, and the question after a crash says when Cancel deletes the copies for good.
+- Desktop: when another program holds formvis's port, recovery copies and imported brushes are no longer out of reach for good. The window says so for that start, and they are back at the next one.
+- Linux: Save As and Save a Copy ask before they replace a project when the name was typed without `.fvd`.
+- Desktop: Open, Open Recent and a double click open every kind of file they offer, such as `.pef`, `.afphoto` and `.psdt`, and the pickers for LUTs, color tables, styles, actions, profiles, fonts, video and 3D models read their files again.
+- Desktop: Camera Raw settings, tool presets, Liquify meshes, color tables, prompt templates, performance reports, plug-in formats and assembled tiles ask where to save. On a Mac they could end in nothing.
+- Closing a tab asks again when the document changed while it was being saved, and Image Assets on Save writes the assets of the document that was saved, also when another tab is chosen meanwhile.
+- Agents: a save, an export, a risky command or a generation stays with the document it was asked for when another tab is chosen while the question is open, and the question names the document.
+- Agents: a file that does not open is reported as an error, and every edit that did nothing says why. Before, both were answered as done.
+- Agents: `add_adjustment` and `set_adjustment` apply their values for Curves, Levels, Hue/Saturation, Exposure, Gradient Map and Grain, and a blend mode that does not exist is refused.
+
 ## 2.17.2 · 2026-12-26
 
 A small fix release.
@@ -5158,7 +5206,6 @@ Versions now run 1.50.1 to 1.50.9, then 1.51.x (1.49.10 would have been 1.50.0).
 
 ### Fixed
 
-
 ## 0.45.0 · 2026-09-21
 
 ### Added
@@ -5234,7 +5281,6 @@ Versions now run 1.50.1 to 1.50.9, then 1.51.x (1.49.10 would have been 1.50.0).
 
 ### Changed
 
-
 ## 0.36.0 · 2026-09-21
 
 ### Added
@@ -5275,7 +5321,6 @@ Versions now run 1.50.1 to 1.50.9, then 1.51.x (1.49.10 would have been 1.50.0).
 ## 0.31.1 · 2026-09-20
 
 ### Changed
-
 
 ## 0.31.0 · 2026-09-20
 

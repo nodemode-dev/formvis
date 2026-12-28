@@ -1,5 +1,7 @@
 /** Thai, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const th: Record<string, string> = {
+  'Replace project?': 'แทนที่โปรเจกต์หรือไม่', '{file} already exists in {folder}.': 'มี {file} อยู่แล้วใน {folder}',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'ครั้งนี้เข้าถึงสำเนากู้คืนและแปรงที่นำเข้าจากการเปิดใช้ครั้งก่อน ๆ ไม่ได้ เพราะโปรแกรมอื่นกำลังใช้ที่อยู่ที่ formvis ใช้เก็บข้อมูลเหล่านั้น ไม่มีอะไรสูญหาย: ปิดโปรแกรมนั้นแล้วเปิด formvis อีกครั้ง',
   'Working': 'กำลังประมวลผล',
   'GPU': 'GPU',
   'CPU': 'CPU',

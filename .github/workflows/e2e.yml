@@ -39,6 +39,8 @@ jobs:
         id: py
         with:
           python-version: '3.12'
+      - name: formvector, fetched from formai-binaries and checked against frontend/formvector.json
+        run: python setup/formvector.py
       - run: npm ci
         working-directory: frontend
       # The whole test environment is cached, not only pip's downloads, so a shard with unchanged requirements skips

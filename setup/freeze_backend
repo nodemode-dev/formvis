@@ -56,6 +56,8 @@ sep=":"
 ext="$(cv_exe)"
 src="$(cv_native_path "$FORMVIS_ROOT")"
 extra=(--additional-hooks-dir "$src/setup/pyi_hooks")
+python "$src/setup/formlink.py" || cv_die "formlink, which File > Send To needs, could not be installed; see the line above"
+extra+=(--paths "$src/backend/vendor" --hidden-import formlink --hidden-import formlink.fastapi_routes)
 [ -z "${FORMVIS_PYI_ARCH:-}" ] || extra+=(--target-arch "$FORMVIS_PYI_ARCH")
 if [ "${FORMVIS_FREEZE_ML:-0}" = 1 ]; then extra+=(--collect-all rembg --hidden-import onnxruntime --hidden-import rembg); fi
 if [ "${FORMVIS_HEIF:-1}" = 0 ]; then

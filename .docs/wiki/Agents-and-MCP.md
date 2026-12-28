@@ -1,6 +1,6 @@
 # Agents and MCP
 
-Outside agents (Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and any MCP client) edit what is open in the window through three layers that share one set of rules: the MCP tools, the command catalogue and Agent Connect. `agents/manifest.json` is the generated summary of what formvis offers agents: 143 MCP tools (38 read-only, 11 that wait for approval), two transports (stdio and HTTP), the four skills, the terminal dock and the extension host.
+Outside agents (Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and any MCP client) edit what is open in the window through three layers that share one set of rules: the MCP tools, the command catalogue and Agent Connect. `agents/manifest.json` is the generated summary of what formvis offers agents: 146 MCP tools (39 read-only, 13 that wait for approval), two transports (stdio and HTTP), the four skills, the terminal dock and the extension host.
 
 ## Transports
 
@@ -32,7 +32,7 @@ The terminal dock (`frontend/src/dock/`, adapted to formvis by `frontend/src/doc
 
 | Source path | What lives there |
 | --- | --- |
-| `backend/app/routers/mcp.py` | The MCP server (`/mcp`): 143 tools (132 in `TOOLS` and 11 from `mcp_pack.py`; `comfy_bridge_status` and `comfy_bridge_workflows` read the FormBridge pack in ComfyUI with no window, `comfy_bridge_run` asks first and runs the `bridge-run` command through the window), each description ending in a "Use when" line; `/mcp?tools=core` lists the 31 most used for clients that cap tools |
+| `backend/app/routers/mcp.py` | The MCP server (`/mcp`): 146 tools (135 in `TOOLS` and 11 from `mcp_pack.py`; `link_apps` lists the other Form apps and waiting work with no window, `link_send` and `link_open` ask first; `comfy_bridge_status` and `comfy_bridge_workflows` read the FormBridge pack in ComfyUI with no window, `comfy_bridge_run` asks first and runs the `bridge-run` command through the window), each description ending in a "Use when" line; `/mcp?tools=core` lists the 31 most used for clients that cap tools |
 | `frontend/src/automation/agent-bridge.ts` | The window side: polls the engine for tool calls, runs them through the engine and the catalogue, answers |
 | `frontend/src/automation/catalogue.ts`, `command-meta.ts` | The command catalogue: every registered command, `tool.select.*`, `tool.options.*` and seven exact actions (`paint.stroke`, `select.rect`, `select.ellipse`, `select.lasso`, `layer.set`, `adjust.apply`, `filter.apply`); the words for each id live in `command-meta.ts` |
 | `backend/app/routers/commands.py` | `POST /api/commands/catalogue` (the window mirrors its catalogue to `commands-catalogue.json` in the data folder), `GET /api/commands`, `GET /api/commands/{id}`, `POST /api/commands/{id}` |

@@ -1,5 +1,7 @@
 /** Italian, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const it: Record<string, string> = {
+  'Replace project?': 'Sostituire il progetto?', '{file} already exists in {folder}.': '{file} esiste già in {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Le copie di recupero e i pennelli importati negli avvii precedenti questa volta non sono raggiungibili, perché un altro programma usa l’indirizzo sotto cui formvis li conserva. Non è andato perso nulla: chiudi quel programma e riavvia formvis.',
   'Working': 'Elaborazione in corso',
   'GPU': 'GPU',
   'CPU': 'CPU',

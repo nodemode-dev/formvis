@@ -1,5 +1,7 @@
 /** Serbian in Latin script, part c: strings the app assembles at run time, keyed by the English. */
 export const srLatn: Record<string, string> = {
+  'Replace project?': 'Zameniti projekat?', '{file} already exists in {folder}.': '{file} već postoji u fascikli {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Kopije za oporavak i uvezene četkice iz ranijih pokretanja ovog puta nisu dostupne, jer drugi program koristi adresu pod kojom ih formvis čuva. Ništa nije izgubljeno: zatvorite taj program i ponovo pokrenite formvis.',
   'Working': 'Obrada u toku',
   'GPU': 'GPU',
   'CPU': 'CPU',

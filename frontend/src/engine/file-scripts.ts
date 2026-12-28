@@ -44,22 +44,23 @@ function bakeable(l: Layer): boolean {
   return !l.isGroup && !l.adjustment && !l.smart && !l.tiled && !!l.raster;
 }
 
-/** Flatten All Layer Effects: each styled layer drawn alone at the document's size with its effects (its mask, clip
- *  and group left out, the mask staying on the layer to cut the baked pixels as it cut the style), the effects then
- *  cleared. The layer's fill and opacity stay on it, so the look is unchanged. Returns the patches by id and how many
- *  type, shape or fill layers were rasterized on the way. */
+/** Flatten All Layer Effects: each styled layer drawn alone at the document's size with its effects and the masks that
+ *  are on (its clip and group left out), those masks and the effects then cleared; a mask that is off stays on the
+ *  layer. The layer's opacity stays on it, so the look is unchanged. Returns the patches by id and how many type, shape
+ *  or fill layers were rasterized on the way. */
 export function bakeEffects(doc: Doc, work: Renderer, only?: ReadonlySet<ID>): { patches: Map<ID, Partial<Layer>>; rasterized: number } {
   const patches = new Map<ID, Partial<Layer>>();
   let rasterized = 0;
   for (const l of doc.layers) {
     if (!bakeable(l) || !effectsActive(l.effects) || (only && !only.has(l.id))) continue;
-    const alone: Layer = { ...l, parentId: null, clipId: null, visible: true, opacity: 1, blend: 'normal', blendIf: null, knockout: 'none', mask: null, vectorMask: null };
+    const masked = !!l.mask?.enabled && !!l.mask.raster, shaped = !!l.vectorMask?.enabled;
+    const alone: Layer = { ...l, parentId: null, clipId: null, visible: true, opacity: 1, blend: 'normal', blendIf: null, knockout: 'none', mask: masked ? l.mask : null, vectorMask: shaped ? l.vectorMask : null };
     const out = renderDoc(work, { ...doc, layers: [alone] });
     const r = new Raster(out.width, out.height);
     r.ctx.drawImage(out as CanvasImageSource, 0, 0);
     r.touch();
     if (l.text || l.vector || l.shape || l.fillContent) rasterized++;
-    patches.set(l.id, { ...PLAIN, raster: r, transform: docTransform(r.width, r.height), effects: null, fill: 1, ...(l.mask && l.mask.placement === null ? { mask: { ...l.mask, placement: { ...l.transform } } } : {}) });
+    patches.set(l.id, { ...PLAIN, raster: r, transform: docTransform(r.width, r.height), effects: null, fill: 1, ...(masked ? { mask: null } : l.mask && l.mask.placement === null ? { mask: { ...l.mask, placement: { ...l.transform } } } : {}), ...(shaped ? { vectorMask: null } : {}) });
   }
   return { patches, rasterized };
 }

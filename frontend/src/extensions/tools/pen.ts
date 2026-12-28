@@ -86,7 +86,7 @@ export const penTool: Tool = {
           ctx.engine.setWorkPath({ subpaths: [sp] });
           ctx.engine.endPathEdit();
           ctx.engine.fillPath();
-          ctx.engine.setWorkPath(rest.length ? { subpaths: rest } : null);
+          ctx.engine.setWorkPath(rest.length ? { ...vp, subpaths: rest } : null);
           return;
         }
         active = null;

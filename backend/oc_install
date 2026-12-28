@@ -21,3 +21,4 @@ if [[ "$OSTYPE" == "darwin"* ]]; then
 else
   pip install -r requirements.txt
 fi
+python ../setup/formlink.py || cv_say "formlink did not install, so File > Send To is off; the rest works. Retry with python3 setup/formlink.py"

@@ -1,5 +1,7 @@
 /** Norwegian Bokmal, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const nb: Record<string, string> = {
+  'Replace project?': 'Erstatte prosjektet?', '{file} already exists in {folder}.': '{file} finnes allerede i {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Gjenopprettingskopier og importerte pensler fra tidligere oppstarter er utilgjengelige denne gangen, fordi et annet program bruker adressen formvis lagrer dem under. Ingenting er tapt: lukk det programmet og start formvis på nytt.',
   'Working': 'Arbeider',
   'GPU': 'GPU',
   'CPU': 'CPU',

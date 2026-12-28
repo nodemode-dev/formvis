@@ -1,5 +1,7 @@
 /** Korean, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const ko: Record<string, string> = {
+  'Replace project?': '프로젝트를 바꿀까요?', '{file} already exists in {folder}.': '{folder}에 {file} 파일이 이미 있습니다.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': '이전 실행의 복구 사본과 가져온 브러시는 formvis가 보관에 쓰는 주소를 다른 프로그램이 사용하고 있어 이번에는 불러올 수 없습니다. 사라진 것은 없습니다. 그 프로그램을 닫고 formvis를 다시 시작하세요.',
   'Working': '처리 중',
   'GPU': 'GPU',
   'CPU': 'CPU',

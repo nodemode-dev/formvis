@@ -18,7 +18,7 @@ import { fillVector, mapPath, pathBounds, samplePath, shiftPath, subdividePath, 
 import { boxMap, chosenIndices, mappedPath, mirrorAbout, pathBox, turnAbout, type PathTransformEdit } from './path-transform';
 import { simplify, smoothAnchors } from './curve-fit';
 export { PATH_OPS, type PathOp } from './paths';
-import { charStyleOf, defaultText, liveText, loadTextFont, renderText, styleOf, textKey, warpPoint as textWarpPoint, WARP_STYLES, withCharStyle, withStyle } from './text';
+import { charStyleOf, defaultText, liveText, loadTextFont, renderText, styleOf, textKey, typeOn, warpPoint as textWarpPoint, WARP_STYLES, withCharStyle, withStyle } from './text';
 import { BASIC_PARAGRAPH, CHARACTER_RESET, PARAGRAPH_RESET, basicParagraph, readTypeDefaults, saveTypeDefaults } from './type-defaults';
 import type { CharacterStyle } from './types';
 import { Emitter } from './events';
@@ -41,7 +41,7 @@ import { SelectionMask, traceOutline, type SelectionMode } from './selection';
 import { selectionFeatures } from './measure-features';
 import { CANVAS_PIXELS, CANVAS_SIDE, Raster, createSurface, ctxOf, surfaceVersion, toBlob, type Surface, type Ctx2D } from './surface';
 import { projectBack, type PanoramaLink } from './panorama';
-import { applyMat, boundsOf, contains, integral, intersectRect, invert, isAxisAligned, mul, placement, rotation, sameTransform, scaling, setMat, transformBounds, translation, unionRect, unitPoint, type Inset, type Mat } from './geometry';
+import { applyMat, boundsOf, contains, integral, intersectRect, invert, isAxisAligned, matScale, mul, placement, rotation, sameTransform, scaling, setMat, transformBounds, translation, unionRect, unitPoint, type Inset, type Mat } from './geometry';
 import { ancestors, byId, descendantIds, groupIsolated, hierarchy, isDescendant } from './tree';
 import { dragged, following, rounded, type DragMode } from './transform';
 import { againQuad, carried, cornersOf, cropWarp, distortDragged, distortUsable, maskEdgeTone, visibleBounds, warpRaster, type DistortMode, type Warped, imageCorners, homography, project, inverse3 } from './distort';
@@ -64,6 +64,7 @@ import * as IE from './image-edit';
 import { diffRegions } from './image-diff';
 import * as DS from './document-size';
 import { borderCoverage, borderFill, type BorderMode } from './canvas-border';
+import { carryBetween, carryKept, shownElsewhere, type CanvasChange, type CarryHost } from './canvas-carry';
 import * as AB from './artboard-ops';
 import { artboardCover, artboardFill } from './artboard-gpu';
 import * as GD from './guides-ops';
@@ -72,6 +73,8 @@ import * as NT from './notes-ops';
 import * as BX from './boxes';
 import * as SM from './smart-ops';
 import * as SOB from './smart-object-ops';
+import { ArtSharp, artPlain, artRaster, artShort, artSize, isArtwork, type ArtPainter, type ArtSource } from './vector-art';
+import * as LK from './link-ops';
 import { deformNow, matBox } from './smart-deform';
 import * as MO from './mode-ops';
 import * as SN from './snapshot-ops';
@@ -178,6 +181,7 @@ export { dropParaKeys, hasParas, paraOf, shiftParas, withParaAttrs, type ParaLoo
 export { addPattern, allPatterns, patternById, projectPatterns, type Pattern } from './patterns';
 export { FRAME_DELAYS, captureFrame, frameLayers, timelineData, timelineFrom, type Frame, type FrameLayer, type Timeline } from './timeline';
 export { anchorNear, cornerAt, nearestSegment, pathBounds, pathData, pathFrom, pathSetData, pathSetFrom, splitSegment, tracePath, type Anchor, type NamedPath, type PathSet, type SubPath, type VectorPath } from './paths';
+export { linkFrame, linkPixels, linkable } from './link-ops';
 export { curvesKernel, exposureKernel, gradientMapKernel, levelsKernel } from './kernels';
 export type { Kernel, KernelContext } from './kernels';
 
@@ -390,8 +394,8 @@ export class Engine {
   selectionShift: TE.SelectionShift | null = null;
   private currentId: string | null = null;
   private viewSize = { w: 800, h: 600 };
-  private readonly display = Object.assign(new Renderer(), { effectWorker, onEffects: (): void => this.emit('render', null) });
-  private readonly work = new Renderer();
+  private readonly display = Object.assign(new Renderer(), { effectWorker, onEffects: (): void => this.emit('render', null), sharp: new ArtSharp((sm) => this.artOf(sm), () => this.emit('render', null)) });
+  private readonly work = Object.assign(new Renderer(), { sharp: new ArtSharp((sm) => this.artOf(sm)) });
   private stroke: { project: Project; layerId: ID; target: Target; s: PixelStroke; heal?: HealMode | 'remove'; healFrom?: Pt; quick?: Raster; meet?: SelectionMask | null; alpha?: { id: ID; raster: Raster } } | null = null;
 
   /** Quick Mask (Q): the Brush and Eraser paint the selection itself, white adding to it and black
@@ -1042,13 +1046,26 @@ export class Engine {
     this.measureChanged();
   }
   private marksKeep(p: Project, prior: Doc, name: string, before: { samplers: Pt[]; ruler: { a: Pt; b: Pt } | null }): void {
-    this.markSteps.set(prior, { name, after: p.doc, before, then: this.marksNow(p) });
+    this.markSteps.set(p.history.startOf(prior), { name, after: p.doc, before, then: this.marksNow(p) });
   }
-  carryMeasure(p: Project, prior: Doc, name: string, map: (x: number, y: number) => Pt): void {
+  /** `more`: a perspective's plane, and what layer styles were scaled by; both for `carryKept`. */
+  carryMeasure(p: Project, prior: Doc, name: string, map: (x: number, y: number) => Pt, more: Omit<CanvasChange, 'map'> = {}): void {
     const before = this.marksNow(p);
+    this.carryKept(p, prior, { ...more, map });
     this.marksMove(p, map, true);
     this.marksKeep(p, prior, name, before);
   }
+  /** The frames, Position keyframes, comps, frame shapes and paths taken along with a change of the canvas, as part of the
+   *  step being made (canvas-carry.ts). */
+  private carryKept(p: Project, prior: Doc, c: CanvasChange): void {
+    p.history.addCarried(carryKept(this.carryHost, p, prior, c));
+  }
+  private readonly carryHost: CarryHost = {
+    timelineOf: (p) => this.timelineOf(p),
+    setTimeline: (p, t) => { this.timelines.set(p, t); },
+    pathSet: (p) => this.pathSet(p),
+    changed: (p, what) => { if (what === 'paths') this.pathsChanged(p); else this.emit('timeline', null); },
+  };
   private marksBack(p: Project, e: { name: string; before: { doc: Doc }; after: { doc: Doc } }, undoing: boolean): void {
     const r = this.markSteps.get(e.before.doc);
     if (!r || (r.name !== e.name && r.after !== e.after.doc)) return;
@@ -1468,16 +1485,17 @@ export class Engine {
     p.history.begin(name, p.snapshot());
     let ok: boolean | void = true;
     const cmyk = p.doc.mode === 'cmyk';
-    const deepBefore = (p.doc.depth ?? 8) > 8 || cmyk || p.doc.mode === 'lab' ? new Map(p.doc.layers.map((l) => [l.id, l])) : null;
+    let deepBefore = (p.doc.depth ?? 8) > 8 || cmyk || p.doc.mode === 'lab' ? new Map((p.history.pendingDoc ?? p.doc).layers.map((l) => [l.id, l])) : null;
     try { ok = fn(p); } catch (err) {
       if (nested) throw err;
       this.rollBack(p, name, err);
       return false;
     }
+    if (p.history.onlyGrown(p.doc)) deepBefore = null;
     if (deepBefore && !nested) this.deriveChannels(p, deepBefore, p.history.pendingPatches);
     if (deepBefore && !nested && p.doc.layers.some((l) => { const o = deepBefore.get(l.id); return !!o?.channels && l.raster !== o.raster && l.channels === o.channels; })) {
       const r = p.history.rollback();
-      if (r) { for (let i = r.patches.length - 1; i >= 0; i--) { const q = r.patches[i]; q.raster.write(q.before, q.x, q.y); } p.doc = r.before.doc; p.selection = r.before.selection; }
+      if (r) { for (let i = r.patches.length - 1; i >= 0; i--) { const q = r.patches[i]; q.raster.write(q.before, q.x, q.y); } for (const c of r.carried.reverse()) c.back(); p.doc = r.before.doc; p.selection = r.before.selection; }
       this.refresh();
       this.notice(cmyk ? `${name} does not work in CMYK yet. Image > Mode > RGB Color to use it.` : `${name} does not work in ${p.doc.depth} bits yet. Image > Mode > 8 Bits/Channel to use it.`);
       return false;
@@ -1493,6 +1511,7 @@ export class Engine {
     const r = p.history.rollback();
     if (r) {
       for (let i = r.patches.length - 1; i >= 0; i--) { const q = r.patches[i]; q.raster.write(q.before, q.x, q.y); }
+      for (const c of r.carried.reverse()) c.back();
       p.doc = r.before.doc;
       p.selection = r.before.selection;
       this.focus(p, r.before.activeId && r.before.doc.layers.some((l) => l.id === r.before.activeId) ? r.before.activeId : null);
@@ -1586,7 +1605,7 @@ export class Engine {
   }
 
   /** Waits until the queued undo and redo steps have all been made. */
-  private async historyIdle(): Promise<void> {
+  async historyIdle(): Promise<void> {
     for (let i = 0; i < 500 && (this.historyOps.length || this.draining); i++) await new Promise<void>((r) => setTimeout(r, 10));
   }
 
@@ -1665,9 +1684,11 @@ export class Engine {
       if (q.lazy) { q.after = q.raster.read(q.x, q.y, q.before.width, q.before.height); q.lazy = false; }   // 1.60.9
       q.raster.write(q.before, q.x, q.y);
     }
+    for (const c of [...(e.carried ?? [])].reverse()) c.back();
+    this.matchFrame(p, e, e.before.doc);
     this.restore(p, e.before);
     this.marksBack(p, e, true);
-    this.reconcileFrame(p, e.name === 'Select Frame');
+    this.reconcileFrame(p);
   }
 
   redo(): void { this.historyOp('redo'); }
@@ -1681,9 +1702,11 @@ export class Engine {
     const e = p.history.redo();
     if (!e) return;
     if (!e.streamed) for (const q of e.patches) q.raster.write(q.redo ? q.redo() : q.after, q.x, q.y);   // a recipe's after is worked out again (36.18); a streamed step's are already in (1.62.7)
+    for (const c of e.carried ?? []) c.forth();
+    this.matchFrame(p, e, e.after.doc);
     this.restore(p, e.after);
     this.marksBack(p, e, false);
-    this.reconcileFrame(p, e.name === 'Select Frame');
+    this.reconcileFrame(p);
   }
 
   private restore(p: Project, s: Snapshot): void {
@@ -1996,7 +2019,7 @@ export class Engine {
     return s;
   }
 
-  compose(target: Surface, view: Mat, quality: ImageSmoothingQuality = 'high'): void {
+  compose(target: Surface, view: Mat, quality: ImageSmoothingQuality = 'high', squares = false): void {
     const p = this.current;
     if (!p) return;
     if (p.doc.mode === 'multichannel' && p.doc.multichannel) {
@@ -2011,7 +2034,7 @@ export class Engine {
         return;
       }
     }
-    this.display.render({ doc: p.doc, target, view, overrides: this.overrides(p), quality, reuse: true });
+    this.display.render({ doc: p.doc, target, view, overrides: this.overrides(p), quality, reuse: true, squares });
   }
 
   private workerFrame: { key: string; surface: Surface; project: Project } | null = null;
@@ -2024,7 +2047,7 @@ export class Engine {
    *  progress, the first frame). */
   composeBands(target: Surface, view: Mat, quality: ImageSmoothingQuality, ready: () => void): boolean {
     const p = this.current;
-    if (!p || this.overrides(p) || (p.doc.mode === 'multichannel' && p.doc.multichannel)) { this.workerFrame = null; return false; }
+    if (!p || this.overrides(p) || this.artShown(matScale(view)) || (p.doc.mode === 'multichannel' && p.doc.multichannel)) { this.workerFrame = null; return false; }
     const w = target.width, h = target.height, key = compositeKey(p.doc, w, h, view, quality);
     if (!key) { this.workerFrame = null; return false; }
     if (key === this.workerDeclined) return false;
@@ -2100,7 +2123,8 @@ export class Engine {
       const bo = ov?.get(b.id), src = bo?.source ?? b.raster.canvas, t = bo?.transform ?? b.transform;
       const [vm] = vecFor(b, t);
       if (vm) parent = { image: vm.image, version: vm.version, width: vm.width, height: vm.height, matrix: vm.matrix, opacity: 1, parent };
-      return { image: src, version: bo?.source ? -1 : b.raster.version, width: src.width, height: src.height, matrix: placement(t, src.width, src.height), opacity: b.blendClipped && !b.adjustment ? 1 : bo?.opacity ?? b.opacity, mask: maskFor(b, bo), parent, deep: deepOf(b, src, bo?.source), linear: p.doc.depth === 32 };
+      const art = view && !bo?.source && !bo?.transform ? this.display.sharp.at(b, view.matrix, view.width, view.height) : null;
+      return { image: art ? art.surface : src, version: art ? 0 : bo?.source ? -1 : b.raster.version, width: art ? art.surface.width : src.width, height: art ? art.surface.height : src.height, matrix: art ? art.matrix : placement(t, src.width, src.height), opacity: b.blendClipped && !b.adjustment ? 1 : bo?.opacity ?? b.opacity, mask: maskFor(b, bo), parent, deep: deepOf(b, src, bo?.source), linear: p.doc.depth === 32 };
     };
     // The layer list, whole or restricted to `only` (a Knockout's backdrop); `handled` are the folders the renderer is already inside.
     const build = (only: ReadonlySet<ID> | null, handled: ReadonlySet<ID>, depth: number): GpuLayerSpec[] | { reason: string } => {
@@ -2251,7 +2275,8 @@ export class Engine {
       }
       for (const q of fxParts) if (!q.above) layers.push(part(q));
       const deep = deepOf(l, img, o?.source);
-      layers.push({ image: img, version: o?.source ? surfaceVersion(o.source) : l.raster.version, width: img.width, height: img.height, matrix: placement(o?.transform ?? l.transform, img.width, img.height), opacity: lop * (l.fill ?? 1), blend: grouped ? 'normal' : o?.blend ?? l.blend, mask, clip, folders, blendIf, chOff: chOff || undefined, deep, linear: deep ? p.doc.depth === 32 : undefined, ko });
+      const art = view && !o?.source && !o?.transform ? this.display.sharp.at(l, view.matrix, view.width, view.height) : null, face = art ? art.surface : img;
+      layers.push({ image: face, version: art ? 0 : o?.source ? surfaceVersion(o.source) : l.raster.version, width: face.width, height: face.height, matrix: art ? art.matrix : placement(o?.transform ?? l.transform, img.width, img.height), opacity: lop * (l.fill ?? 1), blend: grouped ? 'normal' : o?.blend ?? l.blend, mask, clip, folders, blendIf, chOff: chOff || undefined, deep, linear: deep ? p.doc.depth === 32 : undefined, ko });
       for (const q of fxParts) if (q.above) layers.push(part(q));
     }
     return prune(top);
@@ -2816,19 +2841,19 @@ export class Engine {
       const l = p.activeLayer;
       // Live shapes too (1.53.3): a plain filled rectangle or ellipse keeps its pixels and becomes an ordinary layer.
       if (!l || (!l.smart && !l.text && !l.vector && !l.shape && !l.fillContent)) return false;
-      p.updateLayer(l.id, { smart: null, text: null, vector: null, shape: null, fillContent: null });
+      p.updateLayer(l.id, { ...this.artPixels(l), smart: null, text: null, vector: null, shape: null, fillContent: null });
     });
   }
 
   /** Layer > Rasterize > Type, Shape, Fill Content, Smart Object or Layer on the selected layers of that kind, or All
    *  Layers on every type, shape, fill and smart object layer in the document. One step. */
-  rasterizeLayers(kind: 'type' | 'shape' | 'fill' | 'smart' | 'layer' | 'all'): void {
-    const of = (l: Layer): boolean => (kind === 'type' ? !!l.text : kind === 'shape' ? !!(l.vector || l.shape) : kind === 'fill' ? !!l.fillContent : kind === 'smart' ? !!l.smart : !!(l.smart || l.text || l.vector || l.shape || l.fillContent));
-    const name = { type: 'Rasterize Type', shape: 'Rasterize Shape', fill: 'Rasterize Fill Content', smart: 'Rasterize Smart Object', layer: 'Rasterize Layer', all: 'Rasterize All Layers' }[kind];
+  rasterizeLayers(kind: 'type' | 'shape' | 'fill' | 'smart' | 'artwork' | 'layer' | 'all'): void {
+    const of = (l: Layer): boolean => (kind === 'artwork' ? isArtwork(l) : kind === 'type' ? !!l.text : kind === 'shape' ? !!(l.vector || l.shape) : kind === 'fill' ? !!l.fillContent : kind === 'smart' ? !!l.smart : !!(l.smart || l.text || l.vector || l.shape || l.fillContent));
+    const name = { type: 'Rasterize Type', shape: 'Rasterize Shape', fill: 'Rasterize Fill Content', smart: 'Rasterize Smart Object', artwork: 'Rasterize Vector Artwork', layer: 'Rasterize Layer', all: 'Rasterize All Layers' }[kind];
     this.edit(name, (p) => {
       const ids = p.doc.layers.filter((l) => of(l) && (kind === 'all' || p.selectedIds.has(l.id))).map((l) => l.id);
       if (!ids.length) return false;
-      for (const id of ids) p.updateLayer(id, { smart: null, text: null, vector: null, shape: null, fillContent: null });
+      for (const id of ids) p.updateLayer(id, { ...this.artPixels(p.layer(id) as Layer), smart: null, text: null, vector: null, shape: null, fillContent: null });
       return true;
     });
   }
@@ -2946,6 +2971,11 @@ export class Engine {
    *  source pixel and about the same centre, its filters and mask re-run, as one step. */
   replaceContents(source: Raster): boolean { return SOB.replaceContents(this.smartObjectHost, source); }
 
+  /** What another Form app sent back, put in place of layer `id` of `p` as one undo step (engine/link-ops.ts). */
+  replaceFromLink(p: Project, id: ID, got: LK.LinkReturn, name: string): boolean {
+    return LK.replaceFromLink({ smart: this.smartObjectHost, renderShape: (path, style) => this.renderShape(path, style) }, p, id, got, name);
+  }
+
   /** Adds a smart filter mask to the active smart object: from the selection (mapped into the source's pixels) when
    *  there is one and the object is not distorted, else white, showing the filters everywhere. */
   addSmartFilterMask(): void { SM.addSmartFilterMask(this.smartHost); }
@@ -3023,15 +3053,18 @@ export class Engine {
     if (f) f.state = captureFrame(p.doc);
   }
 
-  /** After undo or redo. Undoing or redoing a frame change selects the frame the layers now show, overwriting none;
-   *  undoing or redoing any other change belongs to the selected frame, which takes the result. */
-  private reconcileFrame(p: Project, frameStep: boolean): void {
-    const t = this.timelineOf(p);
-    if (!t.frames.length) return;
-    if (frameStep) {
-      const now = JSON.stringify(captureFrame(p.doc)), match = t.frames.find((f) => JSON.stringify(f.state) === now);
-      if (match) t.current = match.id;
-    } else this.syncFrame(p);
+  /** Before undo or redo puts `doc` back. A frame change says itself which frame it was (frame-ops.ts), but one read from a
+   *  file does not: the frame `doc` shows is selected, or none, so that none is overwritten. */
+  private matchFrame(p: Project, e: HistoryEntry, doc: Doc): void {
+    if (e.name !== 'Select Frame' || e.carried) return;
+    const t = this.timelineOf(p), now = JSON.stringify(captureFrame(doc));
+    t.current = t.frames.find((f) => JSON.stringify(f.state) === now)?.id ?? null;
+  }
+
+  /** After undo or redo: what changed belongs to the selected frame, which takes the result. */
+  private reconcileFrame(p: Project): void {
+    if (!this.timelineOf(p).frames.length) return;
+    this.syncFrame(p);
     this.emit('timeline', null);
   }
 
@@ -3210,6 +3243,27 @@ export class Engine {
     const at = (q: Pt): Pt => ({ x: t.x + (q.x + dx - o.x) * sx, y: t.y + (q.y + dy - o.y) * sy });
     const live = v.live ? { ...v.live, box: { x: t.x + (v.live.box.x + dx - o.x) * sx, y: t.y + (v.live.box.y + dy - o.y) * sy, w: v.live.box.w * sx, h: v.live.box.h * sy }, ...(v.live.line ? { line: { ...v.live.line, a: at(v.live.line.a), b: at(v.live.line.b) } } : {}) } : null;
     return { raster: r.raster, transform: { ...t, x: r.x, y: r.y, w: r.raster.width, h: r.raster.height }, vector: { path, fill: look.fill, stroke: look.stroke, ...(look.gradient ? { gradient: look.gradient } : {}), ...(look.pattern ? { pattern: look.pattern } : {}), ...(live ? { live } : {}), origin: { x: r.x, y: r.y } }, shape: null };
+  }
+
+  /** A vector shape layer on a resampled canvas: its outline and live settings taken into box `t`, its stroke, corners
+   *  and arrow head by `k`, and drawn afresh, turned and flipped as it was. Null when its pixels are not its outline's. */
+  private shapeResized(l: Layer, t: Transform, k: number): Partial<Layer> | null {
+    const v = l.vector, o = l.raster;
+    if (!v || !o) return null;
+    const sx = t.w / o.width, sy = t.h / o.height, at = (q: Pt): Pt => ({ x: t.x + (q.x - v.origin.x) * sx, y: t.y + (q.y - v.origin.y) * sy });
+    const tiled = (q: ShapePattern | null | undefined): ShapePattern | null => (q ? { ...q, scale: Math.max(0.05, Math.min(16, q.scale * k)) } : null);
+    const stroke = v.stroke ? { ...v.stroke, width: v.stroke.width * k, ...(v.stroke.pattern ? { pattern: tiled(v.stroke.pattern) } : {}) } : null;
+    const path = mapPath(v.path, at), pattern = tiled(v.pattern), b = pathBounds(path), r = this.renderShape(path, { fill: v.fill, stroke, gradient: v.gradient ?? null, pattern });
+    if (!r || !b) return null;
+    const w = r.raster.width, h = r.raster.height, slack = 8 + ((w - b.w) * Math.max(sx, sy)) / k;
+    if (t.w > w + slack || t.h > h + slack) return null;
+    const m = mul(placement(t, t.w, t.h), translation(-t.x, -t.y)), c = applyMat(m, r.x + w / 2, r.y + h / 2), upright = !t.rotation && !t.flipX && !t.flipY;
+    const lv = v.live, ln = lv?.line;
+    const live = lv ? { ...lv, radius: lv.radius * k, box: { ...at(lv.box), w: lv.box.w * sx, h: lv.box.h * sy }, ...(ln ? { line: { a: at(ln.a), b: at(ln.b), weight: ln.weight * k, headLength: ln.headLength * k, headWidth: ln.headWidth * k } } : {}) } : null;
+    return {
+      raster: r.raster, transform: { ...t, x: upright ? r.x : c.x - w / 2, y: upright ? r.y : c.y - h / 2, w, h },
+      vector: { path, fill: v.fill, stroke, ...(v.gradient ? { gradient: v.gradient } : {}), ...(pattern ? { pattern } : {}), ...(live ? { live } : {}), origin: { x: r.x, y: r.y } },
+    };
   }
 
   /** Brackets a pointer gesture on the selected path, so a gesture on a Shape Path is one undo step. */
@@ -4218,6 +4272,7 @@ export class Engine {
       const { patches, rasterized } = FS.bakeEffects(p.doc, this.work);
       if (!patches.size) { this.notice('No layer has a shown layer style to flatten.'); return false; }
       for (const [id, patch] of patches) p.updateLayer(id, patch);
+      if (!p.activeLayer?.mask) p.maskTarget = false;
       count = patches.size;
       this.notice(`Flattened the layer styles of ${count} layer${count === 1 ? '' : 's'}${rasterized ? `, rasterizing ${rasterized} type, shape or fill layer${rasterized === 1 ? '' : 's'}` : ''}.`);
     });
@@ -4232,6 +4287,7 @@ export class Engine {
       const { patches } = FS.bakeEffects(p.doc, this.work, ids);
       if (!patches.size) { this.notice('The selected layers have no shown layer style to rasterize.'); return false; }
       for (const [id, patch] of patches) p.updateLayer(id, patch);
+      if (!p.activeLayer?.mask) p.maskTarget = false;
       count = patches.size;
     });
     return count;
@@ -5207,7 +5263,7 @@ export class Engine {
    *  (and is, on OK, so the next action paints). A refusal's own message stands alone: the caller's generic one is held
    *  back (lockedAt). */
   /** The topmost layer with pixels inside folder `g` that shows within it (hidden children and sub-folders skipped). */
-  private topPaintableIn(p: Project, g: Layer): Layer | null {
+  topPaintableIn(p: Project, g: Layer): Layer | null {
     const layers = p.doc.layers, byId = new Map(layers.map((x) => [x.id, x]));
     const inside = (x: Layer): boolean => {
       for (let a = x.parentId ? byId.get(x.parentId) : undefined; a; a = a.parentId ? byId.get(a.parentId) : undefined) {
@@ -5286,11 +5342,12 @@ export class Engine {
 
   private target(p: Project, at?: Pt, hint = false): { layer: Layer; target: Target; raster: Raster; local: Mat } | null {
     if (!this.paintable(p.activeLayer)) return null;
-    const l0 = p.activeLayer;   // read after the check: a chosen folder hands over to the layer inside it
+    const l0 = p.activeLayer, was = p.doc;   // read after the check: a chosen folder hands over to the layer inside it
     // An adjustment layer paints its mask (made, revealing all, when it has none).
     if (l0.adjustment && !l0.mask) p.updateLayer(l0.id, { mask: { raster: null, enabled: true, linked: true, placement: null } });
     const la = p.layer(l0.id) as Layer, target: Target = la.adjustment || (p.maskTarget && la.mask) ? 'mask' : 'pixels';
     const raster = target === 'mask' ? this.ensureMask(p, la, at) : this.ensurePixels(p, la);
+    p.history.noteGrown(was, p.doc);
     const l = p.layer(l0.id) as Layer;
     if (hint) this.hintTarget(p, l, target);
     const t = target === 'mask' ? (l.mask?.placement ?? l.transform) : l.transform;
@@ -5773,10 +5830,11 @@ export class Engine {
   }
 
   /** Edit > Fill with Foreground or Background: on a live type layer with nothing selected, the text itself takes the
-   *  colour (one Edit Type step, still editable); otherwise the selection or layer is filled with pixels. */
-  fill(which: 'fg' | 'bg'): void {
+   *  colour (one Edit Type step, still editable; the promise ends with it); otherwise the selection or layer is filled
+   *  with pixels. */
+  fill(which: 'fg' | 'bg'): void | Promise<void> {
     const p = this.current, l = p?.activeLayer;
-    if (p && l?.text && liveText(l) && !p.selection && !p.maskTarget) { void this.updateTextLayer(l.id, { ...l.text, color: { ...(which === 'fg' ? this.fg : this.bg) } }); return; }
+    if (p && l?.text && liveText(l) && !p.selection && !p.maskTarget) return this.updateTextLayer(l.id, { ...l.text, color: { ...(which === 'fg' ? this.fg : this.bg) } });
     if (p && l?.tiled && !p.maskTarget && !this.quickMask && !this.alphaTargeted()) {   // a layer kept in tiles: the selection or all of it, a band at a time (1.90.9)
       const c = which === 'fg' ? this.fg : this.bg;
       void this.bandedFilterTiled(which === 'fg' ? 'Fill with Foreground' : 'Fill with Background', (src) => solidImage(src.width, src.height, c), 0);
@@ -6949,7 +7007,7 @@ export class Engine {
   private redrawSvg(p: Project, ids: readonly ID[]): void {
     for (const id of ids) {
       const l = p.layer(id), s = l?.smart;
-      if (!l || !s?.original || s.original.mime !== 'image/svg+xml' || s.filters.length || s.deform || s.stack || !this.svgDraw) continue;
+      if (!l || !s?.original || s.art || s.original.mime !== 'image/svg+xml' || s.filters.length || s.deform || s.stack || !this.svgDraw) continue;
       const w = Math.max(1, Math.round(l.transform.w)), h = Math.max(1, Math.round(l.transform.h));
       if (s.source.width === w && s.source.height === h) continue;
       const draw = this.svgDraw, at = l.transform, source = s.source;
@@ -6960,6 +7018,103 @@ export class Engine {
         this.editOn(p, 'Redraw SVG', () => { p.updateLayer(id, { smart: { ...now.smart, source: r, filters: [] } as NonNullable<Layer['smart']>, raster: r }); });
       });
     }
+  }
+
+  /** What draws a vector artwork layer from its paths, supplied by the app; null while it loads, and the layer's own
+   *  pixels stand in. `artLoad` waits for the drawings of every artwork in the document. */
+  artSource: ArtSource | null = null;
+  artLoad: (() => Promise<void>) | null = null;
+
+  /** Vector artwork is drawn in color, so a grayscale, bitmap, indexed, duotone or multichannel document keeps its pixels. */
+  get artMode(): boolean { const m = this.current?.doc.mode ?? 'rgb'; return m === 'rgb' || m === 'cmyk' || m === 'lab'; }
+
+  private artOf(sm: SmartObject): ArtPainter | null { return this.artMode ? this.artSource?.(sm) ?? null : null; }
+
+  /** The app's drawings have changed (loaded): the picture is drawn again with them. */
+  artChanged(): void { this.display.sharp.changed(); }
+
+  /** Whether the shown document has artwork that `scale` screen pixels per document pixel would show softer than its paths. */
+  artShown(scale: number): boolean {
+    const p = this.current;
+    return !!p && !!this.artSource && p.doc.layers.some((l) => l.visible && artShort(l, scale) && !!this.artOf(l.smart as SmartObject));
+  }
+
+  /** The document `scale` times its size with its artwork drawn at that size, or null where a scaled copy is as sharp. */
+  flattenedAt(width: number, height: number): Surface | null {
+    const p = this.current;
+    if (!p || (p.doc.depth ?? 8) !== 8 || (p.doc.mode ?? 'rgb') !== 'rgb' || this.composesFloats(p)) return null;
+    const sx = width / p.doc.width, sy = height / p.doc.height;
+    if (!this.artShown(Math.max(sx, sy)) || width * height > CANVAS_PIXELS || Math.max(width, height) > CANVAS_SIDE) return null;
+    const target = createSurface(width, height);
+    this.work.render({ doc: p.doc, target, view: scaling(sx, sy), quality: 'high' });
+    return target;
+  }
+
+  /** An artwork layer resized to box `t`, drawn afresh at that size in the same step; null for any other layer, for one
+   *  whose pixels already have that size, and while the drawing is not loaded. */
+  private artFollowing(l: Layer, t: Transform): Partial<Layer> | null {
+    if (!artPlain(l) || !l.smart || !l.raster) return null;
+    const z = artSize(t.w, t.h);
+    if (z.w === l.raster.width && z.h === l.raster.height) return null;
+    const painter = this.artOf(l.smart);
+    if (!painter) return null;
+    const raster = artRaster(painter, t.w, t.h);
+    return { raster, smart: { ...l.smart, source: raster }, transform: t };
+  }
+
+  /** The pixels an artwork layer keeps when it is rasterized: drawn at the size it shows, not the size it was last drawn. */
+  private artPixels(l: Layer): Partial<Layer> { const r = this.artFollowing(l, l.transform)?.raster; return r ? { raster: r } : {}; }
+
+  /** New vector artwork as a layer above the active one, one step. `box` places it (the whole canvas when left out). */
+  addArtwork(name: string, content: Pick<SmartObject, 'art' | 'original'>, box: Rect | null = null, step = 'New Vector Layer'): ID | null {
+    const p = this.current;
+    if (!p || this.stroke) return null;
+    this.settle();
+    const painter = this.artOf({ source: new Raster(1, 1), filters: [], ...content });
+    if (!painter) return null;
+    const b = box ?? { x: 0, y: 0, w: p.doc.width, h: p.doc.height }, raster = artRaster(painter, b.w, b.h);
+    let id: ID | null = null;
+    this.edit(step, (q) => {
+      const base = newLayer(name, q.doc, { raster, parentId: this.parentForNew(q) });
+      this.insertAboveActive(q, { ...base, transform: { ...docTransform(b.w, b.h), x: b.x, y: b.y }, smart: { source: raster, filters: [], ...content } });
+      id = base.id;
+    });
+    return id;
+  }
+
+  /** Artwork layer `id` with new contents, one step: it keeps its place, scale, turn, mask, style and filters, and an
+   *  artboard that grew by `grow` grows it from its top left corner. */
+  setArtwork(id: ID, content: Pick<SmartObject, 'art' | 'original'>, grow: Pt = { x: 1, y: 1 }, step = 'Edit Vector Artwork'): boolean {
+    const p = this.current, l = p?.layer(id), sm = l?.smart;
+    if (!p || !l?.raster || !sm || !isArtwork(l)) return false;
+    const painter = this.artOf({ source: sm.source, filters: [], ...content }), kx = grow.x, ky = grow.y;
+    if (!painter) return false;
+    if (!artPlain({ ...l, channels: undefined })) return this.restackSoon(p, id, artRaster(painter, sm.source.width * kx, sm.source.height * ky), null, step, null, content);
+    const t0 = l.transform, at = unitPoint(t0, 0, 0), t = { ...t0, w: Math.max(1, t0.w * kx), h: Math.max(1, t0.h * ky) }, now = unitPoint(t, 0, 0);
+    const placed = { ...t, x: t.x + at.x - now.x, y: t.y + at.y - now.y }, raster = artRaster(painter, placed.w, placed.h);
+    return this.editOn(p, step, () => { p.updateLayer(id, { raster, transform: placed, smart: { ...sm, ...content, source: raster } }); });
+  }
+
+  /** What a shape layer draws, in its own pixels' frame, for turning it into vector artwork; null for any other layer. */
+  shapeContent(id: ID): { path: VectorPath; style: ShapeStyle; width: number; height: number } | null {
+    const l = this.current?.layer(id), v = l ? l.vector ?? this.liveShapeVector(l) : null;
+    if (!l?.raster || !v) return null;
+    return { path: mapPath(v.path, (q) => ({ x: q.x - v.origin.x, y: q.y - v.origin.y })), style: { fill: v.fill, stroke: v.stroke ?? null, gradient: v.gradient ?? null, pattern: v.pattern ?? null }, width: l.raster.width, height: l.raster.height };
+  }
+
+  /** Layer > Vector Artwork > Convert Shape Layer to Vector Artwork: shape layers take their artwork in place, one step. */
+  shapesToArtwork(made: ReadonlyArray<{ id: ID; content: Pick<SmartObject, 'art' | 'original'> }>): boolean {
+    return this.edit('Convert to Vector Artwork', (p) => {
+      let n = 0;
+      for (const { id, content } of made) {
+        const l = p.layer(id), painter = this.artOf({ source: new Raster(1, 1), filters: [], ...content });
+        if (!l?.raster || !painter) continue;
+        const raster = artRaster(painter, l.transform.w, l.transform.h);
+        p.updateLayer(id, { raster, smart: { source: raster, filters: [], ...content }, vector: null, shape: null });
+        n++;
+      }
+      return n > 0;
+    });
   }
 
   /** Transform Layer (Mod+T) on a layer or layers: the box stays pending across drags and typed values, applied with
@@ -8225,7 +8380,7 @@ export class Engine {
       const vp = this.workPath;
       this.beginPathEdit();
       const op = this.shapePathOp;
-      this.setWorkPath({ subpaths: [...(vp?.subpaths ?? []), ...path.subpaths.map((sp) => (op === 'combine' ? sp : { ...sp, op }))] });
+      this.setWorkPath({ ...vp, subpaths: [...(vp?.subpaths ?? []), ...path.subpaths.map((sp) => (op === 'combine' ? sp : { ...sp, op }))] });
       this.endPathEdit();
       return;
     }
@@ -9077,8 +9232,8 @@ export class Engine {
 
   /** One layer drawn by itself at the document's size (1.51.7, for OpenRaster): its mask and effects applied, everything
    *  else hidden, at full opacity and Normal blend, as the file keeps those separately. */
-  renderLayerAlone(id: ID): Surface {
-    const p = this.current, s = createSurface(p?.doc.width ?? 1, p?.doc.height ?? 1);
+  renderLayerAlone(id: ID, p = this.current): Surface {
+    const s = createSurface(p?.doc.width ?? 1, p?.doc.height ?? 1);
     const l = p?.layer(id);
     if (!p || !l) return s;
     const keep = new Set<ID>([id]);
@@ -9119,8 +9274,8 @@ export class Engine {
 
   /** A folder drawn by itself at the document's size: its contents as authored (hidden layers stay hidden), the folder
    *  and its parents at full opacity and Normal blend, everything outside it hidden. */
-  renderGroupAlone(id: ID): Surface {
-    const p = this.current, s = createSurface(p?.doc.width ?? 1, p?.doc.height ?? 1);
+  renderGroupAlone(id: ID, p = this.current): Surface {
+    const s = createSurface(p?.doc.width ?? 1, p?.doc.height ?? 1);
     const g = p?.layer(id);
     if (!p || !g?.isGroup) return s;
     const keep = new Set<ID>([id]), inside = (x: Layer): boolean => { for (let a = x.parentId; a; a = p.layer(a)?.parentId ?? null) if (a === id) return true; return false; };
@@ -9583,11 +9738,14 @@ export class Engine {
         if (p.doc.alphas?.length) p.doc = { ...p.doc, ...alphasRedrawn(p.doc, p.doc.width, p.doc.height, (g, m) => { g.translate(c.x, c.y); g.rotate(a); g.translate(-c.x, -c.y); g.drawImage(m.surface(), m.x, m.y); }) };
         const spin = (x: number, y: number): Pt => ({ x: c.x + (x - c.x) * cs - (y - c.y) * sn, y: c.y + (x - c.x) * sn + (y - c.y) * cs });
         p.doc = { ...p.doc, ...GD.carryMarks(p.doc, { map: spin, width: Infinity, height: Infinity, upright: false }) };
+        this.carryKept(p, prior, { map: spin });
         this.marksMove(p, spin, false);
       }
       this.resizeCanvas(r.w, r.h, -r.x, -r.y, null, 'Crop');
+      const cut = p.doc;
       if (contentAware || solid) this.fillOpenedEdges(p, contentAware ? null : solid);
       if (this.cropDeletePixels) this.deleteCroppedPixels(p);
+      if (p.doc !== cut) this.carryKept(p, cut, {});
       this.marksKeep(p, prior, turn ? 'Straighten and Crop' : 'Crop', was);
       return true;
     });
@@ -9597,12 +9755,13 @@ export class Engine {
   /** The Crop tool's Delete Cropped Pixels option: after the crop, each pixel layer reaching past
    *  the canvas keeps only what lies on it. The layer is drawn through its own placement onto a canvas-sized raster, so
    *  an unscaled, unturned layer at whole pixels is copied exactly and a scaled or turned one is resampled once to what
-   *  shows; a mask that followed the layer is pinned where it was. Smart objects, type, shapes, adjustments and folders
-   *  are left whole (pixels inside smart objects are never deleted). */
+   *  shows; a mask that followed the layer is pinned where it was. Smart objects, type, shapes, clips, adjustments and
+   *  folders are left whole (pixels inside smart objects are never deleted), and so is a layer that an animation frame, a
+   *  keyframe or a layer comp shows at another place. */
   private deleteCroppedPixels(p: Project): void {
-    const W = p.doc.width, H = p.doc.height;
+    const W = p.doc.width, H = p.doc.height, film = this.timelineOf(p);
     for (const l of p.doc.layers) {
-      if (!l.raster || l.isGroup || l.adjustment || l.smart || l.text || l.shape) continue;
+      if (!l.raster || l.isGroup || l.adjustment || l.smart || l.text || l.shape || l.vector || l.video || shownElsewhere(p, film, l)) continue;
       const b = transformBounds(l.transform);
       if (b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H) continue;
       const out = new Raster(W, H), c = out.ctx;
@@ -9616,7 +9775,7 @@ export class Engine {
 
   private fillOpenedEdges(p: Project, solid: RGB | null = null): void {
     const l = hierarchy(p.doc).find((e) => e.visible && !e.layer.isGroup && !!e.layer.raster && !e.layer.adjustment && !e.layer.vector)?.layer;
-    if (!l?.raster) return;
+    if (!l?.raster || l.fillContent) return;   // a fill layer covers the new canvas by itself (pinFills)
     const W = p.doc.width, H = p.doc.height, reach = createSurface(W, H), rc = ctxOf(reach);
     setMat(rc, placement(l.transform, l.raster.width, l.raster.height));
     rc.fillStyle = '#fff';
@@ -9630,6 +9789,14 @@ export class Engine {
       for (let i = 0; i < mask.length; i++) if (mask[i]) { const o = i * 4; img.data[o] = solid.r; img.data[o + 1] = solid.g; img.data[o + 2] = solid.b; img.data[o + 3] = 255; }
     } else contentFill(img.data, mask, W, H);
     const out = new Raster(W, H);
+    if (l.smart || l.video || l.shape || liveText(l)) {
+      // It stays what it is: the opened area goes under it, up to the pixels its own edge covers in full.
+      for (let i = 0; i < mask.length; i++) if (cov[i * 4 + 3] === 255) img.data[i * 4 + 3] = 0;
+      out.ctx.putImageData(img, 0, 0);
+      const under = newLayer('Canvas Extension', p.doc, { raster: out, parentId: l.parentId, opacity: l.opacity, blend: l.blend });
+      p.setLayers(this.normalizeClips(p.doc.layers.flatMap((x) => (x.id === l.id ? [under, x] : [x]))));
+      return;
+    }
     out.ctx.putImageData(img, 0, 0);
     p.updateLayer(l.id, { raster: out, transform: docTransform(W, H), mask: l.mask ? { ...l.mask, placement: l.mask.placement ?? l.transform } : null, shape: null });
   }
@@ -9704,7 +9871,7 @@ export class Engine {
       p.selection = null;
       const warp = (x: number, y: number): Pt => toOut({ x, y });
       p.doc = { ...p.doc, ...GD.carryMarks(prior, { map: warp, width: W, height: H, upright: false }) };
-      this.carryMeasure(p, prior, 'Perspective Crop', warp);
+      this.carryMeasure(p, prior, 'Perspective Crop', warp, { plane: back.map((v, i) => (i < 3 ? v * W : i < 6 ? v * H : v)) });
       return true;
     });
   }
@@ -10101,6 +10268,7 @@ export class Engine {
       settle: () => this.settle(),
       room: (extra, what) => this.room(extra, what),
       edit: (name, fn) => this.edit(name, fn),
+      carryBetween: (p, prior) => { const c = carryBetween(this.carryHost, p, prior); if (c) p.history.addCarried(c); },
       focus: (p, id) => this.focus(p, id),
       emit: (what) => this.emit(what, null),
     };
@@ -10215,11 +10383,13 @@ export class Engine {
       fit: () => this.fit(),
       css: (c) => rgbCss(c),
       carryVectors: (layers, map) => this.carryVectors(layers, map),
-      carryMeasure: (p, prior, name, map) => this.carryMeasure(p, prior, name, map),
+      carryMeasure: (p, prior, name, map, more) => this.carryMeasure(p, prior, name, map, more),
       alphasShifted: (doc, dx, dy, w, h) => alphasMoved(doc, (m) => m.translated(dx, dy, w, h)),
       alphasScaled: (doc, w, h, sx, sy, smooth) => alphasRedrawn(doc, w, h, (g, m) => { g.imageSmoothingEnabled = smooth; g.drawImage(m.surface(), m.x * sx, m.y * sy, m.w * sx, m.h * sy); }),
       shapeScaled: (shape, k) => { const radii = cornerRadiiOf(shape); return { ...shape, cornerRadius: (Number(shape.cornerRadius) || 0) * k, ...(radii ? { cornerRadii: radii.map((v) => v * k) } : {}) }; },
       shapeRaster: (shape, w, h) => this.shapeRaster(shape, w, h),
+      artFollowing: (l, t) => this.artFollowing(l, t),
+      shapeResized: (l, t, k) => this.shapeResized(l, t, k),
       deepResampled: (p, l, w, h) => {
         if (!l.channels) return null;
         const ch = resampleDeep(l.channels, w, h);
@@ -11992,6 +12162,7 @@ export class Engine {
       vectorFollowing: (l, t) => followVector(l, t),
       shapeRaster: (shape, w, h) => this.shapeRaster(shape, w, h),
       shapeFollowing: (l, t) => this.shapeFollowing(l, t),
+      artFollowing: (l, t) => this.artFollowing(l, t),
       selectedRoots: (p) => this.selectedRoots(p),
       artboardFrom: (data) => artboardFromData(data),
       keyMove: (id, dx, dy, label) => this.keyMove(id, dx, dy, label),
@@ -12318,10 +12489,10 @@ export class Engine {
     return true;
   }
 
-  async exportBlob(type: 'image/png' | 'image/jpeg' | 'image/webp', quality = 0.92): Promise<Blob | null> {
-    const p = this.current;
+  async exportBlob(type: 'image/png' | 'image/jpeg' | 'image/webp', quality = 0.92, p = this.current): Promise<Blob | null> {
     if (!p) return null;
     let flat: Surface | null = null;
+    if (this.artLoad && p.doc.layers.some((l) => isArtwork(l))) await this.artLoad();
     if (type !== 'image/jpeg') {
       const img = await compositeFlat(p.doc);
       if (img && this.current === p) { flat = createSurface(img.width, img.height); ctxOf(flat).putImageData(img, 0, 0); }
@@ -12730,8 +12901,8 @@ export class Engine {
         if (!l.raster || l.isGroup || l.adjustment) return l;
         const src = l.channels ?? deepFromRaster(l.raster);
         if (depth === 32) return { ...l, channels: from === 32 ? src : deepToLinear(src) };
-        const enc = from === 32 ? deepToned(src, tone.exposure, tone.gamma, tone.method) : src;
-        return depth === 16 ? { ...l, channels: enc, raster: from === 32 ? rasterFromDeep(enc) : l.raster } : { ...l, channels: undefined, raster: from === 32 ? rasterFromDeep(enc) : l.raster };
+        const enc = from === 32 ? deepToned(src, tone.exposure, tone.gamma, tone.method) : src, raster = from === 32 ? rasterFromDeep(enc) : l.raster;
+        return { ...l, channels: depth === 16 ? enc : undefined, raster, ...typeOn(l, raster) };
       });
       pp.doc = { ...pp.doc, layers: layers.map((l) => (l.bits && l.bits >= depth ? { ...l, bits: undefined } : l)), depth: depth === 8 ? undefined : depth };
       return true;

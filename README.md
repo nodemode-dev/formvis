@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <img alt="version 2.17.2" src="https://img.shields.io/badge/version-2.17.2-eef0f4?style=flat-square">
+  <img alt="version 2.18.0" src="https://img.shields.io/badge/version-2.18.0-eef0f4?style=flat-square">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-3178c6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Python" src="https://img.shields.io/badge/Python-FastAPI-3776ab?style=flat-square">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: Live - v2.17.2" src="https://img.shields.io/badge/status-Live%20--%20v2.17.2-2ea043?style=flat-square">
+  <img alt="Status: Live - v2.18.0" src="https://img.shields.io/badge/status-Live%20--%20v2.18.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -105,7 +105,7 @@ formvis hosts Form extensions (the Form Extension Contract, API 1): FormPortal i
 - **Engine:** a FastAPI service for decoding, colour, PSD and the local models on ONNX Runtime.
 - **Editor:** vanilla TypeScript and Vite, with a DOM-free document engine; a Tauri 2 shell starts the engine as a sidecar.
 - **Drawing:** WebGPU or WebGL2, falling back to the CPU per document.
-- **Size:** about 178,100 lines of TypeScript, 2,800 of CSS, 26,400 of Python and 6,900 of Rust (product code, tests excluded; `./formvis counts --check` verifies it).
+- **Size:** about 179,600 lines of TypeScript, 2,800 of CSS, 27,400 of Python and 6,900 of Rust (product code, tests excluded; `./formvis counts --check` verifies it).
 - **Tested:** unit, backend and browser suites, run with `./formvis test`.
 
 ## Download

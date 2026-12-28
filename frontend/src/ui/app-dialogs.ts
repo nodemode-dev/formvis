@@ -7,6 +7,7 @@ import { LocalModelsSection } from './panels/local-models';
 import { GenerativePrefsSection } from './panels/generative-prefs';
 import { ApiKeysSection, ComfyAuthSection, HuggingFaceToken, LlmRows, LocalFilesSection, ModelFolderSection, PluginSwitchesSection, PluginsFolderSection, RecipesSection, RenderingSection, SettingsLocationSection, SkinsSection, TemplateFiles, UpdatesSection } from './panels/connection-settings';
 import { IMAGE_ACCEPT, PROJECT_ACCEPT } from '../io/images';
+import { DRAWING_ACCEPT } from './panels/drawing-pages';
 import { RAW_SHARPEN_AMOUNTS, RAW_SHARPEN_CHOICES, type RawSharpen, type RawSharpenAmount } from '../io/raw-sharpen';
 import { PRESET_ACCEPT } from './panels/preset-manager-dialog';
 import { VERSION } from '../version';
@@ -391,7 +392,7 @@ export class OpenDialog extends Dialog {
   private readonly list = el('<div class="cv-list" role="listbox" aria-label="Saved projects"></div>');
   private readonly empty = el('<div class="cv-list-empty" hidden>No saved projects yet.</div>');
   private readonly status = el('<p class="cv-note">Projects saved in the formvis library.</p>');
-  private readonly fileInput = el<HTMLInputElement>(`<input type="file" multiple accept="${PROJECT_ACCEPT},${IMAGE_ACCEPT},${PRESET_ACCEPT}" data-role="open-files" hidden>`);
+  private readonly fileInput = el<HTMLInputElement>(`<input type="file" multiple accept="${PROJECT_ACCEPT},.fpth,${IMAGE_ACCEPT},${DRAWING_ACCEPT},${PRESET_ACCEPT}" data-role="open-files" hidden>`);
   private readonly folderInput = el<HTMLInputElement>('<input type="file" hidden>');
   private readonly openBtn: HTMLButtonElement;
   private readonly deleteBtn: HTMLButtonElement;

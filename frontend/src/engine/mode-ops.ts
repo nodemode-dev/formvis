@@ -8,12 +8,12 @@ import { Raster, ctxOf, type Surface } from './surface';
 import { Renderer, renderDoc } from './renderer';
 import { inkOf, renditionOf, type Ink, type Lut3x4, type Lut4 } from './colour-lut';
 import { rasterFromChannels } from './channels';
-import { deriveRegion, deriveWhole, renderRegion, type DeriveTables } from './derive';
+import { deriveRegion, deriveWhole, grownOf, renderRegion, type DeriveTables } from './derive';
 import { decodeLab, labFromFloats, labFromRgba, labToSrgb, renderLab, srgbToLab as labFromRgbBytes } from './lab';
 import { applyDuotoneLut, curveAt, DUOTONE_COUNT, duotoneLut } from './duotone';
 import { splitChannels } from './multichannel';
 import { bitmapPixels, indexedPixels, INDEXED_DEFAULTS, type BitmapMethod, type Halftone, type IndexedChoice } from './quantize';
-import { liveText, textKey } from './text';
+import { liveText, textKey, typeOn } from './text';
 import { rasterFromDeep } from './deep';
 import type { PixelPatch } from './history';
 import { BLEND_MODES, docTransform, linearLight, newLayer, uid, type BlendMode, type ChannelPixels, type Doc, type DocMode, type DocProfile, type ID, type Layer, type RGB } from './types';
@@ -68,20 +68,21 @@ export function deriveChannels(host: ModeHost, p: Project, before: ReadonlyMap<I
     if (!o?.channels || !o.raster) {
       if (l.channels) return l;
       changed = true;
-      const ch = deriveWhole(l.raster.read(), t, lab, linear);
-      return { ...l, channels: ch, raster: shown(l.raster, ch) };
+      const ch = deriveWhole(l.raster.read(), t, lab, linear), r = shown(l.raster, ch);
+      return { ...l, channels: ch, raster: r, ...typeOn(l, r) };
     }
-    if (l.channels !== o.channels) return l;
-    if (l.raster !== o.raster) {
+    const grown = l.channels && l.channels !== o.channels ? grownOf(l.channels, o.channels) : null, was = grown ?? { raster: o.raster, transform: o.transform }, floats = grown && l.channels ? l.channels : o.channels;
+    if (l.channels !== o.channels && !grown) return l;
+    if (l.raster !== was.raster) {
       changed = true;
-      const same = l.raster.width === o.raster.width && l.raster.height === o.raster.height && JSON.stringify(l.transform) === JSON.stringify(o.transform);
-      const ch = same ? deriveRegion(o.channels, 0, 0, o.raster.read(), l.raster.read(), t, linear) : deriveWhole(l.raster.read(), t, lab, linear);
-      return { ...l, channels: ch, raster: shown(l.raster, ch) };
+      const same = l.raster.width === was.raster.width && l.raster.height === was.raster.height && JSON.stringify(l.transform) === JSON.stringify(was.transform);
+      const ch = same ? deriveRegion(floats, 0, 0, was.raster.read(), l.raster.read(), t, linear) : deriveWhole(l.raster.read(), t, lab, linear), r = shown(l.raster, ch);
+      return { ...l, channels: ch, raster: r, ...typeOn(l, r) };
     }
     const mine = patches.filter((q) => q.raster === l.raster);
     if (!mine.length) return l;
     changed = true;
-    let ch = o.channels;
+    let ch = floats;
     for (const q of mine) {
       ch = deriveRegion(ch, q.x, q.y, q.before, q.after, t, linear);
       const img = renderRegion(ch, q.x, q.y, q.before.width, q.before.height, lut, linear);
@@ -103,7 +104,7 @@ export function setCmyk(host: ModeHost, profile: DocProfile, ink: Map<ID, Channe
   p.cmykLut = lut; p.cmykIn = inLut;
   if (inLut) { host.fgInk = inkOf(host.fgc, inLut); host.bgInk = inkOf(host.bgc, inLut); }
   return host.edit('CMYK Color', (pp) => {
-    const layers = pp.doc.layers.map((l) => { const ch = ink.get(l.id); return ch ? { ...l, channels: ch, raster: rasterFromChannels(ch, lut) } : l; });
+    const layers = pp.doc.layers.map((l) => { const ch = ink.get(l.id), r = ch ? rasterFromChannels(ch, lut) : null; return ch ? { ...l, channels: ch, raster: r, ...typeOn(l, r) } : l; });
     pp.doc = { ...pp.doc, layers, mode: 'cmyk', profile, depth: undefined, palette: undefined };
     return true;
   });
@@ -138,7 +139,8 @@ export function setGrayFromLab(host: ModeHost): boolean {
         img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = Math.round(ch.data[i + 3] * 255);
       }
       r.ctx.putImageData(img, 0, 0); r.touch();
-      return { ...l, channels: undefined, raster: r };
+      const type = typeOn(l, r).text, c = type?.color, v = c ? labToSrgb(labFromRgbBytes(c.r, c.g, c.b)[0], 0, 0)[0] : 0;
+      return { ...l, channels: undefined, raster: r, ...(type ? { text: { ...type, color: { r: v, g: v, b: v } } } : {}) };
     });
     pp.doc = { ...pp.doc, layers, mode: 'grayscale' };
     return true;
@@ -155,7 +157,7 @@ export function setRgbFromLab(host: ModeHost): boolean {
       const ch = l.channels, r = new Raster(ch.width, ch.height), img = r.ctx.createImageData(ch.width, ch.height);
       for (let i = 0, o = 0; i < ch.data.length; i += 4, o += 4) { const [L, a, b] = decodeLab(ch.data[i], ch.data[i + 1], ch.data[i + 2]), rgb = labToSrgb(L, a, b); img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = Math.round(ch.data[i + 3] * 255); }
       r.ctx.putImageData(img, 0, 0); r.touch();
-      return { ...l, channels: undefined, raster: r };
+      return { ...l, channels: undefined, raster: r, ...typeOn(l, r) };
     });
     pp.doc = { ...pp.doc, layers, mode: 'rgb' };
     return true;
@@ -166,7 +168,7 @@ export function setRgbFromCmyk(host: ModeHost, rasters: Map<ID, Raster>, profile
   const p = host.current;
   if (!p || p.doc.mode !== 'cmyk') return false;
   return host.edit('RGB Color', (pp) => {
-    const layers = pp.doc.layers.map((l) => { const r = rasters.get(l.id); return l.channels ? { ...l, channels: undefined, raster: r ?? l.raster } : l; });
+    const layers = pp.doc.layers.map((l) => { const r = rasters.get(l.id) ?? l.raster; return l.channels ? { ...l, channels: undefined, raster: r, ...typeOn(l, r) } : l; });
     pp.doc = { ...pp.doc, layers, mode: 'rgb', profile: profile ?? undefined };
     return true;
   });
@@ -279,7 +281,9 @@ export function convertMode(host: ModeHost, mode: DocMode, opts: ModeOpts = {}):
         const r = l.raster.clone(), d = r.ctx.getImageData(0, 0, r.width, r.height);
         applyDuotoneLut(d.data, lut);
         r.ctx.putImageData(d, 0, 0); r.touch();
-        return { ...l, raster: r };
+        const type = typeOn(l, r).text, c = new Uint8ClampedArray([type?.color.r ?? 0, type?.color.g ?? 0, type?.color.b ?? 0, 255]);
+        applyDuotoneLut(c, lut);
+        return { ...l, raster: r, ...(type ? { text: { ...type, color: { r: c[0], g: c[1], b: c[2] } } } : {}) };
       });
       pp.doc = { ...pp.doc, layers, mode: 'rgb', duotone: undefined, palette: undefined };
       return true;
