@@ -23,10 +23,12 @@ function body(to: string | null, p: LinkOutgoing): FormData {
   return f;
 }
 
+let ready: boolean | null = null;
+
 export const link = {
-  /** Null where this engine has no Send To. */
+  /** Null where this engine has no Send To. Every engine answers /status; the other routes exist only with formlink. */
   async apps(): Promise<LinkApp[] | null> {
-    try { return ((await (await api.linkCall('/apps')).json()) as { apps: LinkApp[] }).apps; } catch (err) { if (err instanceof ApiError && err.status === 404) return null; throw err; }
+    try { ready ??= ((await (await api.linkCall('/status')).json()) as { ready: boolean }).ready; if (!ready) return null; return ((await (await api.linkCall('/apps')).json()) as { apps: LinkApp[] }).apps; } catch (err) { if (err instanceof ApiError && err.status === 404) return null; throw err; }
   },
   async inbox(): Promise<LinkParcel[]> { return ((await (await api.linkCall('/inbox')).json()) as { parcels: LinkParcel[] }).parcels; },
   async send(to: string, p: LinkOutgoing): Promise<string> { return ((await (await api.linkCall('/send', { method: 'POST', body: body(to, p) })).json()) as { id: string }).id; },
