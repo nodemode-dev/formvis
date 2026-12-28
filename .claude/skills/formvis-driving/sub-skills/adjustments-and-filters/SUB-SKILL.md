@@ -16,10 +16,16 @@ Two kinds of change, and choosing between them is the main decision:
 
 `add_adjustment` takes `kind` and optional `params`; it adds the layer above the active one and returns its id. `set_adjustment` takes the layer `id` and `params` and changes it later.
 
-Parameters are applied only for the kinds below. Values outside a range are clamped; unnamed parameters keep their defaults.
+Numbers outside a range are clamped; unnamed parameters keep their defaults (with `set_adjustment`, what the layer has). A parameter the kind does not have, or a value that cannot be read, is an error that names what the kind takes, and no layer is added.
 
 | kind | params (range) |
 | --- | --- |
+| `hsv` | `hue` (-180 to 180), `saturation`, `lightness` (each -100 to 100), `colorize` (boolean) |
+| `levels` | `black` (0 to 253), `gamma` (0.1 to 9.99, above 1 brightens), `white` (2 to 255), `outputBlack`, `outputWhite` (0 to 255) |
+| `curves` | `points` (all channels), `red`, `green`, `blue`: each a list of at least 2 `{x, y}`, input and output from 0 to 255 |
+| `exposure` | `exposure` (-20 to 20 stops), `offset` (-0.5 to 0.5), `gamma` (0.01 to 9.99) |
+| `gradientMap` | `shadows`, `highlights` (`#rrggbb`), `reversed` (boolean); `apply_preset` has ready looks with more colours |
+| `grain` | `amount`, `roughness`, `colour`, `speckle` (each 0 to 100), `size` (0.5 to 4), `seed` |
 | `brightnessContrast` | `brightness` (-150 to 150), `contrast` (-50 to 100), `legacy` (boolean) |
 | `vibrance` | `vibrance` (-100 to 100), `saturation` (-100 to 100) |
 | `develop` | `exposure` (-500 to 500), `contrast`, `highlights`, `shadows`, `whites`, `blacks`, `temperature`, `tint`, `vibrance`, `saturation`, `texture`, `clarity`, `dehaze` (each -100 to 100), `vignette` (0 to 100) |
@@ -32,8 +38,6 @@ Parameters are applied only for the kinds below. Values outside a range are clam
 | `threshold` | `level` (1 to 255) |
 | `invert` | none |
 | `colorBalance`, `channelMixer`, `selectiveColor`, `shadowsHighlights`, `hdrToning` | accept `params` but have many keys (for example `shadowAmount`, `highlightAmount` for `shadowsHighlights`; `radius`, `strength`, `gamma` for `hdrToning`); add them at defaults first and judge with `get_image` |
-
-The kinds `hsv`, `levels`, `curves`, `exposure`, `gradientMap` and `grain` can be added, but through this tool they are added at their defaults and `params` do not apply, and `set_adjustment` refuses them ("settings are not set by parameters"). If the person needs a specific curve, levels or hue shift, use `develop` (temperature, tint, exposure, contrast) or `vibrance` instead, or tell them to tune the layer in the window's Properties panel.
 
 An adjustment acts on everything beneath it. To limit it, pass it through a selection made before adding it only if `get_image` shows it respected the selection; otherwise put the adjustment directly above the one layer you mean to change and keep the layers above out of its way.
 

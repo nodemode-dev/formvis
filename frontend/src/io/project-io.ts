@@ -4,7 +4,7 @@ import { BOX_KINDS, kindLabel } from '../engine/boxes';
 import type { ChannelPixels, DeepPixels, GenerationInfo } from '../engine/types';
 import { readDuotone, type Duotone } from '../engine/duotone';
 import {
-  Raster, SAMPLING_LABELS, blendFromLabel, blendLabel, clamp, createSurface, ctxOf, samplingFromLabel, toBlob, uid, type AdjustmentKind, type Doc, type ID, type Layer, type Mask, type Transform, effectsPresent, effectsFromData, liveText, textFromData, paragraphStylesFrom, characterStylesFrom,smartFiltersFrom, pathSetData, pathSetFrom, pathData, pathFrom, type PathSet, type RGB, timelineData, timelineFrom, type Timeline, addPattern, patternById, projectPatterns, SelectionMask, type AlphaChannel,
+  Raster, SAMPLING_LABELS, blendFromLabel, blendLabel, clamp, createSurface, ctxOf, samplingFromLabel, toBlob, uid, type AdjustmentKind, type Doc, type ID, type Layer, type Mask, type Transform, effectsFromData, liveText, textFromData, paragraphStylesFrom, characterStylesFrom,smartFiltersFrom, pathSetData, pathSetFrom, pathData, pathFrom, type PathSet, type RGB, timelineData, timelineFrom, type Timeline, addPattern, patternById, projectPatterns, SelectionMask, type AlphaChannel,
 } from '../engine';
 import { artboardFromData, isLayerRole, LAYER_LABELS, type LayerLabel, type NestedContents, type SmartOriginal, type SmartStack, type VectorArt } from '../engine/types';
 import { deformFrom } from '../engine/smart-deform';
@@ -23,6 +23,8 @@ import type { Snapshot } from '../engine/history';
 
 export const FORMAT = 'com.nodemode.formvis';
 export const FORMAT_VERSION = 1;
+/** The longest a picture's name may grow by nesting: the engine takes 200 characters, and a kept history step adds four. */
+const NAME_ROOM = 196;
 
 type Json = Record<string, unknown>;
 const KINDS: Record<string, AdjustmentKind> = { 'Hue/Saturation': 'hsv', Levels: 'levels', Curves: 'curves', Exposure: 'exposure', 'Gradient Map': 'gradientMap', Grain: 'grain', Filter: 'filter', ...Object.fromEntries(PARAM_KINDS.map((k) => [PARAM_ADJUSTMENTS[k].label, k])) };
@@ -163,10 +165,10 @@ export async function serialize(doc: Doc, activeId: ID | null, paths: PathSet | 
     else if (ch?.mode === 'cmyk') { const name = `${l.id}.cmyk32`; files.push({ name, blob: new Blob([new Float32Array(ch.data).buffer as ArrayBuffer]) }); r.inkFile = name; r.inkWidth = ch.width; r.inkHeight = ch.height; }
     else if (ch?.mode === 'lab') { const name = `${l.id}.lab32`; files.push({ name, blob: new Blob([new Float32Array(ch.data).buffer as ArrayBuffer]) }); r.inkFile = name; r.inkWidth = ch.width; r.inkHeight = ch.height; }
     if (l.bits && ch?.mode === 'rgb') r.precision = l.bits;
-    if (l.vector) r.vector = { fill: l.vector.fill, stroke: l.vector.stroke ?? null, ...(l.vector.gradient ? { gradient: l.vector.gradient } : {}), ...(l.vector.pattern ? { pattern: l.vector.pattern } : {}), ...(l.vector.live ? { live: l.vector.live } : {}), origin: l.vector.origin, subpaths: pathData(l.vector.path)?.subpaths ?? [] };
+    if (l.vector) r.vector = { fill: l.vector.fill, stroke: l.vector.stroke ?? null, ...(l.vector.gradient ? { gradient: l.vector.gradient } : {}), ...(l.vector.pattern ? { pattern: l.vector.pattern } : {}), ...(l.vector.live ? { live: l.vector.live } : {}), origin: l.vector.origin, ...(pathData(l.vector.path) ?? { subpaths: [] }) };
     if (l.fillContent && l.raster) r.fillContent = structuredClone(l.fillContent);
     if (l.relight && l.raster) r.relight = structuredClone(l.relight);
-    if (l.vectorMask) r.vectorMask = { enabled: l.vectorMask.enabled, linked: l.vectorMask.linked, inverted: l.vectorMask.inverted, subpaths: pathData(l.vectorMask.path)?.subpaths ?? [], ...(l.vectorMask.density !== undefined && l.vectorMask.density < 100 ? { density: l.vectorMask.density } : {}), ...(l.vectorMask.feather ? { feather: l.vectorMask.feather } : {}) };
+    if (l.vectorMask) r.vectorMask = { enabled: l.vectorMask.enabled, linked: l.vectorMask.linked, inverted: l.vectorMask.inverted, ...(pathData(l.vectorMask.path) ?? { subpaths: [] }), ...(l.vectorMask.density !== undefined && l.vectorMask.density < 100 ? { density: l.vectorMask.density } : {}), ...(l.vectorMask.feather ? { feather: l.vectorMask.feather } : {}) };
     if (l.video && !l.isGroup) {   // 33.4b: every painted frame, and an original only where it differs from its frame
       const frameFiles: string[] = [], originals: (string | null)[] = [];
       for (const [i, f] of l.video.frames.entries()) {
@@ -179,7 +181,7 @@ export async function serialize(doc: Doc, activeId: ID | null, paths: PathSet | 
       }
       const it = l.video.interpret;   // Interpret Footage (33.4), field by field
       const interpret = it ? { ...(it.fps ? { fps: it.fps } : {}), ...(it.loop ? { loop: it.loop } : {}), ...(it.alpha ? { alpha: it.alpha } : {}), ...(it.matte ? { matte: { r: it.matte.r, g: it.matte.g, b: it.matte.b } } : {}) } : null;
-      r.video = { name: l.video.name, frames: frameFiles, originals, ...(interpret ? { interpret } : {}) };
+      r.video = { name: l.video.name, frames: frameFiles, originals, ...(interpret ? { interpret } : {}), ...(l.video.unaltered ? { unaltered: true } : {}) };
     }
     if (l.smart && !l.isGroup) {
       const name = `${l.id}.source.png`;
@@ -215,12 +217,20 @@ export async function serialize(doc: Doc, activeId: ID | null, paths: PathSet | 
       const inner = l.smart.nested;
       if (inner) {
         const prefix = `${l.id}.n.`;
-        nests.push(serialize({ id: uid(), width: inner.width, height: inner.height, resolution: inner.resolution ?? doc.resolution, layers: inner.layers }, null).then((s) => { for (const f of s.files) files.push({ name: prefix + f.name, blob: f.blob }); r.smartNested = s.manifest; }));
+        nests.push(serialize({ id: uid(), width: inner.width, height: inner.height, resolution: inner.resolution ?? doc.resolution, layers: inner.layers }, null).then((s) => {
+          const short: Record<string, string> = {};
+          for (const [i, f] of s.files.entries()) {
+            if ((prefix + f.name).length > NAME_ROOM) short[f.name] = `${l.id}.nx.${i}`;
+            files.push({ name: short[f.name] ?? prefix + f.name, blob: f.blob });
+          }
+          r.smartNested = s.manifest;
+          if (Object.keys(short).length) r.smartNestedNames = short;
+        }));
       }
     }
     if (l.parentId) r.parentID = l.parentId;
     if (l.isGroup) r.isGroup = true;
-    if (l.isGroup && !l.parentId && l.artboard) r.artboard = { x: l.artboard.x, y: l.artboard.y, w: l.artboard.w, h: l.artboard.h, background: l.artboard.background };
+    if (l.isGroup && !l.parentId && l.artboard) r.artboard = { x: l.artboard.x, y: l.artboard.y, w: l.artboard.w, h: l.artboard.h, background: l.artboard.background, ...(l.artboard.preset ? { preset: l.artboard.preset } : {}) };
     if (l.opacity !== 1) r.opacity = l.opacity;
     if (l.fill !== undefined && l.fill !== 1) r.fill = l.fill;
     if (l.blendIf) r.blendIf = JSON.parse(JSON.stringify(l.blendIf));
@@ -240,7 +250,7 @@ export async function serialize(doc: Doc, activeId: ID | null, paths: PathSet | 
     if (l.generation) r.generation = structuredClone(l.generation);
     if (l.frame) r.frame = { ...l.frame };
     if (l.blend !== 'normal') r.blendMode = blendLabel(l.blend);
-  if (effectsPresent(l.effects)) r.effects = structuredClone(l.effects);
+  if (l.effects) r.effects = structuredClone(l.effects);
   if (liveText(l) && l.text) { const { rendered: _rendered, ...text } = l.text; r.text = text; }
     if (l.mask) {
       const w = l.mask.raster?.width ?? l.raster?.width ?? Math.max(1, Math.round(l.transform.w));
@@ -268,8 +278,8 @@ export async function serialize(doc: Doc, activeId: ID | null, paths: PathSet | 
       mcRecords.push({ name: c.name, color: { r: c.color.r, g: c.color.g, b: c.color.b }, solidity: c.solidity, file });
     }
   }
-  const manifest: Json = { format: FORMAT, version: FORMAT_VERSION, ...(doc.depth ? { depth: doc.depth } : {}), colorSpace: doc.profile?.name ?? 'sRGB', ...(doc.profile ? { profile: { name: doc.profile.name, icc: doc.profile.icc } } : {}), resolution: doc.resolution, documentID: doc.id, width: doc.width, height: doc.height, layers, ...(doc.guides?.length ? { guides: doc.guides.map((g) => ({ axis: g.axis, at: g.at, ...(g.color ? { color: g.color } : {}), ...(g.board ? { board: g.board } : {}) })) } : {}), ...(doc.pixelAspect && doc.pixelAspect !== 1 ? { pixelAspect: doc.pixelAspect } : {}), ...(doc.measureScale ? { measureScale: doc.measureScale } : {}), ...(doc.measurements?.length ? { measurements: doc.measurements } : {}), ...(doc.slices?.length ? { slices: doc.slices.map((s) => ({ id: s.id, name: s.name, x: s.x, y: s.y, w: s.w, h: s.h, ...(s.layer ? { layer: s.layer } : {}), ...(s.url ? { url: s.url } : {}), ...(s.alt ? { alt: s.alt } : {}), ...(s.kind === 'none' ? { kind: 'none' } : {}), ...(s.target ? { target: s.target } : {}), ...(s.message ? { message: s.message } : {}), ...(s.cell ? { cell: s.cell } : {}), ...(s.bg ? { bg: s.bg } : {}) })) } : {}), ...(doc.mode && doc.mode !== 'rgb' ? { mode: doc.mode } : {}), ...(doc.mode === 'duotone' && doc.duotone ? { duotone: doc.duotone } : {}), ...(mcRecords.length ? { multichannel: mcRecords } : {}), ...(doc.palette?.length ? { palette: doc.palette.map((c) => [c.r, c.g, c.b]) } : {}),
-     ...(doc.notes?.length ? { notes: doc.notes.map((n) => ({ id: n.id, x: n.x, y: n.y, text: n.text })) } : {}), ...(doc.comps?.length ? { comps: JSON.parse(JSON.stringify(doc.comps)), activeComp: doc.activeComp ?? null } : {}), ...(doc.countGroups?.length ? { countGroups: doc.countGroups.map((g) => ({ id: g.id, name: g.name, color: g.color, ...(g.hidden ? { hidden: true } : {}) })) } : {}), ...(doc.counts?.length ? { counts: doc.counts.map((c) => ({ x: c.x, y: c.y, ...(c.g ? { g: c.g } : {}) })) } : {}), ...(doc.boxes?.length ? { boxes: doc.boxes.map((b) => ({ ...b })) } : {}), ...(doc.globalLight ? { globalLight: { angle: doc.globalLight.angle, altitude: doc.globalLight.altitude } } : {}), ...(doc.glb && Object.keys(glbKeptFrom(doc.glb, new Set(doc.layers.map((l) => l.id)))).length ? { glb: glbKeptFrom(doc.glb, new Set(doc.layers.map((l) => l.id))) } : {}), ...(doc.stylePresets?.length ? { stylePresets: JSON.parse(JSON.stringify(doc.stylePresets)) } : {}), ...(doc.characterStyles?.length ? { characterStyles: doc.characterStyles.map((s) => ({ ...s, ...(s.color ? { color: { ...s.color } } : {}), ...(s.features ? { features: [...s.features] } : {}) })) } : {}), ...(doc.paragraphStyles?.length ? { paragraphStyles: doc.paragraphStyles.map((s) => ({ ...s, color: { ...s.color } })) } :{}), ...(doc.meta ? { meta: { ...doc.meta, ...(doc.meta.keywords ? { keywords: [...doc.meta.keywords] } : {}), ...(doc.meta.camera ? { camera: { ...doc.meta.camera } } : {}) } } : {}),
+  const manifest: Json = { format: FORMAT, version: FORMAT_VERSION, ...(doc.depth ? { depth: doc.depth } : {}), colorSpace: doc.profile?.name ?? 'sRGB', ...(doc.profile ? { profile: { name: doc.profile.name, icc: doc.profile.icc } } : {}), resolution: doc.resolution, documentID: doc.id, width: doc.width, height: doc.height, layers, ...(doc.guides?.length ? { guides: doc.guides.map((g) => ({ axis: g.axis, at: g.at, ...(g.color ? { color: g.color } : {}), ...(g.board ? { board: g.board } : {}) })) } : {}), ...(doc.pixelAspect && doc.pixelAspect !== 1 ? { pixelAspect: doc.pixelAspect } : {}), ...(doc.measureScale ? { measureScale: doc.measureScale } : {}), ...(doc.measurements?.length ? { measurements: doc.measurements } : {}), ...(doc.slices?.length ? { slices: doc.slices.map((s) => ({ id: s.id, name: s.name, x: s.x, y: s.y, w: s.w, h: s.h, ...(s.layer ? { layer: s.layer } : {}), ...(s.url ? { url: s.url } : {}), ...(s.alt ? { alt: s.alt } : {}), ...(s.kind === 'none' ? { kind: 'none' } : {}), ...(s.target ? { target: s.target } : {}), ...(s.message ? { message: s.message } : {}), ...(s.cell ? { cell: s.cell } : {}), ...(s.bg ? { bg: s.bg } : {}) })) } : {}), ...(doc.mode && doc.mode !== 'rgb' ? { mode: doc.mode } : {}), ...(doc.mode === 'duotone' && doc.duotone ? { duotone: doc.duotone } : {}), ...(mcRecords.length ? { multichannel: mcRecords } : {}), ...(doc.palette?.length ? { palette: doc.palette.map((c) => [c.r, c.g, c.b]) } : {}), ...(doc.transparentIndex !== undefined ? { transparentIndex: doc.transparentIndex } : {}), ...(doc.assetsOnSave ? { assetsOnSave: true } : {}),
+     ...(doc.notes?.length ? { notes: doc.notes.map((n) => ({ id: n.id, x: n.x, y: n.y, text: n.text, ...(n.author ? { author: n.author } : {}), ...(n.color ? { color: n.color } : {}) })) } : {}), ...(doc.comps?.length ? { comps: JSON.parse(JSON.stringify(doc.comps)), activeComp: doc.activeComp ?? null } : {}), ...(doc.countGroups?.length ? { countGroups: doc.countGroups.map((g) => ({ id: g.id, name: g.name, color: g.color, ...(g.hidden ? { hidden: true } : {}) })) } : {}), ...(doc.counts?.length ? { counts: doc.counts.map((c) => ({ x: c.x, y: c.y, ...(c.g ? { g: c.g } : {}) })) } : {}), ...(doc.boxes?.length ? { boxes: doc.boxes.map((b) => ({ ...b })) } : {}), ...(doc.globalLight ? { globalLight: { angle: doc.globalLight.angle, altitude: doc.globalLight.altitude } } : {}), ...(doc.glb && Object.keys(glbKeptFrom(doc.glb, new Set(doc.layers.map((l) => l.id)))).length ? { glb: glbKeptFrom(doc.glb, new Set(doc.layers.map((l) => l.id))) } : {}), ...(doc.stylePresets?.length ? { stylePresets: JSON.parse(JSON.stringify(doc.stylePresets)) } : {}), ...(doc.characterStyles?.length ? { characterStyles: doc.characterStyles.map((s) => ({ ...s, ...(s.color ? { color: { ...s.color } } : {}), ...(s.features ? { features: [...s.features] } : {}) })) } : {}), ...(doc.paragraphStyles?.length ? { paragraphStyles: doc.paragraphStyles.map((s) => ({ ...s, color: { ...s.color } })) } :{}), ...(doc.meta ? { meta: { ...doc.meta, ...(doc.meta.keywords ? { keywords: [...doc.meta.keywords] } : {}), ...(doc.meta.camera ? { camera: { ...doc.meta.camera } } : {}) } } : {}),
      ...(doc.variables?.length ? { variables: doc.variables.map((v) => ({ ...v })) } : {}), ...(doc.dataSets?.length ? { dataSets: doc.dataSets.map((d) => ({ name: d.name, values: { ...d.values } })) } : {}), ...(doc.activeDataSet ? { activeDataSet: doc.activeDataSet } : {}) };
   if (activeId && doc.layers.some((l) => l.id === activeId)) manifest.activeLayerID = activeId;
   const shut = (doc.collapsed ?? []).filter((id) => doc.layers.some((l) => l.id === id && l.isGroup));
@@ -279,8 +289,8 @@ export async function serialize(doc: Doc, activeId: ID | null, paths: PathSet | 
   // The patterns this document's styles use travel inside it, so it opens the same where they are not defined.
   const used = new Set<string>();
   for (const l of doc.layers) {
-    const po = l.effects?.patternOverlay, bt = l.effects?.bevel.enabled ? l.effects.bevel.texture : undefined, fc = l.fillContent;
-    for (const id of [po?.enabled ? po.pattern : '', bt?.enabled ? bt.pattern : '', fc?.kind === 'pattern' ? fc.pattern : '', l.vector?.pattern?.id ?? '', l.vector?.stroke?.pattern?.id ?? '']) if (id && !id.startsWith('builtin:')) used.add(id);
+    const fx = l.effects, fc = l.fillContent;
+    for (const id of [fx?.patternOverlay.pattern ?? '', fx?.bevel.texture?.pattern ?? '', fc?.kind === 'pattern' ? fc.pattern : '', l.vector?.pattern?.id ?? '', l.vector?.stroke?.pattern?.id ?? '']) if (id && !id.startsWith('builtin:')) used.add(id);
   }
   const carried: Array<{ id: string; name: string; file: string }> = [];
   for (const id of used) {
@@ -382,9 +392,12 @@ function vectorFrom(raw: unknown): Layer['vector'] {
   const patternOf = (raw: unknown): { id: string; scale: number } | null => { const q = obj(raw); return typeof q.id === 'string' && q.id && finite(q.scale) ? { id: q.id.slice(0, 120), scale: Math.max(0.05, Math.min(16, q.scale)) } : null; };
   const fillPattern = fill ? patternOf(o.pattern) : null, strokePattern = stroke ? patternOf(s.pattern) : null;
   if (stroke && strokePattern) Object.assign(stroke, { pattern: strokePattern });
-  const lv = obj(o.live), lk = pick(lv.kind, ['polygon', 'star', 'triangle'] as const), bx = obj(lv.box);
-  const live = lk && finite(lv.sides) && finite(lv.inset) && finite(lv.radius) && finite(bx.x) && finite(bx.y) && finite(bx.w) && finite(bx.h) && bx.w > 0 && bx.h > 0
-    ? { kind: lk, sides: Math.max(3, Math.min(100, Math.round(lv.sides))), inset: Math.max(1, Math.min(99, lv.inset)), radius: Math.max(0, Math.min(15000, lv.radius)), box: { x: bx.x, y: bx.y, w: bx.w, h: bx.h } } : null;
+  const lv = obj(o.live), lk = pick(lv.kind, ['polygon', 'star', 'triangle', 'heart', 'line', 'arrow'] as const), bx = obj(lv.box);
+  const ln = obj(lv.line), la = obj(ln.a), lb = obj(ln.b), drawn = lk === 'line' || lk === 'arrow';
+  const line = drawn && finite(la.x) && finite(la.y) && finite(lb.x) && finite(lb.y) && finite(ln.weight) && finite(ln.headLength) && finite(ln.headWidth)
+    ? { a: { x: la.x, y: la.y }, b: { x: lb.x, y: lb.y }, weight: Math.max(0.01, ln.weight), headLength: Math.max(0, ln.headLength), headWidth: Math.max(0, ln.headWidth) } : null;
+  const live = lk && finite(lv.sides) && finite(lv.inset) && finite(lv.radius) && finite(bx.x) && finite(bx.y) && finite(bx.w) && finite(bx.h) && (drawn ? !!line && bx.w >= 0 && bx.h >= 0 : bx.w > 0 && bx.h > 0)
+    ? { kind: lk, sides: Math.max(3, Math.min(100, Math.round(lv.sides))), inset: Math.max(1, Math.min(99, lv.inset)), radius: Math.max(0, Math.min(15000, lv.radius)), box: { x: bx.x, y: bx.y, w: bx.w, h: bx.h }, ...(line ? { line } : {}) } : null;
   return { path, fill, stroke, ...(gradient ? { gradient } : {}), ...(fillPattern ? { pattern: fillPattern } : {}), ...(live ? { live } : {}), origin: { x: origin.x, y: origin.y } };
 }
 
@@ -446,9 +459,9 @@ export async function deserialize(manifest: Json, fetchImage: (name: string) => 
   await Promise.all(records.map(async (r) => { const n = str(r.inkFile); if (n) inks.set(n, new Float32Array(await (await fetchImage(n)).arrayBuffer())); }));
   const nestedById = new Map<string, NestedContents>();
   await Promise.all(records.map(async (r) => {
-    const inner = obj(r.smartNested), id = str(r.id);
+    const inner = obj(r.smartNested), short = obj(r.smartNestedNames), id = str(r.id);
     if (!id || !Array.isArray(inner.layers)) return;
-    const d = await deserialize(inner, (n) => fetchImage(`${id}.n.${n}`));
+    const d = await deserialize(inner, (n) => fetchImage(str(short[n]) ?? `${id}.n.${n}`));
     nestedById.set(id, { width: d.doc.width, height: d.doc.height, resolution: d.doc.resolution, layers: [...d.doc.layers] });
   }));
   const originals = new Map<string, SmartOriginal>();
@@ -483,7 +496,7 @@ export async function deserialize(manifest: Json, fetchImage: (name: string) => 
     const fps = num(io.fps, 0.1, 240), loop = num(io.loop, 1, 100), alpha: 'ignore' | 'premultiplied' | undefined = io.alpha === 'ignore' ? 'ignore' : io.alpha === 'premultiplied' ? 'premultiplied' : undefined, mt = obj(io.matte);
     const matte = alpha === 'premultiplied' && typeof mt.r === 'number' && typeof mt.g === 'number' && typeof mt.b === 'number' ? { r: mt.r, g: mt.g, b: mt.b } : undefined;
     const interpret = fps || loop || alpha ? { ...(fps ? { fps } : {}), ...(loop ? { loop } : {}), ...(alpha ? { alpha } : {}), ...(matte ? { matte } : {}) } : undefined;
-    return { name: str(o.name) ?? 'Video Layer', frames: live, original: live.map((f, i) => ras(origs[i]) ?? f), ...(interpret ? { interpret } : {}) };
+    return { name: str(o.name) ?? 'Video Layer', frames: live, original: live.map((f, i) => ras(origs[i]) ?? f), ...(interpret ? { interpret } : {}), ...(o.unaltered === true ? { unaltered: true } : {}) };
   };
   const layers: Layer[] = records.map((r) => {
     const picture = bitmaps.get(str(r.imageFile) ?? '');
@@ -522,10 +535,10 @@ export async function deserialize(manifest: Json, fetchImage: (name: string) => 
       ...(isLayerRole(r.role) ? { role: r.role } : {}),
       ...(r.reference === true ? { reference: true } : {}),
       ...(r.frame && typeof r.frame === 'object' ? (() => { const f = r.frame as Record<string, unknown>; return { frame: { x: num(f.x, 0), y: num(f.y, 0), w: Math.max(2, num(f.w, 2)), h: Math.max(2, num(f.h, 2)), shape: f.shape === 'ellipse' ? 'ellipse' as const : 'rect' as const } }; })() : {}),
-      ...(r.locks && typeof r.locks === 'object' ? (() => { const k = r.locks as Record<string, unknown>, out = Object.fromEntries((['transparency', 'pixels', 'position', 'all'] as const).filter((n) => k[n] === true).map((n) => [n, true])); return Object.keys(out).length ? { locks: out } : {}; })() : {}),
+      ...(r.locks && typeof r.locks === 'object' ? (() => { const k = r.locks as Record<string, unknown>, out = Object.fromEntries((['transparency', 'pixels', 'position', 'all', 'artboard'] as const).filter((n) => k[n] === true).map((n) => [n, true])); return Object.keys(out).length ? { locks: out } : {}; })() : {}),
       ...(str(r.linkID) ? { link: (str(r.linkID) as string).slice(0, 120) } : {}),
       ...(generationFrom(r.generation) ? { generation: generationFrom(r.generation) as GenerationInfo } : {}),
-      blend: blendFromLabel(r.blendMode), effects: effectsFromData(r.effects), text: Array.isArray(obj(r.text).colorRuns) || Array.isArray(obj(r.text).fontRuns) ? null : textFromData(r.text, raster), smart, ...(r.video && raster ? { video: videoFrom(r.video) } : {}), vector, mask, clipId: str(r.maskSourceID), adjustment: kind ? { kind, data: adj } : null, shape: r.shape ? obj(r.shape) : null, ...(r.extrude3d && typeof r.extrude3d === 'object' ? { extrude3d: r.extrude3d } : {}),
+      blend: blendFromLabel(r.blendMode), effects: effectsFromData(r.effects, true), text: Array.isArray(obj(r.text).colorRuns) || Array.isArray(obj(r.text).fontRuns) ? null : textFromData(r.text, raster), smart, ...(r.video && raster ? { video: videoFrom(r.video) } : {}), vector, mask, clipId: str(r.maskSourceID), adjustment: kind ? { kind, data: adj } : null, shape: r.shape ? obj(r.shape) : null, ...(r.extrude3d && typeof r.extrude3d === 'object' ? { extrude3d: r.extrude3d } : {}),
       ...(r.isGroup === true && !str(r.parentID) && r.artboard ? { artboard: artboardFromData(r.artboard) } : {}),
       ...(raster && r.fillContent ? { fillContent: fillContentFrom(r.fillContent) } : {}),
       ...(raster && r.relight ? { relight: relightFrom(r.relight) } : {}),
@@ -547,7 +560,7 @@ export async function deserialize(manifest: Json, fetchImage: (name: string) => 
     const o = obj(m), id = num(o.id, NaN);
     if (!Number.isFinite(id)) return [];
     const opt = (k: string): { [key: string]: number } => (Number.isFinite(num(o[k], NaN)) ? { [k]: num(o[k], 0) } : {});
-    return [{ id, label: str(o.label) ?? `Measurement ${id}`, scale: num(o.scale, 1), units: str(o.units) ?? 'px', ...opt('area'), ...opt('perimeter'), ...opt('length'), ...opt('angle'), ...opt('count'), ...opt('w'), ...opt('h') }];
+    return [{ id, label: str(o.label) ?? `Measurement ${id}`, scale: num(o.scale, 1), units: str(o.units) ?? 'px', ...opt('area'), ...opt('perimeter'), ...opt('length'), ...opt('angle'), ...opt('count'), ...opt('w'), ...opt('h'), ...opt('gray'), ...opt('grayMin'), ...opt('grayMax'), ...opt('intDen'), ...opt('cx'), ...opt('cy'), ...(Array.isArray(o.hist) && o.hist.length === 16 && o.hist.every(finite) ? { hist: o.hist.slice() } : {}) }];
   }).slice(0, 10000);
   const slices = (Array.isArray(manifest.slices) ? manifest.slices : []).flatMap((s) => {
     const o = obj(s), x = num(o.x, NaN), y = num(o.y, NaN), w = num(o.w, NaN), h = num(o.h, NaN);
@@ -565,8 +578,8 @@ export async function deserialize(manifest: Json, fetchImage: (name: string) => 
   const inside = (x: number, y: number): boolean => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x <= width && y <= height;
   // The colour mode and an indexed document's palette (1.50.2); anything else reads as RGB.
   const mode = manifest.mode === 'grayscale' || manifest.mode === 'bitmap' || manifest.mode === 'indexed' || manifest.mode === 'cmyk' || manifest.mode === 'lab' || manifest.mode === 'duotone' || manifest.mode === 'multichannel' ? manifest.mode : null;
-  const palette = (Array.isArray(manifest.palette) ? manifest.palette : []).flatMap((c) => Array.isArray(c) && c.length === 3 && c.every((v) => Number.isInteger(v) && v >= 0 && v <= 255) ? [{ r: c[0] as number, g: c[1] as number, b: c[2] as number }] : []).slice(0, 256);
-  const notes = (Array.isArray(manifest.notes) ? manifest.notes : []).flatMap((n) => { const o = obj(n), x = num(o.x, NaN), y = num(o.y, NaN); return inside(x, y) ? [{ id: str(o.id) ?? uid(), x, y, text: (str(o.text) ?? '').slice(0, 10000) }] : []; }).slice(0, 1000);
+  const palette = (Array.isArray(manifest.palette) ? manifest.palette : []).flatMap((c) => Array.isArray(c) && c.length === 3 && c.every((v) => Number.isInteger(v) && v >= 0 && v <= 255) ? [{ r: c[0] as number, g: c[1] as number, b: c[2] as number }] : []).slice(0, 256), clear = num(manifest.transparentIndex, -1);
+  const notes = (Array.isArray(manifest.notes) ? manifest.notes : []).flatMap((n) => { const o = obj(n), x = num(o.x, NaN), y = num(o.y, NaN); return inside(x, y) ? [{ id: str(o.id) ?? uid(), x, y, text: (str(o.text) ?? '').slice(0, 10000), ...(str(o.author) ? { author: (str(o.author) as string).slice(0, 80) } : {}), ...(/^#[0-9a-fA-F]{6}$/.test(str(o.color) ?? '') ? { color: str(o.color) as string } : {}) }] : []; }).slice(0, 1000);
   const boxes = (Array.isArray(manifest.boxes) ? manifest.boxes : []).flatMap((b) => {
     const o = obj(b), x = num(o.x, NaN), y = num(o.y, NaN), w = num(o.w, NaN), h = num(o.h, NaN), kind = BOX_KINDS.find((k) => k.id === o.kind)?.id;
     return kind && inside(x, y) && inside(x + w, y + h) && w >= 1 && h >= 1 ? [{ id: str(o.id) ?? uid(), kind, name: (str(o.name) ?? kindLabel(kind)).slice(0, 80), text: (str(o.text) ?? '').slice(0, 4000), x, y, w, h }] : [];
@@ -630,7 +643,7 @@ export async function deserialize(manifest: Json, fetchImage: (name: string) => 
       if (snaps.length && snaps.length === names.length) history = { names, snaps };
     } catch { history = null; }
   }
-  return { selection, fonts, history, timeline: timelineFrom(manifest.timeline), paths: pathSetFrom(manifest.paths, manifest.activePath, manifest.workPath), doc: { ...profileFrom(manifest.profile), ...(manifest.depth === 16 || manifest.depth === 32 ? { depth: manifest.depth as 16 | 32 } : {}), id: str(manifest.documentID) ?? uid(), width, height, resolution: num(manifest.resolution, 72), layers, ...(depthMap ? { depthMap } : {}), ...(Array.isArray(manifest.collapsedFolders) && manifest.collapsedFolders.some((id) => layers.some((l) => l.id === id && l.isGroup)) ? { collapsed: (manifest.collapsedFolders as unknown[]).filter((id): id is string => typeof id === 'string' && layers.some((l) => l.id === id && l.isGroup)) } : {}), ...(notes.length ? { notes } : {}), ...(comps.length ? { comps, activeComp: comps.some((c) => c.id === manifest.activeComp) ? (manifest.activeComp as string) : null } : {}), ...(counts.length ? { counts } : {}), ...(countGroups.length ? { countGroups } : {}), ...(boxes.length ? { boxes } : {}), ...(mode ? { mode } : {}), ...(mode === 'indexed' && palette.length ? { palette } : {}), ...(mode === 'duotone' && readDuotone(manifest.duotone) ? { duotone: readDuotone(manifest.duotone) as Duotone } : {}), ...(mode === 'multichannel' && mcChannels.length ? { multichannel: { channels: mcChannels } } : {}), ...(guides.length ? { guides } : {}), ...(num(manifest.pixelAspect, 1) !== 1 && num(manifest.pixelAspect, 1) > 0 ? { pixelAspect: num(manifest.pixelAspect, 1) } : {}), ...(measureScale ? { measureScale } : {}), ...(measurements.length ? { measurements } : {}), ...(slices.length ? { slices } : {}),...(globalLight ? { globalLight } : {}), ...(Object.keys(glb).length ? { glb } : {}), ...(stylePresets.length ? { stylePresets } : {}), ...(styles.length ? { paragraphStyles: styles } : {}), ...(charStyles.length ? { characterStyles: charStyles } : {}),...(alphas.length ? { alphas } : {}), ...variablesFrom(manifest, records.map((r) => str(r.id))), ...(fileInfo ? { meta: fileInfo } : {}) }, activeId: str(manifest.activeLayerID) };
+  return { selection, fonts, history, timeline: timelineFrom(manifest.timeline), paths: pathSetFrom(manifest.paths, manifest.activePath, manifest.workPath), doc: { ...profileFrom(manifest.profile), ...(manifest.depth === 16 || manifest.depth === 32 ? { depth: manifest.depth as 16 | 32 } : {}), id: str(manifest.documentID) ?? uid(), width, height, resolution: num(manifest.resolution, 72), layers, ...(depthMap ? { depthMap } : {}), ...(Array.isArray(manifest.collapsedFolders) && manifest.collapsedFolders.some((id) => layers.some((l) => l.id === id && l.isGroup)) ? { collapsed: (manifest.collapsedFolders as unknown[]).filter((id): id is string => typeof id === 'string' && layers.some((l) => l.id === id && l.isGroup)) } : {}), ...(notes.length ? { notes } : {}), ...(comps.length ? { comps, activeComp: comps.some((c) => c.id === manifest.activeComp) ? (manifest.activeComp as string) : null } : {}), ...(counts.length ? { counts } : {}), ...(countGroups.length ? { countGroups } : {}), ...(boxes.length ? { boxes } : {}), ...(mode ? { mode } : {}), ...(mode === 'indexed' && palette.length ? { palette } : {}), ...(mode === 'indexed' && Number.isInteger(clear) && clear >= 0 && clear < palette.length ? { transparentIndex: clear } : {}), ...(manifest.assetsOnSave === true ? { assetsOnSave: true } : {}), ...(mode === 'duotone' && readDuotone(manifest.duotone) ? { duotone: readDuotone(manifest.duotone) as Duotone } : {}), ...(mode === 'multichannel' && mcChannels.length ? { multichannel: { channels: mcChannels } } : {}), ...(guides.length ? { guides } : {}), ...(num(manifest.pixelAspect, 1) !== 1 && num(manifest.pixelAspect, 1) > 0 ? { pixelAspect: num(manifest.pixelAspect, 1) } : {}), ...(measureScale ? { measureScale } : {}), ...(measurements.length ? { measurements } : {}), ...(slices.length ? { slices } : {}),...(globalLight ? { globalLight } : {}), ...(Object.keys(glb).length ? { glb } : {}), ...(stylePresets.length ? { stylePresets } : {}), ...(styles.length ? { paragraphStyles: styles } : {}), ...(charStyles.length ? { characterStyles: charStyles } : {}),...(alphas.length ? { alphas } : {}), ...variablesFrom(manifest, records.map((r) => str(r.id))), ...(fileInfo ? { meta: fileInfo } : {}) }, activeId: str(manifest.activeLayerID) };
 }
 
 /** Variables, data sets and the active data set from a manifest (29.9), checked; a variable whose layer is gone is dropped. */
@@ -640,7 +653,7 @@ function variablesFrom(m: Json, layerIds: Array<string | null>): Pick<Doc, 'vari
     const o = obj(x), name = str(o.name), layer = str(o.layer);
     if (!name || !layer || !ids.has(layer) || typeof o.kind !== 'string' || !kinds.includes(o.kind)) return [];
     const method = typeof o.method === 'string' && methods.includes(o.method) ? (o.method as 'fit' | 'fill' | 'asis' | 'conform') : undefined;
-    return [{ name: name.slice(0, 120), layer, kind: o.kind as 'visibility' | 'text' | 'pixels', ...(method ? { method } : {}) }];
+    return [{ name: name.slice(0, 120), layer, kind: o.kind as 'visibility' | 'text' | 'pixels', ...(method ? { method } : {}), ...(Number.isInteger(o.align) && num(o.align, 4) >= 0 && num(o.align, 4) <= 8 ? { align: num(o.align, 4) } : {}), ...(o.clip === false ? { clip: false } : {}) }];
   });
   const dataSets = (Array.isArray(m.dataSets) ? m.dataSets : []).slice(0, 1000).flatMap((x) => {
     const o = obj(x), name = str(o.name), v = obj(o.values), values: Record<string, string> = {};

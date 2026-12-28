@@ -379,5 +379,7 @@ export const ko: Record<string, string> = {
   'The applications menu entry could not be changed.': '응용 프로그램 메뉴 항목을 변경할 수 없습니다.',
   'Interface size': '인터페이스 크기',
   'Custom size (%)': '사용자 지정 크기 (%)',
+  'Cancel deletes these copies for good.': '취소를 누르면 이 사본이 영구적으로 삭제됩니다.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': '이 복구 사본을 열 수 없어 그대로 보관했습니다. formvis가 다음에 시작할 때 다시 시도합니다.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': '텍스트 크기는 인터페이스의 글자 크기를 조절합니다. 인터페이스 크기는 창 전체를 50에서 200%까지 확대하거나 축소하며, 보기 메뉴의 인터페이스 확대 및 축소 명령으로 10%씩 바꿀 수 있습니다.',
 };

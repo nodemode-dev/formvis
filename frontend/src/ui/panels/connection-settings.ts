@@ -1,5 +1,6 @@
 import { api, type ComfyAuth, type LlmPreset, type LlmRow, type LlmStatus, type ModelsFolder } from '../../io/api';
 import { addRecipe, apiWorkflow, DEFAULT_REFERENCE_NAME, hiddenBuiltins, hideBuiltin, RECIPE_FAMILIES, recipeFamily, recipeVersions, recipes, REFERENCE_NAMES, removeRecipe, resendRecipeInputs, restoreRecipeVersion, setRecipeRefs, syncRecipeFolder, uniqueRecipeName, type Recipe, type RecipeFamily } from '../../io/comfy';
+import { delivery } from '../../io/deliver';
 import { folderTemplateCount, saveTemplates, syncTemplates, templateFromMarkdown, templateToMarkdown, templates } from '../../io/prompt-templates';
 import { el, patchList, setHidden, setText, setValue } from '../dom';
 import { confirmAction } from '../dialogs';
@@ -401,13 +402,8 @@ export class TemplateFiles {
   private write(): void {
     const t = templates().find((x) => x.name === this.selected());
     if (!t) return;
-    const a = document.createElement('a');
-    const url = URL.createObjectURL(new Blob([templateToMarkdown(t)], { type: 'text/markdown' }));
-    a.href = url;
-    a.download = `${t.name.replace(/[\\/:*?"<>|]+/g, '_')}.md`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    setText(this.note, `Exported ${a.download}.`);
+    const name = `${t.name.replace(/[\\/:*?"<>|]+/g, '_')}.md`;
+    void delivery.file(new Blob([templateToMarkdown(t)], { type: 'text/markdown' }), name).then((done) => { if (done) setText(this.note, `Exported ${name}.`); });
   }
 }
 

@@ -1,5 +1,7 @@
 /** Czech, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const cs: Record<string, string> = {
+  'Replace project?': 'Nahradit projekt?', '{file} already exists in {folder}.': 'Soubor {file} už ve složce {folder} existuje.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Záložní kopie pro obnovení a importované štětce z dřívějších spuštění jsou tentokrát nedostupné, protože adresu, pod kterou je formvis uchovává, používá jiný program. Nic není ztraceno: ukončete ten program a spusťte formvis znovu.',
   'Working': 'Zpracovávání',
   'GPU': 'GPU',
   'CPU': 'CPU',

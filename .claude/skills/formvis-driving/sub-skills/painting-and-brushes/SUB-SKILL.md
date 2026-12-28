@@ -51,5 +51,5 @@ No recolour tool exists. Use `select_color_range` on the colour, `add_layer`, `f
 
 ## Limits to remember
 
-- `fill` replaces pixels on the target layer; on a text, shape or adjustment layer it may fail or do nothing useful. `rasterize_layer` first, or fill a new layer.
-- There is no gradient tool; a gradient needs a gradient-map adjustment (`add_adjustment` `kind: "gradientMap"`, tuned by hand) or `generate_image`.
+- `fill` replaces pixels on the target layer. A shape, smart object, fill or locked layer is refused with the reason: `rasterize_layer` first, or fill a new layer. A text layer with nothing selected takes the colour as its text colour; an adjustment layer is filled in its mask.
+- There is no gradient tool; a gradient needs a gradient-map adjustment (`add_adjustment` `kind: "gradientMap"` with `shadows` and `highlights`) or `generate_image`.

@@ -1458,5 +1458,7 @@ export const ptBR: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Não foi possível alterar a entrada do menu de aplicativos.',
   'Interface size': 'Tamanho da interface',
   'Custom size (%)': 'Tamanho personalizado (%)',
+  'Cancel deletes these copies for good.': 'Cancelar exclui estas cópias definitivamente.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Não foi possível abrir esta cópia de recuperação, por isso ela foi mantida. O formvis tentará de novo na próxima inicialização.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'O tamanho do texto ajusta os textos da interface. O tamanho da interface amplia a janela inteira, de 50 a 200%; os comandos de ampliar e reduzir a interface do menu Exibir o mudam em passos de 10%.',
 };

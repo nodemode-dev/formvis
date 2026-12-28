@@ -2,11 +2,16 @@ import json
 import os
 import re
 import tempfile
+from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import BinaryIO, NamedTuple
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
+from starlette.datastructures import FormData, UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core import config, legacy
 from app.services import project_format as pf
@@ -48,35 +53,69 @@ def _project_name(raw: str) -> str:
     return name.strip() or "Untitled"
 
 
-def _manifest(raw: str) -> dict:
-    """Parse the manifest field, refusing an oversized or malformed one."""
-    if len(raw.encode("utf-8", "ignore")) > config.MAX_MANIFEST_BYTES:
-        raise HTTPException(413, "The manifest is too large.")
+def _refused(exc: pf.ProjectError, name: str = "") -> HTTPException:
+    return HTTPException(413 if isinstance(exc, pf.ProjectTooLarge) else 422, f"{name}: {exc}" if name else str(exc))
+
+
+async def _form(request: Request) -> AsyncIterator[FormData]:
+    """The parts of a save, a package or an import, read with the project format's own limits: left alone, the framework
+    stops a field at 1 MiB and a request at 1,000 files."""
     try:
-        return json.loads(raw)
-    except ValueError:
-        raise HTTPException(400, "The manifest is not valid JSON.") from None
+        form = await request.form(max_files=config.MAX_PROJECT_FILES + 100, max_fields=config.MAX_PROJECT_FILES + 100, max_part_size=config.MAX_MANIFEST_BYTES)
+    except StarletteHTTPException as exc:
+        detail = str(exc.detail)
+        if "exceeded maximum size" in detail:
+            raise _refused(pf.too_much_data()) from exc
+        if detail.startswith("Too many"):
+            raise _refused(pf.too_many_pictures()) from exc
+        raise
+    try:
+        yield form
+    finally:
+        await form.close()
 
 
-def _assets(files: list[UploadFile]) -> dict[str, bytes]:
-    """The uploaded images by file name."""
-    found: dict[str, bytes] = {}
+def _field(form: FormData, key: str, default: str | None = None) -> str:
+    value = form.get(key, default)
+    if not isinstance(value, str):
+        raise HTTPException(422, f"The {key} field is missing.")
+    return value
+
+
+def _uploads(form: FormData, key: str) -> list[UploadFile]:
+    return [part for part in form.getlist(key) if isinstance(part, UploadFile)]
+
+
+class Sent(NamedTuple):
+    """A project as the window sends it, held to everything an open checks."""
+    manifest: bytes
+    assets: dict[str, BinaryIO]
+    thumbnail: bytes
+
+
+def _sent(form: FormData) -> Sent:
+    raw = _field(form, "manifest").encode("utf-8", "replace")
+    files = _uploads(form, "files")
     for upload in files:
-        name = upload.filename or ""
-        if not pf.safe_name(name):
+        if not pf.safe_name(upload.filename or ""):
             raise HTTPException(400, "Unsafe asset name.")
-        blob = upload.file.read(config.MAX_ASSET_BYTES + 1)
-        if len(blob) > config.MAX_ASSET_BYTES:
-            raise HTTPException(413, "An image is larger than 512 MiB.")
-        found[name] = blob
-    return found
-
-
-def _validated(manifest: dict, assets: dict[str, bytes]) -> None:
     try:
-        pf.validate(manifest, set(assets))
+        manifest = pf.parse_manifest(raw)
+        pf.check_sizes([upload.size or 0 for upload in files])
+        pf.validate(manifest, {upload.filename for upload in files})
     except pf.ProjectError as exc:
-        raise HTTPException(422, str(exc)) from exc
+        raise _refused(exc) from exc
+    return Sent(raw, {upload.filename: upload.file for upload in files}, _thumb(next(iter(_uploads(form, "thumbnail")), None)))
+
+
+def _opened(package: Path | BinaryIO, name: str = "") -> tuple[str, dict, dict[str, pf.Asset]]:
+    """A project file read into a new session: the session, the manifest and the pictures."""
+    try:
+        with pf.open_zip(package) as (manifest, assets):
+            pf.validate(manifest, set(assets))
+            return sessions.create(assets), manifest, assets
+    except pf.ProjectError as exc:
+        raise _refused(exc, name) from exc
 
 
 @router.get("")
@@ -127,12 +166,18 @@ def _disk_path(raw: str, kinds: tuple[str, ...], reading: bool) -> Path:
 
 
 def _write_atomic(target: Path, blob: bytes) -> None:
+    with _atomic(target) as handle:
+        handle.write(blob)
+
+
+@contextmanager
+def _atomic(target: Path) -> Iterator[BinaryIO]:
     """Written beside the target first, flushed to disk, then renamed over it, then the folder is flushed, so a failed save
     or a power cut never leaves half a file."""
     fd, tmp_name = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as handle:
-            handle.write(blob)
+            yield handle
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_name, target)
@@ -149,21 +194,22 @@ def _write_atomic(target: Path, blob: bytes) -> None:
         raise
 
 
+def _write_project(target: Path, project: Sent) -> None:
+    try:
+        with _atomic(target) as out:
+            pf.write_zip(out, project.manifest, project.assets, thumbnail=project.thumbnail)
+    except OSError as exc:
+        raise HTTPException(400, f"formvis could not write {target.name}: {exc.strerror or exc}.") from exc
+
+
 @router.post("/save-to")
-def save_to(request: Request, path: str = Form(...), manifest: str = Form(...), files: list[UploadFile] = File(default=[]), thumbnail: UploadFile | None = File(default=None)) -> dict:
+def save_to(request: Request, form: FormData = Depends(_form)) -> dict:
     """Save or Save As to a file the person chose in the desktop app's save panel (1.87.0): a .fvd anywhere on this
     computer, written atomically. A .fvd in the library folder is listed in the library as well."""
     _local(request)
-    target = _disk_path(path, (EXT,), False)
-    data = _manifest(manifest)
-    assets = _assets(files)
-    _validated(data, assets)
-    blob = pf.write_zip(data, assets, thumbnail=_thumb(thumbnail))
-    try:
-        _write_atomic(target, blob)
-    except OSError as exc:
-        raise HTTPException(400, f"formvis could not write {target.name}: {exc.strerror or exc}.") from exc
-    return {"name": target.stem, "path": str(target), "size": len(blob), "version": _version(target)}
+    target = _disk_path(_field(form, "path"), (EXT,), False)
+    _write_project(target, _sent(form))
+    return {"name": target.stem, "path": str(target), "size": target.stat().st_size, "version": _version(target)}
 
 
 class PathBody(BaseModel):
@@ -175,12 +221,7 @@ def open_path(request: Request, body: PathBody) -> dict:
     """A project file at a path on this computer (1.87.0), from the desktop app's open panel, Open Recent or Home."""
     _local(request)
     path = _disk_path(body.path, SUFFIXES, True)
-    try:
-        manifest, assets = pf.read_zip(path.read_bytes())
-    except pf.ProjectError as exc:
-        raise HTTPException(422, f"{path.name}: {exc}") from exc
-    _validated(manifest, assets)
-    return {**sessions.payload(sessions.create(assets), manifest, assets, _project_name(path.name)), "version": _version(path), "path": str(path)}
+    return {**sessions.payload(*_opened(path, path.name), _project_name(path.name)), "version": _version(path), "path": str(path)}
 
 
 @router.get("/thumbnail")
@@ -194,33 +235,30 @@ def thumbnail(request: Request, name: str = "", path: str = "") -> Response:
         target = _existing(name)
         if not target.is_file():
             raise HTTPException(404, "Project not found.")
-    data = target.read_bytes()
-    blob = pf.read_thumbnail(data) or pf.stand_in_thumbnail(data)
+    blob = pf.read_thumbnail(target) or pf.stand_in_thumbnail(target)
     if blob is None:
         raise HTTPException(404, "This project has no thumbnail.")
     return Response(blob, media_type="image/png", headers={"Cache-Control": "no-cache"})
 
 
 @router.post("/save")
-def save(name: str = Form(...), manifest: str = Form(...), files: list[UploadFile] = File(default=[]), base: str = Form(""), thumbnail: UploadFile | None = File(default=None)) -> dict:
+def save(form: FormData = Depends(_form)) -> dict:
     """Saved atomically (a temporary file in the same folder, then renamed), and conflict-safe (1.58.8, L13): a save
     that names the version it was based on overwrites only a file still at that version; when the file changed since
     (another device's copy synced in, or another window saved), the save goes beside it as "name (conflict date time)"
     and the other version is kept. The answer carries the saved file's version for the next save."""
+    name, base = _field(form, "name"), _field(form, "base", "")
     target = _library_path(name)
-    data = _manifest(manifest)
-    assets = _assets(files)
-    _validated(data, assets)
+    project = _sent(form)
     conflict = bool(base) and target.is_file() and _version(target) != base
     if conflict:
         from datetime import datetime
         target = _library_path(f"{target.stem[:80]} (conflict {datetime.now().strftime('%Y-%m-%d %H.%M.%S')})")
-    blob = pf.write_zip(data, assets, thumbnail=_thumb(thumbnail))
-    _write_atomic(target, blob)
+    _write_project(target, project)
     if not conflict:
         for x in OLD_EXTS:
             target.with_suffix(x).unlink(missing_ok=True)
-    out = {"name": target.stem, "path": str(target), "size": len(blob), "version": _version(target)}
+    out = {"name": target.stem, "path": str(target), "size": target.stat().st_size, "version": _version(target)}
     if conflict:
         out.update({"conflict": True, "kept": name.strip()})
     return out
@@ -300,27 +338,34 @@ def set_folder(body: FolderBody) -> dict:
 
 
 @router.post("/package")
-def package(manifest: str = Form(...), files: list[UploadFile] = File(default=[]), root: str = Form(""), thumbnail: UploadFile | None = File(default=None)) -> Response:
+def package(form: FormData = Depends(_form)) -> Response:
     """The project as a downloadable zip, optionally inside one named folder, with its thumbnail when one is sent."""
-    data = _manifest(manifest)
-    assets = _assets(files)
-    _validated(data, assets)
+    project, root = _sent(form), _field(form, "root", "")
     if root and (not NAME.fullmatch(root) or root.startswith(".")):
         raise HTTPException(400, "Invalid package folder name.")
-    return Response(pf.write_zip(data, assets, root, _thumb(thumbnail)), media_type="application/zip")
+    out = tempfile.TemporaryFile()
+    try:
+        pf.write_zip(out, project.manifest, project.assets, root, project.thumbnail)
+        size = out.tell()
+        out.seek(0)
+    except BaseException:
+        out.close()
+        raise
+
+    def pieces() -> Iterator[bytes]:
+        with out:
+            while piece := out.read(1024 * 1024):
+                yield piece
+
+    return StreamingResponse(pieces(), media_type="application/zip", headers={"Content-Length": str(size)})
 
 
 @router.get("/library/{name}")
 def open_library(name: str) -> dict:
     path = _existing(name)
-    try:
-        manifest, assets = pf.read_zip(path.read_bytes())
-    except FileNotFoundError:
-        raise HTTPException(404, "Project not found.") from None
-    except pf.ProjectError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    _validated(manifest, assets)
-    return {**sessions.payload(sessions.create(assets), manifest, assets, path.stem), "version": _version(path)}   # 1.58.8
+    if not path.is_file():
+        raise HTTPException(404, "Project not found.")
+    return {**sessions.payload(*_opened(path), path.stem), "version": _version(path)}   # 1.58.8
 
 
 @router.delete("/library/{name}")
@@ -333,23 +378,20 @@ def delete_library(name: str) -> dict:
 
 
 @router.post("/import")
-def import_project(files: list[UploadFile] = File(...), paths: list[str] = Form(default=[])) -> dict:
+def import_project(form: FormData = Depends(_form)) -> dict:
     """Open a packaged project (one zip) or a dropped folder into a new session."""
+    files, paths = _uploads(form, "files"), [path for path in form.getlist("paths") if isinstance(path, str)]
+    if not files:
+        raise HTTPException(422, "The files field is missing.")
+    if len(files) == 1 and not paths:
+        return sessions.payload(*_opened(files[0].file), _project_name(files[0].filename or ""))
+    listed = [(paths[index] if index < len(paths) and paths[index] else (upload.filename or ""), upload.size or 0, upload.file) for index, upload in enumerate(files)]
     try:
-        if len(files) == 1 and not paths:
-            manifest, assets = pf.read_zip(files[0].file.read())
-            name = _project_name(files[0].filename or "")
-        else:
-            pairs = []
-            for index, upload in enumerate(files):
-                given = paths[index] if index < len(paths) and paths[index] else (upload.filename or "")
-                pairs.append((given, upload.file.read()))
-            manifest, assets, folder = pf.read_folder(pairs)
-            name = _project_name(folder)
+        manifest, assets, folder = pf.read_folder(listed)
+        pf.validate(manifest, set(assets))
+        return sessions.payload(sessions.create(assets), manifest, assets, _project_name(folder))
     except pf.ProjectError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    _validated(manifest, assets)
-    return sessions.payload(sessions.create(assets), manifest, assets, name)
+        raise _refused(exc) from exc
 
 
 @router.get("/session/{sid}/{filename}")

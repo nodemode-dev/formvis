@@ -2,6 +2,7 @@ import type { Engine } from '../../engine';
 import type { RGB } from '../../engine/types';
 import { Dialog } from '../dialogs';
 import { systemMac, systemWindows, webSafe } from '../../engine/palettes';
+import { delivery } from '../../io/deliver';
 import { numberRow, selectRow, type Row } from './controls';
 
 const COLS = 16, CELLS = 256, SWATCH = 20;
@@ -116,8 +117,6 @@ export class ColorTableDialog extends Dialog {
     this.pal = pal; this.tableRow.set('custom'); this.draw();
   }
   private save(): void {
-    const bytes = writeAct(this.pal), url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer],{ type: 'application/octet-stream' }));
-    const a = document.createElement('a'); a.href = url; a.download = 'palette.act'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    void delivery.file(new Blob([writeAct(this.pal).buffer as ArrayBuffer], { type: 'application/octet-stream' }), 'palette.act');
   }
 }

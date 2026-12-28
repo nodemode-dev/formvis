@@ -378,5 +378,7 @@ export const ar: Record<string, string> = {
   'The applications menu entry could not be changed.': 'تعذّر تغيير إدخال قائمة التطبيقات.',
   'Interface size': 'حجم الواجهة',
   'Custom size (%)': 'حجم مخصص (%)',
+  'Cancel deletes these copies for good.': 'زر «إلغاء» يحذف هذه النسخ نهائيًا.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'تعذّر فتح نسخة الاسترداد هذه، لذا تم الاحتفاظ بها. سيحاول formvis فتحها مرة أخرى عند بدء التشغيل التالي.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'يغيّر حجم النص حجمَ نصوص الواجهة. يكبّر حجم الواجهة النافذة كلها أو يصغّرها، من 50 إلى 200%؛ وتغيّره أوامر تكبير الواجهة وتصغيرها في قائمة عرض بخطوات قدرها 10%.',
 };

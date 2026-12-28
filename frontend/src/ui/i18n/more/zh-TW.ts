@@ -379,5 +379,7 @@ export const zhTW: Record<string, string> = {
   'The applications menu entry could not be changed.': '無法變更應用程式選單中的項目。',
   'Interface size': '介面大小',
   'Custom size (%)': '自訂大小 (%)',
+  'Cancel deletes these copies for good.': '按下「取消」會永久刪除這些副本。',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': '無法開啟此復原副本，因此已將其保留。formvis 會在下次啟動時再試一次。',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': '文字大小縮放介面上的文字。介面大小縮放整個視窗，範圍為 50% 到 200%；檢視選單中的介面放大與縮小命令以 10% 為一步變更它。',
 };

@@ -1458,5 +1458,7 @@ export const cs: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Položku v nabídce aplikací nelze změnit.',
   'Interface size': 'Velikost rozhraní',
   'Custom size (%)': 'Vlastní velikost (%)',
+  'Cancel deletes these copies for good.': 'Tlačítko Zrušit tyto kopie nenávratně smaže.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Tuto záchrannou kopii se nepodařilo otevřít, proto byla ponechána. formvis to zkusí znovu při příštím spuštění.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Velikost textu mění velikost textů rozhraní. Velikost rozhraní zvětšuje nebo zmenšuje celé okno, od 50 do 200 %; příkazy pro přiblížení a oddálení rozhraní v nabídce Zobrazení ji mění po krocích 10 %.',
 };

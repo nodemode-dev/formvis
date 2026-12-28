@@ -67,6 +67,9 @@ def _tool(name: str, description: str, props: dict, required: list[str] | None =
 CONTROL_METHODS = {"ui.inspect": "ui_inspect", "ui.state": "ui_state", "ui.screenshot": "ui_screenshot", "ui.menu.list": "ui_menu_list", "ui.menu.invoke": "ui_menu_invoke", "ui.set": "ui_set", "ui.dialog": "ui_dialog",
                    "ui.pointer": "ui_pointer", "ui.key": "ui_key", "window": "ui_window", "app.open": "open_file", "app.save": "save_project", "app.export": "export_image", "app.roots": "file_roots"}
 _ID = {"type": "string", "description": "A layer id from get_document."}
+_BLENDS = ["normal", "dissolve", "darken", "multiply", "color-burn", "linear-burn", "darker-color", "lighten", "screen", "color-dodge", "linear-dodge", "lighter-color", "overlay", "soft-light", "hard-light", "vivid-light",
+           "linear-light", "pin-light", "hard-mix", "difference", "exclusion", "subtract", "divide", "hue", "saturation", "color", "luminosity"]   # BLEND_MODES in frontend/src/engine/types.ts
+_LAYER_BLENDS = [*_BLENDS, "negation", "reflect", "glow", "xor"]   # LAYER_BLEND_MODES there
 
 
 def _fal_ids(role: str) -> list[str]:
@@ -93,12 +96,12 @@ TOOLS = [
           "mode": {"type": "string", "enum": ["replace", "add", "subtract", "intersect"], "default": "replace"}}, ["shape"], reach="document"),
     _tool("add_layer", "Adds an empty layer above the active one and makes it active; returns its id.", {"name": {"type": "string", "maxLength": 120}}, reach="document"),
     _tool("set_layer", "Changes a layer's name, visibility, opacity (0 to 1), blend mode, reference flag (the generation dialogs' References list starts with flagged layers chosen) or locks (locks: pixels, position, transparency, all; true locks, false unlocks, left out stays), or makes it the active layer.", {"id": _ID, "name": {"type": "string", "maxLength": 120}, "reference": {"type": "boolean"},
-          "visible": {"type": "boolean"}, "opacity": {"type": "number", "minimum": 0, "maximum": 1}, "blend": {"type": "string"}, "active": {"type": "boolean"},
+          "visible": {"type": "boolean"}, "opacity": {"type": "number", "minimum": 0, "maximum": 1}, "blend": {"type": "string", "enum": _LAYER_BLENDS}, "active": {"type": "boolean"},
           "locks": {"type": "object", "properties": {"pixels": {"type": "boolean"}, "position": {"type": "boolean"}, "transparency": {"type": "boolean"}, "all": {"type": "boolean"}}, "additionalProperties": False}}, ["id"], reach="document", idempotent=True),
     _tool("delete_layer", "Deletes a layer (undoable).", {"id": _ID}, ["id"], reach="document", destructive=True),
     _tool("fill", "Fills the selection (or the whole active layer when nothing is selected) with a colour.", {"color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "#rrggbb"}}, ["color"], reach="document"),
-    _tool("add_adjustment", "Adds an adjustment layer (for example curves, levels, hsv, exposure, splitToning, halation, glow) with optional parameters.",
-          {"kind": {"type": "string"}, "params": {"type": "object", "description": "The adjustment's parameters, as its Properties show them."}}, ["kind"], reach="document"),
+    _tool("add_adjustment", "Adds an adjustment layer (for example curves, levels, hsv, exposure, splitToning, halation, glow) with optional parameters. A parameter the kind does not have is an error that names the ones it has; a number past its range takes the nearer end.",
+          {"kind": {"type": "string"}, "params": {"type": "object", "description": "The adjustment's parameters by name. hsv: hue, saturation, lightness, colorize. levels: black, gamma, white, outputBlack, outputWhite. exposure: exposure (stops), offset, gamma. curves: points for all channels, red, green, blue, each a list of {x, y} from 0 to 255. gradientMap: shadows and highlights as #rrggbb, reversed. grain: amount, size, roughness, colour, speckle, seed. The others as their Properties name them."}}, ["kind"], reach="document"),
     _tool("place_image", "Places a PNG, JPEG, WebP or SVG image as a new layer at x, y, at its own size unless scale (percent) or fit is given: fit contain or cover sizes it to the document and centres it, center centres it at its size, smart_object makes it a smart object so it can be scaled without loss (an SVG becomes vector artwork, which stays editable and sharp at any size). An SVG is drawn to pixels at svg_width pixels across (its own width when left out). reference true flags the layer as a reference picture: the generation dialogs' References list starts with it chosen. From path, an absolute path to a file, or data, base64.",
           {"reference": {"type": "boolean", "default": False}, "svg_width": {"type": "integer", "minimum": 1, "maximum": 30000, "description": "For an SVG: the width in pixels it is drawn at."},
            "scale": {"type": "number", "minimum": 1, "maximum": 1000, "description": "Percent of the image's own size."}, "fit": {"type": "string", "enum": ["none", "contain", "cover"], "default": "none"},
@@ -200,7 +203,7 @@ TOOLS = [
                                                "colorHalftone", "crystallize", "facet", "fragment", "mezzotint", "mosaic", "pointillize",
                                                "diffuse", "emboss", "extrude", "findEdges", "oilPaint", "solarize", "tiles", "traceContour", "wind",
                                                "clouds", "differenceClouds", "fibers", "lensFlare", "lightingEffects", "flame", "pictureFrame", "tree", "spinBlur", "filterGallery"]}, "settings": {"type": "object", "default": {}}}, ["kind"], reach="document"),
-    _tool("set_adjustment", "Changes an adjustment layer's parameters (id from get_document; the same parameters as add_adjustment). Takes the parametric adjustments (such as photoFilter, colorBalance, channelMixer, selectiveColor), grain and exposure; apply_preset sets gradientMap, curves and levels from a preset.", {"id": _ID, "params": {"type": "object"}}, ["id", "params"], reach="document", idempotent=True),
+    _tool("set_adjustment", "Changes an adjustment layer's parameters (id from get_document; the same kinds and parameters as add_adjustment); what params leaves out stays as it is. apply_preset sets an adjustment from a named preset instead.", {"id": _ID, "params": {"type": "object"}}, ["id", "params"], reach="document", idempotent=True),
     _tool("color_match", "Matches a layer's colours to what is beneath it or around it, as a Curves layer clipped to it; amount 0 to 1.",
           {"id": _ID, "to": {"type": "string", "enum": ["beneath", "around"], "default": "beneath"}, "amount": {"type": "number", "minimum": 0, "maximum": 1, "default": 1}}, ["id"], reach="document"),
     _tool("add_film_layer", "Adds a film look as its own layer: a light leak (color amber|red|magenta|gold from left|right|top|bottom|corner) or a frame (style film|white|line).",
@@ -382,7 +385,7 @@ TOOLS = [
           {"id": {"type": "string", "description": "A layer id from get_document; the active layer when left out."}, "kind": {"type": "string", "maxLength": 60}, "settings": {"type": "object", "default": {}}}, ["kind"], reach="document"),
     _tool("set_filter", "Changes a smart filter on a smart object layer: its settings, kind, enabled, opacity (percent), blend mode, or remove it. With only id it lists the layer's filters.",
           {"id": _ID, "filter_id": {"type": "string", "description": "A filter id from add_filter or set_filter's list; the last filter when left out."}, "kind": {"type": "string", "maxLength": 60}, "settings": {"type": "object"},
-           "enabled": {"type": "boolean"}, "opacity": {"type": "number", "minimum": 0, "maximum": 100}, "blend": {"type": "string"}, "remove": {"type": "boolean", "default": False}}, ["id"], reach="document", destructive=True),
+           "enabled": {"type": "boolean"}, "opacity": {"type": "number", "minimum": 0, "maximum": 100}, "blend": {"type": "string", "enum": _BLENDS}, "remove": {"type": "boolean", "default": False}}, ["id"], reach="document", destructive=True),
     # Presets, edges, comparing, depth and the status bar (P21, P22).
     _tool("apply_preset", "Applies a named adjustment preset: the built-in grain presets by film speed (iso100 to iso3200, slide, negative, bw400, bwpush, cine, expired), gradientMap looks (cyberpunk, sunset, tealorange, sepia, infrared, bwcontrast), photoFilter colours (warm85, cool80, sepia, underwater and more), or a preset the person saved in the Adjustments panel for any adjustment kind. With id it changes that adjustment layer, else it adds a new adjustment layer of that kind. With no name it lists the presets (for kind, or all).",
           {"kind": {"type": "string", "maxLength": 40, "description": "The adjustment: grain, gradientMap, photoFilter, or the kind a saved preset belongs to."}, "name": {"type": "string", "maxLength": 80, "description": "A preset id or name from the list; leave out to list."},
@@ -742,6 +745,7 @@ _sink: contextvars.ContextVar = contextvars.ContextVar("progress_sink", default=
 _sinks: dict[str, asyncio.Queue] = {}   # window request id: where that call's progress goes
 _inapp_call: contextvars.ContextVar = contextvars.ContextVar("inapp_call", default=False)   # the call is the Claude Code the window's own terminal dock started
 _caller: contextvars.ContextVar = contextvars.ContextVar("caller", default="")   # the client name the window's question shows
+_held: contextvars.ContextVar = contextvars.ContextVar("held_document", default=None)   # the id of the document this call was approved for: the window brings it forward, or refuses when it was closed
 
 
 async def _ask(name: str, args: dict, timeout: float, once: bool = False) -> dict | None:
@@ -750,7 +754,7 @@ async def _ask(name: str, args: dict, timeout: float, once: bool = False) -> dic
     _waiting[rid] = fut
     if _sink.get() is not None:
         _sinks[rid] = _sink.get()
-    item = {"id": rid, "name": name, "arguments": args, **({"inapp": True} if _inapp_call.get() else {}), **({"once": True} if once else {})}
+    item = {"id": rid, "name": name, "arguments": args, **({"inapp": True} if _inapp_call.get() else {}), **({"once": True} if once else {}), **({"document": _held.get()} if _held.get() else {})}
     if name == "__consent__":
         _questions[rid] = {"id": rid, "tool": args.get("tool", ""), "client": args.get("client", ""), "until": time.monotonic() + timeout}
     _put(item)
@@ -1266,8 +1270,16 @@ async def _risk(name: str, args: dict) -> str | None:
     return None
 
 
-async def _write_back(name: str) -> str:
-    """The file the active document was opened from, for a save or export with no path; a ValueError says what to do when there is none."""
+async def _on_show() -> dict:
+    """The open documents and the active one, read before the person is asked, for this engine's own use: an agent not allowed yet is not told."""
+    out = await _ask("ping", {}, 600, once=True)
+    if out is None:
+        raise ValueError("formvis did not answer in time: it may be busy with a long task. Check the formvis window, then retry.")
+    return out.get("structuredContent") or {}
+
+
+async def _write_back(name: str) -> tuple[str, str]:
+    """The file the active document was opened from and that document's id, for a save or export with no path; a ValueError says what to do when there is none."""
     seen = (await _call("ping", {})).get("structuredContent") or {}
     path = _opened.get(seen.get("active") or "")
     if not path:
@@ -1277,7 +1289,7 @@ async def _write_back(name: str) -> str:
         raise ValueError(f"The active document came from {Path(path).name}, which save_project cannot write (it writes .fvd). Call export_image with no path to write it back as a picture, or give a .fvd path.")
     if name == "export_image" and suffix not in _EXPORTS:
         raise ValueError(f"The active document came from {Path(path).name}, which export_image cannot write. Give a path ending in one of {', '.join(sorted(_EXPORTS))}.")
-    return path
+    return path, seen["active"]
 
 
 def _no_window_to_approve(name: str, why: str) -> str:
@@ -1292,6 +1304,8 @@ async def _agent_call(client: str, name: str, args: dict, cli: bool = False) -> 
     terminal dock started (agents.INAPP_CLIENT, known by its per-run token) is not asked whether outside agents may edit."""
     _inapp_call.set(client == agents.INAPP_CLIENT)
     _caller.set(client)
+    _held.set(None)
+    held = None
     if name == "control_call":   # a dotted method name is the typed tool under another name, checked against that tool's schema
         target = CONTROL_METHODS.get(args.get("method", ""))
         why = _invalid(args.get("params") or {}, SCHEMAS[target], "params") if target else None
@@ -1306,7 +1320,8 @@ async def _agent_call(client: str, name: str, args: dict, cli: bool = False) -> 
     try:
         if name in ("save_project", "export_image") and not args.get("path"):
             try:
-                args = {**args, "path": await _write_back(name), "overwrite": True}
+                path, held = await _write_back(name)
+                args = {**args, "path": path, "overwrite": True}
             except ValueError as exc:
                 agents.end(entry, "error", str(exc))
                 return _fail(str(exc))
@@ -1329,9 +1344,17 @@ async def _agent_call(client: str, name: str, args: dict, cli: bool = False) -> 
                 agents.end(entry, "denied", refusal)
                 return _fail(refusal)
             if why:
+                said = DECLARED.get(name) or {}
+                if _live() and not said.get("headless") and said.get("reach") in ("document", "writes files"):
+                    seen = await _on_show()
+                    held = held or seen.get("active")
+                    title = next((d.get("name") for d in seen.get("documents", []) if d.get("id") == held), None)
+                    if title and (_allowed or _inapp_call.get() or agents.standing(client)):
+                        why = f"{why} (the document {title})"
                 refusal = await agents.approval(entry, why)
                 if refusal:
                     return _fail(refusal)
+        _held.set(held)
         out = await _run(name, args)
     except asyncio.CancelledError:
         agents.end(entry, "error", "cancelled by the agent")

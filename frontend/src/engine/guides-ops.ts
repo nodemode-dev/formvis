@@ -256,7 +256,7 @@ export function carryMarks(doc: Doc, c: Carry): Partial<Doc> {
     });
   }
   if (doc.notes?.length) out.notes = doc.notes.flatMap((n) => { const q = c.map(n.x, n.y); return inside(q) ? [{ ...n, x: q.x, y: q.y }] : []; });
-  if (doc.counts?.length) out.counts = doc.counts.flatMap((n) => { const q = c.map(n.x, n.y); return inside(q) ? [{ x: q.x, y: q.y }] : []; });
+  if (doc.counts?.length) out.counts = doc.counts.flatMap((n) => { const q = c.map(n.x, n.y); return inside(q) ? [{ ...n, x: q.x, y: q.y }] : []; });
   if (doc.boxes?.length) out.boxes = carryBoxes(doc.boxes, c.map, c.width, c.height);
   return out;
 }

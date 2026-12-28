@@ -112,7 +112,10 @@ export function regionEdit(
   let cover: Surface | null = null;
   if (reg) {
     const box = regionBox(reg, t0.local, t0.raster);
-    if (!box) return;
+    if (!box) {
+      if (!p.history.open) p.doc = p.history.ungrown(p.doc);
+      return;
+    }
     rect = box;
     cover = coverOf(reg, t0.local, rect);
   } else {

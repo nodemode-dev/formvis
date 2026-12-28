@@ -40,6 +40,7 @@ def _seal_plain_keys() -> None:
 async def lifespan(_: FastAPI):
     data = config.data_dir()
     runtime.start_logging(data)
+    runtime.allow_open_files()
     cli_key.issue(data)
     _seal_plain_keys()   # before serving, so no request sees a plain key and keyring settles its choice once, here
     asyncio.get_running_loop().run_in_executor(None, sessions.prune)
@@ -162,6 +163,8 @@ for _router in (_lg_jobs.router, _lg_models.router, _lg_krea2.router, _lg_klein.
 
 from app.core import window_origin as _window_origin  # noqa: E402  (the window's storage across launches, 2.11.2)
 app.include_router(_window_origin.router)
+from app.routers import recovery as _recovery  # noqa: E402
+app.include_router(_recovery.router)
 
 _dist = config.dist_dir()
 if _dist is not None:

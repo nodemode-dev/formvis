@@ -1,8 +1,8 @@
 import { SelectionMask, type Engine } from '../engine';
-import { ADJUSTMENT_KINDS, ADJUSTMENT_LABELS, defaultAdjustmentData } from '../engine';
+import { ADJUSTMENT_KINDS, ADJUSTMENT_LABELS, defaultAdjustmentData, hsvFromData, hsvToData } from '../engine';
 import { PARAM_ADJUSTMENTS, PARAM_KINDS, paramValues, type ParamKind } from '../engine/adjust-params';
 import { LIBRARY, type LibParam } from '../engine/filter-library';
-import { BLEND_MODES } from '../engine/types';
+import { BLEND_MODES, type AdjustmentKind } from '../engine/types';
 import { RELIGHT_LOOKS, defaultRelight, kelvinToRgb, relightFrom, type RelightContent } from '../engine/relight';
 import { getTool, toolList, type OptionSpec, type Tool, type ToolContext, type ToolPointer } from '../extensions/registry';
 import type { Command, CommandParam, Commands } from '../ui/commands';
@@ -102,13 +102,16 @@ function filterVariants(): Record<string, Record<string, CommandParam>> {
   return v;
 }
 
+const curveParam = (what: string): CommandParam => ({ type: 'array', description: `Curve of ${what}: at least 2 points as [{x, y}] or [x, y] pairs, input and output from 0 to 255` });
+
 function adjustVariants(): Record<string, Record<string, CommandParam>> {
   const v: Record<string, Record<string, CommandParam>> = {
     hsv: { hue: rangeParam('hue', -180, 180, 'Hue shift'), saturation: rangeParam('saturation', -100, 100, 'Saturation'), lightness: rangeParam('lightness', -100, 100, 'Lightness'), colorize: { type: 'boolean', description: 'Colorize' } },
     levels: { black: rangeParam('black', 0, 253, 'Input black point'), gamma: rangeParam('gamma', 0.1, 9.99, 'Midtone gamma'), white: rangeParam('white', 2, 255, 'Input white point'), outputBlack: rangeParam('outputBlack', 0, 255, 'Output black'), outputWhite: rangeParam('outputWhite', 0, 255, 'Output white') },
     exposure: { exposure: rangeParam('exposure', -20, 20, 'Exposure in stops'), offset: rangeParam('offset', -0.5, 0.5, 'Offset'), gamma: rangeParam('gamma', 0.01, 9.99, 'Gamma') },
     grain: { amount: rangeParam('amount', 0, 100, 'Grain amount'), size: rangeParam('size', 0.5, 4, 'Grain size'), roughness: rangeParam('roughness', 0, 100, 'Roughness'), colour: rangeParam('colour', 0, 100, 'Share of the grain that differs per color channel'), speckle: rangeParam('speckle', 0, 100, 'Sparse bright and dark specks'), seed: { type: 'integer', min: 0, description: 'Seed' } },
-    curves: {}, gradientMap: {},
+    curves: { points: curveParam('all channels together'), red: curveParam('the red channel'), green: curveParam('the green channel'), blue: curveParam('the blue channel') },
+    gradientMap: { shadows: { type: 'string', description: 'Color of the dark end as #rrggbb' }, highlights: { type: 'string', description: 'Color of the bright end as #rrggbb' }, reversed: { type: 'boolean', description: 'Swap the two ends' } },
   };
   for (const k of PARAM_KINDS) {
     const m: Record<string, CommandParam> = {};
@@ -431,18 +434,81 @@ async function filterApply(params: Record<string, unknown>): Promise<RunResult> 
   return { ok: true, result: { message: `Applied ${filterName(kind)} to ${e.activeLayer?.name}.`, undoName: e.current?.history.undoName } };
 }
 
+/** Curve points in order, one for each input level; null when one cannot be read or fewer than two are left. */
+function curveOf(raw: unknown): Array<{ x: number; y: number }> | null {
+  const at = new Map<number, number>(), level = (n: number): number => Math.round(Math.min(255, Math.max(0, n)));
+  for (const r of raw as unknown[]) {
+    const x = Array.isArray(r) ? Number(r[0]) : isObj(r) ? Number(r.x) : NaN, y = Array.isArray(r) ? Number(r[1]) : isObj(r) ? Number(r.y) : NaN;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    at.set(level(x), level(y));
+  }
+  return at.size > 1 ? [...at].sort((a, b) => a[0] - b[0]).map(([x, y]) => ({ x, y })) : null;
+}
+
+/** An adjustment's data `was` with the checked values `vals` set in it, the rest left as it is; what is wrong with a value instead, when it cannot be read. */
+function withValues(kind: AdjustmentKind, was: Record<string, unknown>, vals: Record<string, unknown>): Record<string, unknown> | string {
+  const out = { ...was }, part = (k: string): Record<string, unknown> => (isObj(out[k]) ? out[k] : {});
+  if ((PARAM_KINDS as string[]).includes(kind)) out.params = paramValues(kind as ParamKind, { ...part('params'), ...vals });
+  else if (kind === 'exposure' || kind === 'grain') out[`${kind}Settings`] = { ...part(`${kind}Settings`), ...vals };
+  else if (kind === 'levels') {
+    const now = part('levels').ranges, ranges = (Array.isArray(now) && now.length ? now : (defaultAdjustmentData('levels').levels as { ranges: unknown[] }).ranges) as object[];
+    out.levels = { ...part('levels'), ranges: ranges.map((r, i) => (i ? r : { ...r, ...vals })) };
+  } else if (kind === 'hsv') {
+    const s = hsvFromData(was), { colorize, ...shift } = vals;
+    if (typeof colorize === 'boolean') s.colorize = colorize;
+    if (s.colorize) s.range = 'Master';
+    s.adjustments.Master = { ...(s.adjustments.Master ?? { hue: 0, saturation: 0, lightness: 0 }), ...shift };
+    out.hsvSettings = hsvToData(s);
+  } else if (kind === 'curves') {
+    const now = part('curves').channels, channels = [...(Array.isArray(now) && now.length > 3 ? now : (defaultAdjustmentData('curves').curves as { channels: unknown[] }).channels)];
+    for (const [i, k] of ['points', 'red', 'green', 'blue'].entries()) {
+      if (vals[k] === undefined) continue;
+      const line = curveOf(vals[k]);
+      if (!line) return `${k} needs at least 2 points with different inputs, as [{"x":0,"y":0},{"x":128,"y":150},{"x":255,"y":255}].`;
+      channels[i] = line;
+    }
+    out.curves = { ...part('curves'), channels };
+  } else if (kind === 'gradientMap') {
+    const gm = { ...part('gradientMapSettings') };
+    for (const k of ['shadows', 'highlights']) {
+      if (vals[k] === undefined) continue;
+      const c = rgbOf(String(vals[k]));
+      if (!c) return `${k} must be a color like #ff8800.`;
+      gm[k] = { red: c.r / 255, green: c.g / 255, blue: c.b / 255 };
+      delete gm.stops;
+      delete gm.preset;
+    }
+    if (vals.reversed !== undefined) gm.reversed = vals.reversed;
+    out.gradientMapSettings = gm;
+  }
+  return out;
+}
+
+/** What add_adjustment and set_adjustment set: the values an agent `given` by name, in the data `was` of the layer (a new one's when null). A number past its range takes the nearer end; a name or value that cannot be used is an error that says what can. */
+export function adjustmentFrom(kind: string, was: Record<string, unknown> | null, given: Record<string, unknown>): { data: Record<string, unknown> } | { error: string } {
+  const specs = (ADJUSTMENT_KINDS as string[]).includes(kind) ? adjustVariants()[kind] : null;
+  if (!specs) return { error: `${kind || 'No kind'} is not an adjustment formvis has. Use one of: ${ADJUSTMENT_KINDS.join(', ')}.` };
+  const label = ADJUSTMENT_LABELS[kind as AdjustmentKind], within = Object.fromEntries(Object.entries(given).map(([k, v]) => {
+    const s = specs[k];
+    if (s?.type === 'number' && typeof v === 'number' && Number.isFinite(v)) return [k, Math.min(s.max ?? v, Math.max(s.min ?? v, v))];
+    return [k, s?.type === 'object' && typeof v === 'string' ? rgbOf(v) ?? v : v];
+  }));
+  const extra = Object.keys(given).filter((k) => !(k in specs));
+  if (extra.length) return { error: `${label} has no ${extra.join(' or ')}. ${Object.keys(specs).length ? `Its params are ${Object.keys(specs).join(', ')}` : 'It takes no params'}.` };
+  const v = validate(within, specs);
+  if (v.error) return { error: `${label}: ${v.error}` };
+  const data = withValues(kind as AdjustmentKind, was ?? defaultAdjustmentData(kind as AdjustmentKind), v.values!);
+  return typeof data === 'string' ? { error: `${label}: ${data}` } : { data };
+}
+
 function adjustApply(params: Record<string, unknown>): RunResult {
   const kind = String(params.kind ?? ''), variants = adjustVariants();
   if (!(kind in variants)) return fail(`"${kind}" is not an adjustment formvis has. Use one of: ${ADJUSTMENT_KINDS.join(', ')}.`);
   const { kind: _k, as, data, ...flat } = params;
   const v = validate(flat, variants[kind]);
   if (v.error) return fail(`${ADJUSTMENT_LABELS[kind as keyof typeof ADJUSTMENT_LABELS]}: ${v.error}`);
-  const vals = v.values!, base = defaultAdjustmentData(kind as Parameters<typeof defaultAdjustmentData>[0]) as Record<string, unknown>;
-  if ((PARAM_KINDS as string[]).includes(kind)) base.params = paramValues(kind as ParamKind, vals);
-  else if (kind === 'hsv') { delete base.hsvSettings; Object.assign(base, vals); }
-  else if (kind === 'exposure') base.exposureSettings = { ...(base.exposureSettings as object), ...vals };
-  else if (kind === 'grain') base.grainSettings = { ...(base.grainSettings as object), ...vals };
-  else if (kind === 'levels') { const lv = base.levels as { ranges: object[] }; lv.ranges[0] = { ...lv.ranges[0], ...vals }; }
+  const base = withValues(kind as AdjustmentKind, defaultAdjustmentData(kind as AdjustmentKind), v.values!);
+  if (typeof base === 'string') return fail(`${ADJUSTMENT_LABELS[kind as keyof typeof ADJUSTMENT_LABELS]}: ${base}`);
   if (isObj(data)) Object.assign(base, data);
   const layer = as === 'layer';
   if (!layer && !deps!.engine.activeLayer?.raster) return fail('The active layer has no pixels to adjust. Pick a pixel layer, rasterize a text or shape layer, or pass as=layer for an adjustment layer.');

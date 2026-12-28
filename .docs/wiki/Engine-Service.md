@@ -9,6 +9,7 @@ The Python engine does what a browser cannot: decode HEIC and TIFF, keep the pro
 | `backend/app/routers/system.py` | `/api/health`, `/api/version`, `/api/capabilities` |
 | `backend/app/routers/io.py` | `/api/io/decode`, `/api/io/export` |
 | `backend/app/routers/projects.py` | Library list, save, package, open, delete, import, session assets |
+| `backend/app/routers/recovery.py` | `/api/recovery`: recovery copies as project files in the data folder's `Recovery`, for a launch away from the window's own port ([Desktop](Desktop)); every route needs the window key |
 | `backend/app/routers/ops.py` | `/api/ops/remove-background`: returns the engine's raw subject mask; since 0.9.0 the frontend's Remove Background panel refines it (`frontend/src/engine/matte.ts`) and lays it down as a layer mask |
 | `backend/app/routers/form_link.py`, `services/form_link.py` | `/api/link`, for the window alone (reads too): formlink's own routes (`GET /apps`, `POST /send`, `POST /back`, `GET /inbox`, `POST /inbox/{id}/take`, `GET /inbox/{id}/files/{index}`, `POST /inbox/{id}/release`, `DELETE /inbox/{id}`), plus `GET /status` and `POST /apps/{app}/open`, which starts an app from FormPortal's own record. The package is installed by `setup/formlink.py` from `backend/formlink.json`; without it only `/status` and `/apps/{app}/open` answer and the window has no Send To |
 | `services/drawing.py`, `services/vectorimport.py` | `POST /api/io/drawing` (a .cdr or .cmx as SVG pages; 424 when the drawing reader is not installed) and `POST /api/io/drawing/install` |

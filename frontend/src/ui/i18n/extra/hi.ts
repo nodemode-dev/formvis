@@ -1,5 +1,7 @@
 /** Hindi, part c: strings the app assembles at run time, keyed by the English. MACHINE DRAFT: needs a native review. */
 export const hi: Record<string, string> = {
+  'Replace project?': 'प्रोजेक्ट बदलें?', '{file} already exists in {folder}.': '{file} पहले से {folder} में मौजूद है।',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'पिछली बार की रिकवरी प्रतियाँ और आयात किए गए ब्रश इस बार उपलब्ध नहीं हैं, क्योंकि formvis उन्हें जिस पते पर रखता है उसे कोई दूसरा प्रोग्राम इस्तेमाल कर रहा है। कुछ भी खोया नहीं है: वह प्रोग्राम बंद करें और formvis फिर से शुरू करें।',
   'Working': 'प्रक्रिया जारी', 'GPU': 'GPU', 'CPU': 'CPU', 'Engine': 'इंजन', 'desktop': 'डेस्कटॉप', 'Engine: checking': 'इंजन: जाँच हो रही है', 'Engine offline': 'इंजन ऑफ़लाइन',
   'Memory {used} of {total} {unit}': 'मेमोरी {used} / {total} {unit}', 'PAR {n}': 'PAR {n}', 'PAR {n}, corrected': 'PAR {n}, सुधारा हुआ', '{name} Properties': '{name} के गुण', 'No layer selected': 'कोई लेयर चुनी नहीं गई',
   'General Brushes': 'सामान्य ब्रश', 'Imported Brushes': 'आयात किए गए ब्रश', 'General': 'सामान्य', 'Interface': 'इंटरफ़ेस', 'Performance': 'प्रदर्शन', 'Workspace': 'कार्यक्षेत्र', 'Tools': 'टूल',

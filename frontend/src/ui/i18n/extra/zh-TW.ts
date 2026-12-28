@@ -1,5 +1,7 @@
 /** Traditional Chinese, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const zhTW: Record<string, string> = {
+  'Replace project?': '要取代專案嗎？', '{file} already exists in {folder}.': '{folder} 中已有 {file}。',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': '這次無法存取先前啟動時留下的復原副本和匯入的筆刷，因為另一個程式占用了 formvis 保存它們所用的位址。沒有任何內容遺失：請關閉該程式，然後重新啟動 formvis。',
   'Working': '處理中',
   'GPU': 'GPU',
   'CPU': 'CPU',

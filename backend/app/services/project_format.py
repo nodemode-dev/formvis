@@ -2,7 +2,14 @@ from app.core import legacy
 import io
 import json
 import re
+import shutil
+import time
 import zipfile
+import zlib
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
+from typing import BinaryIO, ContextManager, NamedTuple
 
 from app.core import config
 
@@ -35,8 +42,47 @@ class ProjectError(Exception):
     """Raised when a project cannot be read or fails validation; the message is shown to the person."""
 
 
+class ProjectTooLarge(ProjectError):
+    """Raised when a project is over one of the limits a file is held to."""
+
+
+class Asset(NamedTuple):
+    """A picture of an opened project: its size, and its bytes as a stream, read only when asked for."""
+    size: int
+    open: Callable[[], ContextManager[BinaryIO]]
+
+
 def safe_name(name: str) -> bool:
     return bool(SAFE.fullmatch(name or "")) and ".." not in (name or "")
+
+
+def too_much_data() -> ProjectTooLarge:
+    return ProjectTooLarge(f"The project holds more than {config.MAX_MANIFEST_BYTES // 1048576} MB of layer data, the most formvis keeps in one file.")
+
+
+def too_many_pictures() -> ProjectTooLarge:
+    return ProjectTooLarge(f"The project holds more than {config.MAX_PROJECT_FILES:,} pictures, the most formvis keeps in one file.")
+
+
+def parse_manifest(raw: bytes) -> dict:
+    """A manifest's bytes read, for a save and for an open alike, so what one accepts the other does. The number of values
+    is held as well as the size: a small file of nothing but brackets would otherwise fill the memory."""
+    if len(raw) > config.MAX_MANIFEST_BYTES:
+        raise too_much_data()
+    if sum(raw.count(mark) for mark in (b",", b"[", b"{")) > config.MAX_MANIFEST_VALUES:
+        raise ProjectTooLarge("The project holds more shape points and settings than formvis keeps in one file.")
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (ValueError, RecursionError) as exc:
+        raise ProjectError("The manifest is damaged.") from exc
+
+
+def check_sizes(sizes: list[int]) -> None:
+    """The number and the sizes of a project's pictures, for a save and for an open alike."""
+    if len(sizes) > config.MAX_PROJECT_FILES:
+        raise too_many_pictures()
+    if max(sizes, default=0) > config.MAX_ASSET_BYTES:
+        raise ProjectTooLarge(f"A picture in the project is larger than {config.MAX_ASSET_BYTES // 1024 ** 3} GB, the most formvis keeps for one.")
 
 
 def validate(manifest: dict, files: set[str]) -> None:
@@ -104,44 +150,38 @@ def validate(manifest: dict, files: set[str]) -> None:
         raise ProjectError("The active layer does not exist.")
 
 
-def _collect(entries: list[tuple[str, int, callable]]) -> tuple[dict, dict[str, bytes], str]:
-    """Find the manifest and the safe images among archive or folder entries (path, size, reader)."""
-    listing = [(path.replace("\\", "/"), size, reader) for path, size, reader in entries]
+def _collect(entries: list[tuple[str, Asset]]) -> tuple[dict, dict[str, Asset], str]:
+    """Find the manifest and the safe images among archive or folder entries."""
+    listing = [(path.replace("\\", "/"), entry) for path, entry in entries]
     found = None
     root = ""
-    for path, size, reader in listing:
+    for path, entry in listing:
         parts = path.split("/")
         if "__MACOSX" in parts or parts[-1] != "manifest.json" or len(parts) > 2:
             continue
-        found = (size, reader)
+        found = entry
         root = parts[0] if len(parts) == 2 else ""
         break
     if found is None:
         raise ProjectError("manifest.json was not found in the project.")
-    size, reader = found
-    if size > config.MAX_MANIFEST_BYTES:
-        raise ProjectError("The manifest is too large.")
-    try:
-        manifest = json.loads(reader().decode("utf-8"))
-    except ValueError as exc:
-        raise ProjectError("The manifest is damaged.") from exc
+    with found.open() as source:
+        manifest = parse_manifest(source.read(config.MAX_MANIFEST_BYTES + 1))
     prefix = f"{root}/images/" if root else "images/"
-    assets: dict[str, bytes] = {}
-    for path, size, reader in listing:
+    assets: dict[str, Asset] = {}
+    for path, entry in listing:
         if not path.startswith(prefix):
             continue
         name = path[len(prefix):]
         if "/" in name or not safe_name(name):
             continue
-        if size > config.MAX_ASSET_BYTES:
-            raise ProjectError("An image in the project is larger than 512 MiB.")
-        assets[name] = reader()
-    if is_comp(manifest):
+        assets[name] = entry
+    check_sizes([entry.size for entry in assets.values()])
+    if isinstance(manifest, dict) and is_comp(manifest):
         _comp_hdr_layers(manifest, assets)
     return manifest, assets, root
 
 
-def _comp_hdr_layers(manifest: dict, assets: dict[str, bytes]) -> None:
+def _comp_hdr_layers(manifest: dict, assets: dict[str, Asset]) -> None:
     """A .comp version 13 layer may be OpenEXR (extended sRGB half floats, white is 1, premultiplied). The page reads
     PNG, so each one becomes an 8-bit PNG clipped to white, as the writing app itself shows and edits it, and the record
     points at that; the layer is marked so the open can say its brighter-than-white values were clipped. An EXR that
@@ -154,7 +194,8 @@ def _comp_hdr_layers(manifest: dict, assets: dict[str, bytes]) -> None:
         name = record.get("imageFile") if isinstance(record, dict) else None
         if not isinstance(name, str) or not name.lower().endswith(".exr") or name not in assets:
             continue
-        img = contained.decode_exr(assets[name])
+        with assets[name].open() as source:
+            img = contained.decode_exr(source.read())
         if img is None or img.ndim not in (2, 3):
             continue
         img = np.nan_to_num(img.astype(np.float32), nan=0.0, posinf=1.0, neginf=0.0)
@@ -170,31 +211,32 @@ def _comp_hdr_layers(manifest: dict, assets: dict[str, bytes]) -> None:
         png = name[:-4] + ".png"
         if png in assets:
             png = name[:-4] + ".hdr.png"
-        assets[png] = out.getvalue()
+        assets[png] = Asset(out.tell(), lambda blob=out.getvalue(): io.BytesIO(blob))
         del assets[name]
         record["imageFile"] = png
         if over:
             record["hdrClipped"] = True
 
 
-def read_zip(data: bytes) -> tuple[dict, dict[str, bytes]]:
-    """Read a packaged project from the bytes of a zip."""
+@contextmanager
+def open_zip(package: Path | BinaryIO) -> Iterator[tuple[dict, dict[str, Asset]]]:
+    """A packaged project, its pictures readable while the block runs."""
     try:
-        archive = zipfile.ZipFile(io.BytesIO(data))
+        archive = zipfile.ZipFile(package)
     except zipfile.BadZipFile as exc:
         raise ProjectError("The file is not a formvis, canvasor or .comp package.") from exc
-    try:
+    with archive:
         infos = [info for info in archive.infolist() if not info.is_dir()]
-        manifest, assets, _root = _collect([(info.filename, info.file_size, lambda info=info: archive.read(info)) for info in infos])
-    finally:
-        archive.close()
-    return manifest, assets
+        try:
+            yield _collect([(info.filename, Asset(info.file_size, lambda info=info: archive.open(info))) for info in infos])[:2]
+        except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
+            raise ProjectError("The file is damaged and cannot be read whole.") from exc
 
 
-def read_thumbnail(data: bytes) -> bytes | None:
+def read_thumbnail(package: Path) -> bytes | None:
     """The thumbnail a project carries (1.87.0), or None for one saved before thumbnails or not a project at all."""
     try:
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        with zipfile.ZipFile(package) as archive:
             for info in archive.infolist():
                 parts = info.filename.replace("\\", "/").split("/")
                 if parts[-1] == THUMBNAIL and len(parts) <= 2 and "__MACOSX" not in parts and info.file_size <= MAX_THUMBNAIL:
@@ -204,42 +246,51 @@ def read_thumbnail(data: bytes) -> bytes | None:
     return None
 
 
-def stand_in_thumbnail(data: bytes) -> bytes | None:
+def stand_in_thumbnail(package: Path) -> bytes | None:
     """For a project saved before thumbnails (1.87.1): its bottom picture layer, at most 512 px, as a PNG; None when it
     has no picture layer or cannot be read."""
     try:
         from PIL import Image
-        manifest, assets = read_zip(data)
-        for layer in manifest.get("layers", []):
-            name = layer.get("imageFile") if isinstance(layer, dict) else None
-            if isinstance(name, str) and name in assets:
-                with Image.open(io.BytesIO(assets[name])) as im:
-                    im.thumbnail((512, 512))
-                    out = io.BytesIO()
-                    im.save(out, "PNG")
-                    return out.getvalue()
+        with open_zip(package) as (manifest, assets):
+            for layer in manifest.get("layers", []):
+                name = layer.get("imageFile") if isinstance(layer, dict) else None
+                if isinstance(name, str) and name in assets:
+                    with assets[name].open() as source, Image.open(source) as im:
+                        im.thumbnail((512, 512))
+                        out = io.BytesIO()
+                        im.save(out, "PNG")
+                        return out.getvalue()
     except Exception:
         return None
     return None
 
 
-def read_folder(files: list[tuple[str, bytes]]) -> tuple[dict, dict[str, bytes], str]:
-    """Read a project from a dropped folder's files (path and bytes); the root folder's name comes last."""
-    return _collect([(path, len(blob), lambda blob=blob: blob) for path, blob in files])
+def _rewound(source: BinaryIO) -> ContextManager[BinaryIO]:
+    source.seek(0)
+    return nullcontext(source)
 
 
-def write_zip(manifest: dict, assets: dict[str, bytes], root: str = "", thumbnail: bytes = b"") -> bytes:
-    """The project as a zip: manifest.json and images/. With `root`, everything sits inside that one folder. A
+def read_folder(files: list[tuple[str, int, BinaryIO]]) -> tuple[dict, dict[str, Asset], str]:
+    """Read a project from a dropped folder's files (path, size and stream); the root folder's name comes last."""
+    return _collect([(path, Asset(size, lambda source=source: _rewound(source))) for path, size, source in files])
+
+
+def write_zip(out: BinaryIO, manifest: bytes, assets: dict[str, BinaryIO], root: str = "", thumbnail: bytes = b"") -> None:
+    """The project written to `out` as a zip: manifest.json, as `parse_manifest` accepted it, and images/, each copied
+    from its stream so no picture is held in memory whole. With `root`, everything sits inside that one folder. A
     `thumbnail` (a small PNG of the whole picture, 1.87.0) goes beside the manifest for Home and the file lists; readers
     that do not know it skip it."""
     prefix = f"{root}/" if root else ""
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr(f"{prefix}manifest.json", json.dumps(manifest, indent=2), compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr(f"{prefix}manifest.json", manifest, compress_type=zipfile.ZIP_DEFLATED)
         if thumbnail[:8] == b"\x89PNG\r\n\x1a\n":
             archive.writestr(f"{prefix}{THUMBNAIL}", thumbnail, compress_type=zipfile.ZIP_STORED)
             for quick in QUICKLOOK:   # where the system's file preview looks inside a package
                 archive.writestr(f"{prefix}{quick}", thumbnail, compress_type=zipfile.ZIP_STORED)
-        for name, blob in assets.items():
-            archive.writestr(f"{prefix}images/{name}", blob, compress_type=zipfile.ZIP_STORED)
-    return buffer.getvalue()
+        for name, source in assets.items():
+            info = zipfile.ZipInfo(f"{prefix}images/{name}", time.localtime()[:6])
+            info.external_attr = 0o600 << 16
+            info.file_size = source.seek(0, io.SEEK_END)   # a zip gives an entry over 2 GB its larger header by this
+            source.seek(0)
+            with archive.open(info, "w") as entry:
+                shutil.copyfileobj(source, entry, 1024 * 1024)

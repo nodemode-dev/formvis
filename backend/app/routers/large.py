@@ -1,9 +1,11 @@
 """Pictures larger than formvis edits in one piece (1.52.7): kept, measured, and opened reduced, as a region, or as tiles."""
 
 import json
+import shutil
 import urllib.parse
+from pathlib import Path
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from starlette.concurrency import run_in_threadpool
 
@@ -54,13 +56,32 @@ async def assemble(name: str = Form(...), width: int = Form(...), height: int = 
     return {"file": path.name, "url": f"/api/large/exports/{urllib.parse.quote(path.name)}", "bytes": path.stat().st_size}
 
 
-@router.get("/exports/{file}")
-def exported(file: str) -> FileResponse:
-    """An assembled picture, streamed from disk as a download."""
+def _assembled(file: str) -> Path:
     path = (config.data_dir() / "exports" / file)
     if "/" in file or "\\" in file or ":" in file or file.startswith(".") or not path.is_file():
         raise HTTPException(404, "That file is not here.")
-    return FileResponse(path, media_type="image/png", filename=file)
+    return path
+
+
+@router.get("/exports/{file}")
+def exported(file: str) -> FileResponse:
+    """An assembled picture, streamed from disk as a download."""
+    return FileResponse(_assembled(file), media_type="image/png", filename=file)
+
+
+@router.post("/exports/{file}/save-to")
+def save_assembled(request: Request, file: str, path: str = Form(...)) -> dict:
+    """A copy of an assembled picture where the person chose in the desktop app's save panel, which has already asked
+    before replacing a file."""
+    from app.routers.projects import _atomic, _disk_path, _local
+    _local(request)
+    source, target = _assembled(file), _disk_path(path, (".png",), False)
+    try:
+        with open(source, "rb") as made, _atomic(target) as out:
+            shutil.copyfileobj(made, out, 1024 * 1024)
+    except OSError as exc:
+        raise HTTPException(400, f"formvis could not write {target.name}: {exc.strerror or exc}.") from exc
+    return {"path": str(target)}
 
 
 @router.delete("/{pid}")

@@ -27,6 +27,7 @@ import { GalleryView } from './gallery-view';
 import { FilterPreview } from './filter-preview';
 import { PIN_KINDS, createBlurPins, type PinKind } from './blur-pins';
 import { createLightPins } from './light-pins';
+import { delivery } from '../../io/deliver';
 import { setDialogTool } from '../../extensions/dialog-tool';
 
 export type FilterKind = 'gaussianBlur' | 'motionBlur' | 'addNoise' | 'lensCorrection' | 'unsharpMask' | 'develop' | 'lensBlur' | 'smartSharpen' | 'shakeReduction'
@@ -427,11 +428,7 @@ export class FilterPanel extends Dialog {
       pick.click();
     });
     saveBtn!.addEventListener('click', () => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([crsXmp(D())], { type: 'application/rdf+xml' }));
-      a.download = 'Camera Raw Settings.xmp';
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      void delivery.file(new Blob([crsXmp(D())], { type: 'application/rdf+xml' }), 'Camera Raw Settings.xmp');
     });
     devNodes.splice(1, 0, settingsRow);
     // Snapshots: named copies of the whole state, kept between sessions (so they serve as presets too); a row puts its settings back, Delete drops it.

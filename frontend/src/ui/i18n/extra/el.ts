@@ -1,5 +1,7 @@
 /** Greek, part c: strings the app assembles at run time, keyed by the English. */
 export const el: Record<string, string> = {
+  'Replace project?': 'Αντικατάσταση έργου;', '{file} already exists in {folder}.': 'Το {file} υπάρχει ήδη στον φάκελο {folder}.',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': 'Τα αντίγραφα ανάκτησης και τα εισαγμένα πινέλα από προηγούμενες εκκινήσεις δεν είναι προσβάσιμα αυτή τη φορά, επειδή άλλο πρόγραμμα χρησιμοποιεί τη διεύθυνση όπου τα φυλάσσει το formvis. Δεν χάθηκε τίποτα: κλείστε εκείνο το πρόγραμμα και ξεκινήστε ξανά το formvis.',
   'Working': 'Σε επεξεργασία',
   'GPU': 'GPU',
   'CPU': 'CPU',

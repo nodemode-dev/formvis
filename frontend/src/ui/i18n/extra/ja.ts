@@ -1,5 +1,7 @@
 /** Japanese, part c (DEV_PLAN 36.32): strings the app assembles at run time, keyed by the English. */
 export const ja: Record<string, string> = {
+  'Replace project?': 'プロジェクトを置き換えますか？', '{file} already exists in {folder}.': '{file} は {folder} に既に存在します。',
+  'The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.': '以前の起動時の復元用コピーと読み込んだブラシは、formvis が保存に使うアドレスを別のプログラムが使用しているため、今回は利用できません。失われたものはありません。そのプログラムを終了して、formvis をもう一度起動してください。',
   'Working': '処理中',
   'GPU': 'GPU',
   'CPU': 'CPU',

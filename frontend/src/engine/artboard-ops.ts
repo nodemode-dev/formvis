@@ -207,6 +207,7 @@ export function moveArtboard(host: ArtboardHost, id: ID, dx: number, dy: number)
       if (x.id !== id && !isDescendant(map, x.id, id)) return x;
       const out: Layer = { ...x, transform: shift(x.transform), mask: x.mask?.placement ? { ...x.mask, placement: shift(x.mask.placement) } : x.mask };
       if (x.artboard) out.artboard = { ...x.artboard, x: x.artboard.x + dx, y: x.artboard.y + dy };
+      if (x.frame) out.frame = { ...x.frame, x: x.frame.x + dx, y: x.frame.y + dy };
       if (x.vectorMask) out.vectorMask = movedVector(x.vectorMask, (px, py) => ({ x: px + dx, y: py + dy }));
       return out;
     }));

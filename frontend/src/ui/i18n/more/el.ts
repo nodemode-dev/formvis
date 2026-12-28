@@ -1458,5 +1458,7 @@ export const el: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Δεν ήταν δυνατή η αλλαγή της καταχώρισης στο μενού εφαρμογών.',
   'Interface size': 'Μέγεθος διεπαφής',
   'Custom size (%)': 'Προσαρμοσμένο μέγεθος (%)',
+  'Cancel deletes these copies for good.': 'Η «Ακύρωση» διαγράφει οριστικά αυτά τα αντίγραφα.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Αυτό το αντίγραφο ανάκτησης δεν ήταν δυνατό να ανοίξει, γι\' αυτό διατηρήθηκε. Το formvis θα δοκιμάσει ξανά στην επόμενη εκκίνηση.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Το μέγεθος κειμένου κλιμακώνει τα κείμενα της διεπαφής. Το μέγεθος διεπαφής μεγεθύνει όλο το παράθυρο, από 50 έως 200%· οι εντολές μεγέθυνσης και σμίκρυνσης της διεπαφής στο μενού Προβολή το αλλάζουν ανά 10%.',
 };

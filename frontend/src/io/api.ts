@@ -204,6 +204,10 @@ export const api = {
   async largeAssemble(name: string, width: number, height: number, places: Array<{ x: number; y: number }>, parts: FilePart[]): Promise<{ file: string; url: string; bytes: number }> {
     return (await (await request('/large/assemble', { method: 'POST', body: form({ name, width: String(width), height: String(height), places: JSON.stringify(places) }, parts) })).json()) as { file: string; url: string; bytes: number };
   },
+  /** A copy of an assembled picture at a path chosen in the save panel, made by the engine; the path written. */
+  async largeSaveTo(file: string, path: string): Promise<string> {
+    return ((await (await request(`/large/exports/${encodeURIComponent(file)}/save-to`, { method: 'POST', headers: LOCAL, body: form({ path }) })).json()) as { path: string }).path;
+  },
   async largeForget(id: string): Promise<void> { try { await request(`/large/${id}`, { method: 'DELETE' }); } catch { /* gone */ } },
 
   /** Plugins (1.52.6): the plugins folder's files. */
@@ -804,14 +808,15 @@ export const api = {
   async openPath(path: string): Promise<OpenedProject> {
     return (await (await request('/projects/open-path', { method: 'POST', headers: { ...LOCAL, 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) })).json()) as OpenedProject;
   },
-  /** Any file at a path on this computer as a File, to open like one dropped on the window (1.87.0). */
-  async readPath(path: string): Promise<File> {
-    const blob = await (await request('/io/read-path', { method: 'POST', headers: LOCAL, body: form({ path }) })).blob();
+  /** Any file at a path on this computer as a File, to open like one dropped on the window (1.87.0). `kinds` are the endings, each with its dot, taken here beside the engine's own list of projects and pictures. */
+  async readPath(path: string, kinds: readonly string[] = []): Promise<File> {
+    const blob = await (await request('/io/read-path', { method: 'POST', headers: LOCAL, body: form({ path, kinds: kinds.join(',') }) })).blob();
     return new File([blob], path.split(/[\\/]/).pop() || 'file');
   },
-  /** An export written at a path the person chose in the desktop app's save panel (1.87.0). */
-  async writePath(path: string, blob: Blob): Promise<string> {
-    const r = await request('/io/write-path', { method: 'POST', headers: LOCAL, body: form({ path }, [{ name: 'file', blob }], 'file') });
+  /** An export written at a path the person chose in the desktop app's save panel (1.87.0); `kind` is the ending of a
+   *  format a plug-in added. */
+  async writePath(path: string, blob: Blob, kind = ''): Promise<string> {
+    const r = await request('/io/write-path', { method: 'POST', headers: LOCAL, body: form({ path, ...(kind ? { kind } : {}) }, [{ name: 'file', blob }], 'file') });
     return ((await r.json()) as { path: string }).path;
   },
   /** Size and modification time of files on this computer (1.87.1), for Home's recent files. */
@@ -853,6 +858,19 @@ export const api = {
     const body = form({}, files.map((f) => ({ name: f.name, blob: f })), 'files');
     if (paths.length) files.forEach((f, i) => body.append('paths', paths[i] ?? f.name));
     return (await (await request('/projects/import', { method: 'POST', body })).json()) as OpenedProject;
+  },
+  /** Recovery copies the engine keeps (routers/recovery.py): their ids, and whether this launch should keep its own there. */
+  async recoveryCopies(): Promise<{ away: boolean; copies: string[] }> {
+    return (await (await request('/recovery')).json()) as { away: boolean; copies: string[] };
+  },
+  async keepRecovery(id: string, manifest: object, files: FilePart[]): Promise<void> {
+    await request(`/recovery/${encodeURIComponent(id)}`, { method: 'POST', body: form({ manifest: JSON.stringify(manifest) }, files) });
+  },
+  async readRecovery(id: string): Promise<OpenedProject> {
+    return (await (await request(`/recovery/${encodeURIComponent(id)}`)).json()) as OpenedProject;
+  },
+  async dropRecovery(id: string): Promise<void> {
+    await request(`/recovery/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
   async fetchAsset(url: string): Promise<Blob> {
     return (await request(url.startsWith('/api') ? url.slice(4) : url)).blob();
@@ -896,8 +914,8 @@ export const api = {
     if (icc) body.append('icc', new Blob([icc as Uint8Array<ArrayBuffer>], { type: 'application/vnd.iccprofile' }), 'profile.icc');
     return (await request('/io/pdf-pages', { method: 'POST', body })).blob();
   },
-  async exportFile(blob: Blob, name: string, folder = ''): Promise<string> {
-    const r = await request('/io/export', { method: 'POST', body: form(folder ? { name, folder } : { name }, [{ name, blob }], 'file') });
+  async exportFile(blob: Blob, name: string, folder = '', kind = ''): Promise<string> {
+    const r = await request('/io/export', { method: 'POST', body: form({ name, ...(folder ? { folder } : {}), ...(kind ? { kind } : {}) }, [{ name, blob }], 'file') });
     return ((await r.json()) as { path: string }).path;
   },
   /** A file written into `folder` beside the document at `document` (Image Assets on save); the path written. */

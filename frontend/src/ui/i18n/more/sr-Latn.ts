@@ -1458,5 +1458,7 @@ export const srLatn: Record<string, string> = {
   'The applications menu entry could not be changed.': 'Stavka u meniju aplikacija nije mogla da se promeni.',
   'Interface size': 'Veličina interfejsa',
   'Custom size (%)': 'Prilagođena veličina (%)',
+  'Cancel deletes these copies for good.': 'Dugme Otkaži trajno briše ove kopije.',
+  'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Ova kopija za oporavak nije mogla da se otvori, pa je zadržana. formvis će pokušati ponovo pri sledećem pokretanju.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Veličina teksta menja veličinu tekstova interfejsa. Veličina interfejsa zumira ceo prozor, od 50 do 200%; komande za uvećanje i umanjenje interfejsa u meniju Prikaz menjaju je u koracima od 10%.',
 };

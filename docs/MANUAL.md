@@ -28,7 +28,8 @@ ask it questions.
   one step that Undo takes back (F12 in the desktop app). File > Close All and Close Others close every document, or
   every one but the current, asking about each one with unsaved changes; Apply to All answers for the rest.
 - The documents open when formvis closes reopen at the next start, saved or not, in their tab order (Preferences >
-  File Handling). With that off, only unsaved work is kept, and formvis asks to recover it after a crash.
+  File Handling). With that off, only unsaved work is kept, and formvis asks to recover it after a crash. A copy that
+  cannot be opened is named and kept for the next start; Edit > Purge > Working Files deletes such copies.
 - The engine: some features (library saves, HEIC and TIFF import, background removal, generative tools, sending to
   other apps, the assistant) need the formvis engine. If a message says it is offline, start it with `./formvis boot`.
 
@@ -119,8 +120,9 @@ ask it questions.
 - File > Scripts holds housekeeping scripts, each one undoable step: Delete All Empty Layers (pixel layers
   with nothing visible and empty groups; the Background and adjustment, fill, type, shape and smart object layers, and
   artboards, stay; it says how many went), Flatten All Layer Effects (every layer style drawn into its layer's pixels;
-  a type, shape or fill layer that has one is rasterized) and Flatten All Masks (every layer mask and vector mask
-  applied into the pixels and removed). Layers to Files and Artboards to Files are in the same menu.
+  a mask that is on goes into them too, so the picture looks the same, and a type, shape or fill layer that has a style
+  is rasterized) and Flatten All Masks (every layer mask and vector mask applied into the pixels and removed). Layers to
+  Files and Artboards to Files are in the same menu.
 - The Layer menu arranges layers: Arrange > Bring to Front and Send to Back (Shift+Ctrl+] and
   Shift+Ctrl+[) and Reverse, Group from Layers and Ungroup Layers, Hide Layers, Delete > Delete Hidden Layers, Merge
   Down, Merge Visible (hidden layers stay) and Flatten Image; Layer > New > Layer via Copy and Layer via Cut (Ctrl+J,

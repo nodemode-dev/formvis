@@ -135,6 +135,7 @@ import { commitPendingCrop, cropPending, startPerspectiveCrop } from './extensio
 import { HostLink } from './host';
 import { api, onServiceChange, serviceDown, serviceReady, type Capabilities, type CmykPsd, type OpenedProject } from './io/api';
 import { PROJECT_FILTER, baseName, checkForUpdate, chooseOpenPaths, chooseSavePath, confirmExit, desktopEntryStatus, dialogWatch, fileDialogReport, folderOf, hasPanels, installUpdate, isDiskPath, listenShell, setDesktopEntry } from './io/disk';
+import { delivery } from './io/deliver';
 import { flushWindowStorage } from './io/window-storage';
 import { findToRemove, installModel, localDepth, localDepth16, localDepthValues, localInpaint, modelReady, onMissingModel, skyMask, skyReady, warmLama } from './io/local-gen';
 import { needModel, offerModel, offerRecommended } from './ui/model-install';
@@ -787,7 +788,9 @@ export function startApp(): void {
   /** Hands a file over (save panel in the desktop app, a download in the browser); false when nothing was written. */
   async function deliver(blob: Blob, name: string, folder = ''): Promise<void> { await deliverFile(blob, name, folder); }
 
-  async function deliverFile(blob: Blob, name: string, folder = ''): Promise<boolean> {
+  delivery.file = (blob, name, kind = '') => deliverFile(blob, name, '', kind).catch((err: unknown) => { toast(message(err), 'error'); return false; });
+
+  async function deliverFile(blob: Blob, name: string, folder = '', kind = ''): Promise<boolean> {
     const lower = loadPrefs().lowerExtension;
     name = name.replace(/\.([A-Za-z0-9]+)$/, (_m, x: string) => `.${lower ? x.toLowerCase() : x.toUpperCase()}`);
     if (folder && caps?.desktop) {
@@ -802,16 +805,16 @@ export function startApp(): void {
       try { path = await chooseSavePath('Export', last ? `${last}/${name}` : name, ext ? [{ name: ext.toUpperCase(), extensions: [ext] }] : []); } catch { panel = false; }
       if (panel) {
         if (!path) return false;
-        try { const written = await api.writePath(path, blob); noteOutput(written); if (isDiskPath(path)) store('formvis.exportFolder', folderOf(path)); toast(`Saved ${written}`); fireEvent('export'); return true; } catch (err) { toast(message(err), 'error'); return false; }
+        try { const written = await api.writePath(path, blob, kind); noteOutput(written); if (isDiskPath(path)) store('formvis.exportFolder', folderOf(path)); toast(`Saved ${written}`); fireEvent('export'); return true; } catch (err) { toast(message(err), 'error'); return false; }
       }
     }
     if (caps?.desktop && onAndroid()) {
       // Android (contract C5): the engine writes the file into its own folder, then the system's save panel puts it where the person picks.
-      const written = await api.exportFile(blob, name), kept = await androidSave(written, name, blob.type.split(';')[0]);
+      const written = await api.exportFile(blob, name, '', kind), kept = await androidSave(written, name, blob.type.split(';')[0]);
       if (!kept) return false;
       toast(`Saved ${kept}`); fireEvent('export'); return true;
     }
-    if (caps?.desktop) { const written = await api.exportFile(blob, name); noteOutput(written); toast(`Saved to ${written}`); fireEvent('export'); return true; }
+    if (caps?.desktop) { const written = await api.exportFile(blob, name, '', kind); noteOutput(written); toast(`Saved to ${written}`); fireEvent('export'); return true; }
     const pick = (window as unknown as { showSaveFilePicker?: (o: object) => Promise<{ name: string; createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }> }).showSaveFilePicker;
     if (pick && !folder && !navigator.webdriver && window.isSecureContext && window === window.top) {
       // Chromium browsers ask where the file goes and open in the folder the last export used (the id keys that memory); Cancel writes nothing, and a browser without the picker downloads.
@@ -886,7 +889,7 @@ export function startApp(): void {
       try {
         if (/\.(fvd|fmv|formvis|sny|sonny|canvasor|comp|zip)$/i.test(path)) {
           await engine.task(async () => { await openOpened(await api.openPath(path), null); });
-        } else others.push(await api.readPath(path));
+        } else others.push(await api.readPath(path, decodeExtensions()));
         noteRecent(path);
       } catch (err) {
         if (/no file at/i.test(message(err))) keepRecent(recent.filter((n) => n !== path));
@@ -1076,7 +1079,9 @@ export function startApp(): void {
     syncGpu();
   })();
 
-  async function openFiles(files: File[], interactive = false): Promise<void> {
+  /** Opens project files as documents; resolves with why each file that failed did (the person was told in a notice). */
+  async function openFiles(files: File[], interactive = false): Promise<string[]> {
+    const failed: string[] = [];
     await engine.task(async () => {
       for (const f of files) {
         try {
@@ -1132,9 +1137,10 @@ export function startApp(): void {
               if (layered.notes.length) toast(layered.notes.join(' '), 'info');
             } else await openOpened(await api.importProject([f]), null);
           }
-        } catch (err) { toast(`${f.name}: ${message(err)}`, 'error'); }
+        } catch (err) { failed.push(message(err)); toast(`${f.name}: ${message(err)}`, 'error'); }
       }
     });
+    return failed;
   }
 
   async function openFolder(files: File[], paths: string[]): Promise<void> {
@@ -1413,20 +1419,19 @@ export function startApp(): void {
   }
 
   async function saveWork(saveAs: boolean): Promise<boolean> {
-    const ok = await saveCore(saveAs);
-    if (ok) fireEvent('save');
-    if (ok && hostLink.embedded) await postHostSave();
-    if (ok && !saveAs && engine.current?.doc.assetsOnSave) await generateAssets(true).catch((err) => { toast(`The project was saved, but its image assets were not written. ${message(err)}`, 'error'); });
+    const p = engine.current, ok = await saveCore(saveAs);
+    if (ok) fireEvent('save', p);
+    if (ok && hostLink.embedded) await postHostSave(p);
+    if (ok && !saveAs && p?.doc.assetsOnSave) await generateAssets(true, false, p).catch((err) => { toast(`The project was saved, but its image assets were not written. ${message(err)}`, 'error'); });
     return ok;
   }
 
   /** Image Assets (36.14): the zip of every layer named like hero.png; `quiet` (on save) says nothing when none are named. */
-  async function generateAssets(quiet: boolean, toFolder = false): Promise<void> {
-    const p = engine.current;
+  async function generateAssets(quiet: boolean, toFolder = false, p = engine.current): Promise<void> {
     if (!p) return;
     const into = toFolder ? await pickOutFolder() : null;
     if (toFolder && !into) { toast('Choosing a folder needs a browser that can write to one; Generate Image Assets downloads a zip instead.', 'info'); }
-    const files = await assetFiles(engine, !!caps);
+    const files = await assetFiles(engine, !!caps, undefined, p);
     if (!files.length) { if (!quiet) toast('No layer names hold an asset name such as hero.png.', 'info'); return; }
     if (into) { await writeFolder(into, files); toast(`Wrote ${files.length} image asset${files.length === 1 ? '' : 's'} into ${into.name}.`, 'info'); return; }
     if (caps?.desktop && !toFolder) {
@@ -1509,6 +1514,16 @@ export function startApp(): void {
     });
   }
 
+  /** A path from the save panel with the project ending. The panel asks before it replaces the file it was given, but it
+   *  never saw the name with an ending added here, so that is asked now; null when the file there is to stay. */
+  async function projectPath(path: string): Promise<string | null> {
+    if (/\.fvd$/i.test(path)) return path;
+    const full = `${path}.fvd`, [there] = await api.stat([full]);
+    if (!there?.exists) return full;
+    const text = t('{file} already exists in {folder}.').replace('{file}', () => baseName(full)).replace('{folder}', () => folderOf(full));
+    return (await confirmAction(t('Replace project?'), text, 'Replace', true)) ? full : null;
+  }
+
   /** The desktop app's Save and Save As (1.87.0): true when saved, false when cancelled or failed, null when the save
    *  panel is not available (the library prompt is used instead). */
   async function saveToDisk(p: NonNullable<typeof engine.current>, saveAs: boolean): Promise<boolean | null> {
@@ -1517,8 +1532,8 @@ export function startApp(): void {
       const folder = p.filePath ? folderOf(p.filePath) : (await api.libraryFolder())?.folder ?? '';
       const file = `${stripExt(p.name).replace(/[/\\:*?"<>|]/g, '-') || 'Untitled'}.fvd`;
       try { path = await chooseSavePath(saveAs ? 'Save As' : 'Save', folder ? `${folder}/${file}` : file, [PROJECT_FILTER]); } catch { return null; }
+      if (path) path = await projectPath(path);
       if (!path) return false;
-      if (!/\.fvd$/i.test(path)) path = `${path}.fvd`;
     }
     const target = path;
     return saveTask(p, async () => {
@@ -1555,9 +1570,10 @@ export function startApp(): void {
       const file = `${name.replace(/[/\\:*?"<>|]/g, '-') || 'Untitled'}.fvd`;
       let path: string | null | undefined;
       try { path = await chooseSavePath('Save a Copy', folder ? `${folder}/${file}` : file, [PROJECT_FILTER]); } catch { path = undefined; }
+      if (path) path = await projectPath(path);
       if (path === null) return;
       if (path) {
-        const target = /\.fvd$/i.test(path) ? path : `${path}.fvd`;
+        const target = path;
         await engine.task(async () => {
           try {
             const { manifest, files } = await serialize(doc, layers ? p.activeId : doc.layers[0]?.id ?? null, engine.pathsOf(p), layers ? engine.timelineFor(p) : null);
@@ -2956,9 +2972,14 @@ export function startApp(): void {
         }
         if (was) engine.switchTo(was);
         const r = await api.largeAssemble(source, first.width, first.height, places, parts);
-        const a = document.createElement('a');
-        a.href = r.url; a.download = r.file;
-        a.click();
+        if (hasPanels()) {
+          const last = stored('formvis.exportFolder'), path = await chooseSavePath('Export', last ? `${last}/${r.file}` : r.file, [{ name: 'PNG', extensions: ['png'] }]);
+          if (path) noteOutput(await api.largeSaveTo(r.file, path));
+        } else {
+          const a = document.createElement('a');
+          a.href = r.url; a.download = r.file;
+          a.click();
+        }
         toast(`Assembled ${mine.length} tiles into ${r.file} (${first.width.toLocaleString()} by ${first.height.toLocaleString()}); it is also in formvis's data folder, under exports.`, 'info');
       } catch (err) { if (was) engine.switchTo(was); toast(message(err), 'error'); }
     });
@@ -3211,15 +3232,14 @@ export function startApp(): void {
   }
 
   /** What Save posts to the parent page: the project as manifest and files, or the flat picture when a layer is tiled. */
-  async function postHostSave(): Promise<void> {
-    const p = engine.current;
+  async function postHostSave(p: typeof engine.current): Promise<void> {
     if (!p) return;
     try {
       if (p.doc.layers.some((l) => l.tiled)) throw new Error('tiled');
       const { manifest, files } = await serialize(p.doc, p.activeId, engine.pathsOf(p), engine.timelineFor(p));
       hostLink.save({ name: p.name, width: p.doc.width, height: p.doc.height, manifest, files });
     } catch {
-      const blob = await engine.exportBlob('image/png');
+      const blob = await engine.exportBlob('image/png', undefined, p);
       if (!blob) return;
       const dataUrl = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
       hostLink.save({ name: p.name, width: p.doc.width, height: p.doc.height, dataUrl });
@@ -3232,16 +3252,21 @@ export function startApp(): void {
     if (saving.size) await savesDone(id);
     const p = engine.projects.find((x) => x.id === id);
     if (!p) return true;
-    if (p.modified) {
-      // As the target's Unsaved Changes: Save closes only once the save succeeds; Cancel keeps the document open.
-      const choice = answer ?? await askSaveChanges(p.name);
-      if (choice === 'cancel') return false;
-      if (choice === 'save') {
+    for (let given = answer, discard = false; ;) {
+      // As the target's Unsaved Changes: Save closes only once the save succeeds; Cancel keeps the document open. Editing
+      // goes on while a save runs, so what was changed meanwhile is asked about again.
+      while (p.modified && !discard) {
+        const choice = given ?? await askSaveChanges(p.name);
+        given = null;
+        if (choice === 'cancel') return false;
+        if (choice === 'discard') { discard = true; break; }
         if (engine.current !== p) engine.switchTo(p.id);
-        if (!(await save(false))) return false;
+        if (engine.current !== p || !(await save(false))) return false;
       }
+      await rememberClosed(p);
+      if (discard || !p.modified) break;
+      if (closedTabs[closedTabs.length - 1]?.id === id) closedTabs.pop();
     }
-    await rememberClosed(p);
     engine.closeProject(id);
     if (!engine.projects.includes(p)) return true;
     if (closedTabs[closedTabs.length - 1]?.id === id) closedTabs.pop();
@@ -3495,8 +3520,10 @@ export function startApp(): void {
       list: () => catalogue.listCommands().map((c) => ({ id: c.id, label: c.label })),
     });
   }
-  function fireEvent(e: ScriptEvent): void {
+  /** Runs what Script Events ties to `e`; with `of`, the document it is about, only while that one is on show, as scripts and actions work on the active document. */
+  function fireEvent(e: ScriptEvent, of: typeof engine.current = null): void {
     void scriptEvents.fire(e, async (b) => {
+      if (of && engine.current !== of) return 'another document was on show';
       if (b.script !== undefined) {
         const r = await runScriptSource(b.script);
         if (!r.ok) throw new Error(r.error ?? 'The script failed.');
@@ -3746,7 +3773,7 @@ export function startApp(): void {
     ask: (title, text) => agentConfirm.ask(title, text), note: (t) => toast(t, 'info'), consent: (id, tool, client, seconds) => outsideAgents.arrive(id, tool, client, seconds),
     allow: () => { savePrefs({ ...loadPrefs(), agentsAllowed: true }); window.dispatchEvent(new CustomEvent('formvis:agents', { detail: true })); },
     // 1.53.3: what agents reach through the app, the same paths as its menus.
-    openFile: (f) => openFiles([f]),
+    openFile: async (f) => (await openFiles([f]))[0] ?? null,
     renderVideo: (c, step) => renderVideoBlob(c, step),   // 1.59.7, DEV_PLAN 25.5: timeline_render
     projectBlob: async () => { const p = engine.current; if (!p) return null; engine.settle(); const { manifest, files } = await serialize(p.doc, p.activeId, engine.pathsOf(p), engine.timelineFor(p)); return api.package(manifest, files); },
     applyFilter: (kind, settings) => {
@@ -6856,19 +6883,25 @@ export function startApp(): void {
   async function offerRecovery(): Promise<void> {
     const found = await recovery.list();
     if (!found.length) return;
-    await earlier.add(found);   // kept for File > Earlier States before the copies are reopened, offered or cleared
+    const safe = await earlier.add(found);   // kept for File > Earlier States before the copies are reopened, offered or cleared
+    const back: string[] = [], stuck: string[] = [];
+    const settle = async (): Promise<void> => {
+      // Fresh copies first, then those they came from are removed: a crash in between loses nothing. A copy that did not open stays for the next start.
+      await keepModified();
+      for (const id of back) await recovery.drop(id);
+      await keepModified();   // a fresh copy that found no room beside the old ones has it now
+      if (stuck.length) toast(`${stuck.join(', ')}: ${t('This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.')}`, 'error');
+    };
     if (loadPrefs().restoreSession && !engine.projects.length) {
       let meta: { order?: string[]; active?: string | null } = {};
       try { meta = JSON.parse(localStorage.getItem(SESSION) ?? '{}') as typeof meta; } catch { /* by age */ }
       const at = (id: string): number => { const i = meta.order?.indexOf(id) ?? -1; return i < 0 ? 1e9 : i; };
       const ordered = [...found].sort((a, b) => at(a.id) - at(b.id) || a.savedAt - b.savedAt);
       let active: string | null = null, n = 0;
-      for (const r of ordered) { const p = await reopen(r, r.name); if (p) { n++; if (r.id === meta.active) active = p.id; } }
+      for (const r of ordered) { const p = await reopen(r, r.name); if (p) { n++; back.push(r.id); if (r.id === meta.active) active = p.id; } else stuck.push(r.name); }
       if (active) engine.switchTo(active);
       engine.emit('projects', null);
-      // Fresh copies first, then the last session's removed: a crash in between loses nothing.
-      await keepModified();
-      for (const r of await recovery.list()) if (!engine.projects.some((p) => p.id === r.id)) await recovery.drop(r.id);
+      await settle();
       if (n) toast(`Reopened ${n === 1 ? 'the document' : `${n} documents`} from last time.`, 'info');
       return;
     }
@@ -6876,10 +6909,10 @@ export function startApp(): void {
     for (const r of found) if (r.modified === false) await recovery.drop(r.id);
     if (!lost.length) return;
     const names = lost.map((r) => r.name).join(', ');
-    if (!(await confirmAction('Recover unsaved work?', `formvis closed with unsaved changes in ${names}. Open them again?`, 'Recover'))) { await recovery.clear(); return; }
-    for (const r of lost) await reopen(r, `${r.name} (recovered)`);
+    if (!(await confirmAction('Recover unsaved work?', `formvis closed with unsaved changes in ${names}. Open them again?${safe ? '' : ` ${t('Cancel deletes these copies for good.')}`}`, 'Recover'))) { await recovery.clear(); return; }
+    for (const r of lost) if (await reopen(r, `${r.name} (recovered)`)) back.push(r.id); else stuck.push(r.name);
     engine.emit('projects', null);
-    await recovery.clear();
+    await settle();
   }
   if (import.meta.env.DEV) Object.assign((window as unknown as { formvis: object }).formvis, { errorLog, comfyDot, keepModified, finalSave, offerRecovery, setRecoveryDelay: (ms: number) => { recoveryDelay = ms; } });
 
@@ -6922,5 +6955,7 @@ export function startApp(): void {
     updatePrefs({ whatsNewSeen: VERSION });
     whatsNew.show();
   }
+  recovery.unreadable = (why) => errorLog.add('Recovery copy', why);
+  void recovery.away().then((away) => { if (away) toast(t('The recovery copies and imported brushes of earlier starts are out of reach this time, because another program uses the address formvis keeps them under. Nothing is lost: close that program and start formvis again.'), 'info', { ms: 0 }); });
   void Promise.race([faces, new Promise((r) => window.setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => { revealApp(); void offerRecovery().then(() => { offerWhatsNew(); }); }));
 }

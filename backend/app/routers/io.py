@@ -18,8 +18,10 @@ router = APIRouter(tags=["io"])
 EXPORT_TYPES = ("png", "jpg", "jpeg", "webp", "avif", "tif", "tiff", "bmp", "gif", "pdf", "svg", "ai", "eps", "qoi", "tga", "ico", "dpx",
                 "pbm", "pgm", "ppm", "pnm", "pam", "exr", "hdr", "pfm", "psd", "psb", "ora", "fvd", "fmv", "formvis", "mp4", "webm", "zip",
                 "cube", "3dl", "csp", "look", "lut", "json", "csv", "txt", "atn", "abr", "grd", "aco", "ase", "act", "pat", "csh",
-                "asl", "sh", "fits", "wbmp")
+                "asl", "sh", "fits", "wbmp", "xmp", "md")
 EXPORT_NAME = re.compile(r"^[^/\\:*?\"<>|\x00-\x1f]{1,160}\.(" + "|".join(EXPORT_TYPES) + r")$", re.IGNORECASE)
+#: The ending of a format a plug-in added, which the window names with the file.
+PLUGIN_KIND = re.compile(r"[a-z0-9]{1,8}")
 EXPORT_FOLDER = re.compile(r"^[^/\\:*?\"<>|\x00-\x1f. ][^/\\:*?\"<>|\x00-\x1f]{0,99}$")
 
 
@@ -822,9 +824,10 @@ def pdf_pages(file: list[UploadFile] = File(...), dpi: int = Form(72), jpeg: boo
 
 
 @router.post("/export")
-def export(file: UploadFile = File(...), name: str = Form(...), folder: str = Form("")) -> dict:
+def export(file: UploadFile = File(...), name: str = Form(...), folder: str = Form(""), kind: str = Form("")) -> dict:
     base = Path(name.replace("\\", "/")).name.strip()
-    if base.startswith(".") or not EXPORT_NAME.match(base):
+    added = PLUGIN_KIND.fullmatch(kind) and base.lower().endswith(f".{kind}")
+    if base.startswith(".") or not EXPORT_NAME.match(f"{base[:-len(kind)]}json" if added else base):
         raise HTTPException(status_code=400, detail="Invalid export file name.")
     root = config.exports_dir()
     sub = folder.strip()
@@ -862,32 +865,36 @@ def export_beside(request: Request, file: UploadFile = File(...), name: str = Fo
     return {"path": str(target)}
 
 
-#: What a file chosen in the desktop app's panels may be (1.87.0): projects, and every picture formvis reads or writes.
-DISK_KINDS = (".fvd", ".fmv", ".formvis", ".canvasor", ".comp", ".zip", ".psd", ".psb", ".ora", ".kra", ".pdn", ".png", ".jpg", ".jpeg",
-              ".webp", ".avif", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".hif", ".qoi", ".tga", ".ico", ".pcx", ".xpm", ".pbm", ".pgm", ".ppm",
-              ".pnm", ".pam", ".exr", ".hdr", ".dpx", ".fits", ".fit", ".fts", ".svg", ".fpth", ".pdf", ".dng", ".cr2", ".cr3", ".nef",
-              ".arw", ".raf", ".orf", ".rw2", ".abr", ".aco", ".ase", ".grd", ".ggr", ".pat", ".csh", ".cdr", ".cmx")
+#: What a file chosen in the desktop app's panels may be (1.87.0): projects, and every picture formvis reads or writes. The window's own lists are PROJECT_ACCEPT and IMAGE_ACCEPT in frontend/src/io/images.ts.
+DISK_KINDS = (".fvd", ".fmv", ".formvis", ".canvasor", ".comp", ".zip", ".psd", ".psb", ".psdt", ".ora", ".kra", ".krz", ".pdn", ".af", ".afphoto", ".afdesign", ".afpub", ".png", ".jpg", ".jpeg",
+              ".webp", ".avif", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".hif", ".qoi", ".tga", ".icb", ".vda", ".vst", ".ico", ".cur", ".pcx", ".xpm", ".pbm", ".pgm", ".ppm",
+              ".pnm", ".pam", ".pfm", ".exr", ".hdr", ".dpx", ".cin", ".dds", ".wbmp", ".fits", ".fit", ".fts", ".svg", ".svgz", ".fpth", ".pdf", ".dng", ".cr2", ".cr3", ".crw", ".nef", ".nrw",
+              ".arw", ".srf", ".sr2", ".raf", ".orf", ".rw2", ".pef", ".srw", ".x3f", ".3fr", ".iiq", ".rwl", ".mrw", ".kdc", ".dcr", ".erf", ".mef", ".mos",
+              ".abr", ".aco", ".ase", ".grd", ".ggr", ".pat", ".csh", ".cdr", ".cmx")
 OUTPUT_KINDS = tuple(f".{t}" for t in EXPORT_TYPES)
 
 
 @router.post("/read-path")
-def read_path(request: Request, path: str = Form(...)) -> Response:
-    """A file chosen in the desktop app's open panel, Open Recent or Home (1.87.0), sent back to the window to open."""
+def read_path(request: Request, path: str = Form(...), kinds: str = Form("")) -> Response:
+    """A file chosen in the desktop app's open panel, Open Recent or Home (1.87.0), sent back to the window to open.
+    `kinds` names further endings (".cube,.act") the window takes there: a plug-in's format, or what another picker of
+    the window was opened for."""
     from app.routers.projects import _disk_path, _local
     _local(request)
-    target = _disk_path(path, DISK_KINDS, True)
+    more = tuple(k for k in (x.strip().lower() for x in kinds.split(",")) if re.fullmatch(r"\.[a-z0-9]{1,12}", k))
+    target = _disk_path(path, (*DISK_KINDS, *more), True)
     if target.stat().st_size > 2 * 1024 * 1024 * 1024:
         raise HTTPException(status_code=413, detail=f"{target.name} is larger than 2 GB.")
     return Response(target.read_bytes(), media_type="application/octet-stream", headers={"X-Name": quote(target.name)})
 
 
 @router.post("/write-path")
-def write_path(request: Request, file: UploadFile = File(...), path: str = Form(...)) -> dict:
+def write_path(request: Request, file: UploadFile = File(...), path: str = Form(...), kind: str = Form("")) -> dict:
     """An export written where the person chose in the desktop app's save panel (1.87.0), replacing a file there (the
     panel has already asked)."""
     from app.routers.projects import _disk_path, _local, _write_atomic
     _local(request)
-    target = _disk_path(path, OUTPUT_KINDS, False)
+    target = _disk_path(path, (*OUTPUT_KINDS, f".{kind}") if PLUGIN_KIND.fullmatch(kind) else OUTPUT_KINDS, False)
     try:
         _write_atomic(target, file.file.read())
     except OSError as exc:

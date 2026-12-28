@@ -61,9 +61,10 @@ export async function falGenerate(e: Engine, ask: Ask, a: Args, id: string, prom
   const k = explicit ? Math.min(1, W / bmp.width, H / bmp.height) : 1, w = explicit ? Math.max(1, Math.round(bmp.width * k)) : W, h = explicit ? Math.max(1, Math.round(bmp.height * k)) : H;
   const r = new Raster(w, h);
   r.ctx.drawImage(bmp, 0, 0, w, h); bmp.close(); r.touch();
+  while (e.stroking || e.busyWith) await new Promise<void>((ok) => setTimeout(ok, 100));
   if (e.current !== p && e.projects.includes(p)) e.switchTo(p.id);
   if (e.current !== p) return fail(`${p.name} was closed or could not be brought forward while fal ran; nothing was added.`);
-  e.insertRasterLayer(r, 'Generated Image', Math.round((W - w) / 2), Math.round((H - h) / 2), {}, 'Generate Image');
+  if (!e.insertRasterLayer(r, 'Generated Image', Math.round((W - w) / 2), Math.round((H - h) / 2), {}, 'Generate Image')) return fail('fal made the picture but it could not be added: see the formvis window for the reason.');
   return text(`Generated with ${m.label} on fal at ${pic.width} by ${pic.height}${out.seed !== undefined ? `, seed ${out.seed}` : ''}; the result is a new layer (id ${e.activeLayer?.id}).`, { id: e.activeLayer?.id, model: m.id, seed: out.seed ?? null, width: pic.width, height: pic.height });
 }
 
@@ -93,11 +94,14 @@ export async function falSelectByText(e: Engine, ask: Ask, a: Args, mode: 'repla
   if (!prompt) return fail('Give a prompt naming what to select, for example "the red car".');
   const m = await ready('fal-ai/sam-3/image', ['segment']);
   if (asResult(m)) return m;
-  const key = falImageKey(m), flat = e.flattened();
-  if (!key || !flat) return fail('There is no picture to select from.');
+  const key = falImageKey(m);
+  if (!key) return fail('There is no picture to select from.');
   const extra = falOptions(m, a.options, [key, 'prompt']);
   if (typeof extra === 'string') return fail(extra);
   if (!await ask('An agent asks to Select by Text', `Prompt: "${prompt}". ${m.label} runs on fal and costs money.`)) return fail('The person declined Select by Text on fal.');
+  if (e.current !== p && e.projects.includes(p)) e.switchTo(p.id);
+  const flat = e.current === p ? e.flattened() : null;
+  if (!flat) return fail(`${p.name} was closed or could not be brought forward, so nothing was sent and nothing was spent.`);
   const W = p.doc.width, H = p.doc.height, k = Math.min(1, 2048 / Math.max(W, H)), sent = createSurface(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k)));
   ctxOf(sent).drawImage(flat, 0, 0, sent.width, sent.height);
   let out;
