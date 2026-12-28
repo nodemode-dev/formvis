@@ -25,6 +25,8 @@ export class Viewport {
   height = 600;
   /** True while the view is fitted to the document. */
   fitted = true;
+  /** True while the picture rests where a hand drag put it, away from where Keep View on Canvas settles it by itself. */
+  held = false;
   /** Rotate View (1.49.9): the view turned by this many degrees about the stage's centre; the image is not. */
   rotation = 0;
   /** The width the open side column covers at the view's right (it lies over the canvas, the owner's walkthrough):
@@ -52,6 +54,7 @@ export class Viewport {
     this.panX = Math.round((w - dw * this.zoom) / 2);
     this.panY = Math.round((this.height - dh * this.zoom) / 2);
     this.fitted = true;
+    this.held = false;
   }
 
   /** Fit Layers and Fit Artboard on Screen (27.11): document rectangle `r` fitted to the visible area and centred. */
@@ -62,6 +65,7 @@ export class Viewport {
     this.panX = Math.round((w - r.w * this.zoom) / 2 - r.x * this.zoom);
     this.panY = Math.round((this.height - r.h * this.zoom) / 2 - r.y * this.zoom);
     this.fitted = false;
+    this.held = false;
   }
 
   /** Fill Screen: the zoom at which the image covers the visible area, centred, no margin. */
@@ -72,6 +76,7 @@ export class Viewport {
     this.panX = Math.round((w - dw * this.zoom) / 2);
     this.panY = Math.round((this.height - dh * this.zoom) / 2);
     this.fitted = false;
+    this.held = false;
   }
 
   /** Zooms to `z` (held to the limits), keeping the document point under the screen point (sx, sy) in place. */

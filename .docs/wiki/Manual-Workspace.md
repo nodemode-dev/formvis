@@ -44,11 +44,12 @@ A second view or a floating frame pans, zooms and rotates but does not take tool
 
 ## The view
 
-- View > Zoom In (Ctrl+=), Zoom Out (Ctrl+-), Fit on Screen (Ctrl+0), Actual Pixels (Ctrl+1), Print Size. Hold Space to pan.
+- View > Zoom In (Ctrl+=), Zoom Out (Ctrl+-), Fit on Screen (Ctrl+0), Actual Pixels (Ctrl+1), Print Size.
+- To move the canvas in the window, hold Space and drag with any tool, or drag with the Hand tool, the middle mouse button or two fingers. It rests where you let go, with part of it always in view; Fit on Screen centers it again. A plain drag with the Move tool moves the layer instead, the Background too.
 - View > Rulers (Ctrl+R), Grid (Ctrl+'), Guides (Ctrl+;), Snap (Shift+Ctrl+;) and Snap To, and the Show submenu (selection edges, layer edges, smart guides, notes, counts, the brush preview, slices).
 - View > Proof Setup and Proof Colors simulate a printer; see [[Manual-Color-and-Modes]].
 - View > Screen Mode: standard, with the menu bar, or Full Screen Mode. View > Pasteboard picks the color around the picture.
-- The picture stays in view: while it fits it stays centered, and zoomed in its edges stop just inside the window. Preferences > Interface > Keep View on Canvas turns this off.
+- Scrolling and zooming keep the picture in view: while it fits it stays centered until you drag it, and zoomed in its edges stop just inside the window. Preferences > Interface > Keep View on Canvas turns this off.
 
 ## The task bar
 
