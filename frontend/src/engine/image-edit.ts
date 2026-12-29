@@ -134,6 +134,9 @@ export function regionEdit(
       raster.write(before, box.x, box.y);
       throw e;
     }
+    // Here and not in each `apply`: one that draws on the context itself changes no version, and a GPU display keeps
+    // showing the texture of the version it has.
+    raster.touch(box);
     if (t.target === 'pixels' && t.layer.shape) q.updateLayer(t.layer.id, { shape: null });
     q.history.addPatch({
       raster,
