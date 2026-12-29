@@ -4,6 +4,12 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.18.2 · 2026-12-29
+
+A small release for Android. On macOS, Windows and Linux nothing changes.
+
+- On Android the engine answers only FormVis's own window. Outside agents still go through its question at `/mcp`.
+
 ## 2.18.1 · 2026-12-29
 
 A small fix release.

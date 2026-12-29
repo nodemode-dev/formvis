@@ -1,14 +1,48 @@
 """The engine inside the Android app (contract C5): Chaquopy imports this module and calls start(), which serves the
 same FastAPI app as the desktop engine on 127.0.0.1 in a background thread and returns its address and the window key
 (the Kotlin shell injects the key into the window at document start, as the desktop shell does)."""
+import json
 import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
 
 START_LIMIT = 120.0
+COOKIE = "formvis-window"
+OPEN = re.compile(r"/api/extensions/files/.+")
 _HELD: dict = {}
+
+
+class OwnWindowOnly:
+    """Every app on the device can reach 127.0.0.1, so what is under /api/ answers only the app's own window here:
+    the window key comes in its header, or for a read or a socket in the cookie the shell sets before the page loads."""
+
+    def __init__(self, app, window_key) -> None:
+        from starlette.requests import cookie_parser
+
+        self.app, self.window_key, self.cookies = app, window_key, cookie_parser
+
+    def admits(self, scope) -> bool:
+        path = "/" + str(scope.get("path", "")).lstrip("/")
+        if not path.startswith("/api/") or OPEN.fullmatch(path):
+            return True
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+        if self.window_key.valid(headers.get(self.window_key.HEADER)):
+            return True
+        return (scope["type"] == "websocket" or scope.get("method") in ("GET", "HEAD")) and self.window_key.valid(self.cookies(headers.get("cookie", "")).get(COOKIE))
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "lifespan" or self.admits(scope):
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 4403})
+            return
+        body = json.dumps({"detail": self.window_key.REFUSED}).encode("utf-8")
+        await send({"type": "http.response.start", "status": 403, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
 
 
 def _environment(home: str, dist: str, notices: str) -> Path:
@@ -59,7 +93,7 @@ def start(home: str, dist: str, notices: str, native: str = "", secret: bytes = 
     android_guard.install_handler(app)
     sock = window_origin.listen(data, 0)
     port = sock.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, loop="asyncio", http="h11", ws="wsproto",
+    server = uvicorn.Server(uvicorn.Config(OwnWindowOnly(app, window_key), host="127.0.0.1", port=port, loop="asyncio", http="h11", ws="wsproto",
                                            lifespan="on", log_level="info", access_log=False))
     failure: list[BaseException] = []
 
