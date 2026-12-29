@@ -15,7 +15,7 @@ Living log for the engine service side, _v0.1.0. Read the map and the TOC first;
 - Presence starts in `announce_port` for the packaged engine, which knows the port it got. `uvicorn app.main:app` does not tell the app its port, so a development engine is announced at the window's first call.
 - `open_app` starts only a path from FormPortal's record, found again by formlink; no path is taken from a caller.
 - FormDepth's hand-off is untouched: it writes its own folder and calls `open_file` over `/mcp`.
-- `services/vectorimport.py` is the family's client, copied unchanged: replace it whole, do not edit it. `data/vectorimport.json` is its record; until the release fills in `targets`, the install answers that there is no drawing reader for this computer, and `VECTORIMPORT_BIN` names a local one.
+- `services/vectorimport.py` is the family's client, copied unchanged: replace it whole, do not edit it. `data/vectorimport.json` is its record: since 2026-12-29 the file of the published release `vectorimport-0.1.0`, with macOS on both processors, Linux x64 and Windows x64. On a computer it does not name, the install answers that there is no drawing reader for it, and `VECTORIMPORT_BIN` names a local one.
 - Not run: the frozen engine, Windows and macOS.
 
 ## An approved agent call stays with its document · _v2.17.3 (app/routers/mcp.py _held, _ask, _on_show, _write_back, _agent_call, _BLENDS, _LAYER_BLENDS, add_adjustment, set_adjustment, set_layer, set_filter)
