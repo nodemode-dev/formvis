@@ -45,3 +45,11 @@ Contract C3 and orchestrator decision 2: `Termux.kt` is the suite's one shared f
 ## 8. The Chaquopy runtime has a second source and a pinned hash · _v2.16.1 (setup/android_wheels.py TARGET_URLS, TARGET_SHA256, target)
 
 The first suite release built every Android app at once, and Maven Central answered the shared download of Chaquopy's arm64-v8a runtime with 429 Too Many Requests, so the pydantic-core build stopped. `target()` now tries Maven Central and then Google's mirror of it, which serves the same file, and accepts the zip only when its SHA-256 matches the pin for CHAQUOPY_PYTHON 3.13.16-0, so a second source cannot bring in a different runtime.
+
+## 9. The engine answers its own window only · _v2.18.2 (backend/formvis_android.py `OwnWindowOnly`, MainActivity.kt)
+
+Every app on a device can reach 127.0.0.1. Whatever is under `/api/`, sockets too, needs the window key. The check wraps the whole app in the start file, so a route added later has it, and the desktop engine is untouched. `/mcp` keeps its own question to the person.
+
+Pictures, downloads and sockets cannot carry a header. The shell sets the key as a cookie (HttpOnly, SameSite=Strict) before it loads the page, and the check takes it for GET, HEAD and sockets only; a change still needs the header. `/api/extensions/files/` stays open: a plugin's frame is sealed, has no origin and gets no cookie.
+
+Run: the engine started through `formvis_android.start` on Linux, asked with and without the key, and the built window in Chrome with the cookie. No APK was built and no device was tried.
