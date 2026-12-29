@@ -22,6 +22,7 @@ The engine is the document model and every operation on it, with no DOM access: 
 
 - Every document change goes through `Engine.edit(name, fn)` or an explicit begin and end pair, so it lands in history exactly once. A change that alters nothing returns `false` and records nothing.
 - Documents are immutable values: replace layers with `Project.setLayers` or `updateLayer`, never mutate a layer in place. Pixel changes record a `PixelPatch` for the touched region.
+- Displays, thumbnails and caches tell that a `Raster` changed by its `version`. Change pixels with `Raster.write`, or call `Raster.touch(rect)` after drawing on `Raster.ctx`; otherwise a graphics card keeps showing the old texture. `regionEdit` does this for whatever its callers draw (v2.18.1).
 - Respect `LIMITS`: 30,000 px per side, 100 megapixels, 64 folder levels, 10,000 layers.
 - Emit the narrowest event that describes the change; the UI redraws per event.
 - No DOM, no `document`, no `window` layout reads in this folder.
