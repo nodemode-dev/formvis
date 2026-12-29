@@ -4,6 +4,14 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.18.1 · 2026-12-29
+
+A small fix release.
+
+### Fixed
+
+- The canvas shows the result of Liquify and Blur > Average at once. With a graphics card drawing the canvas, as on most tablets and computers, the picture stayed as it was until something else redrew the layer, such as Undo and Redo. The same went for Edit > Fill, Paint Bucket, Patch, Content-Aware Move, Red Eye, Remove Wires and Cables, and Fill Path. The edits themselves were right.
+
 ## 2.18.0 · 2026-12-26
 
 ### Added
