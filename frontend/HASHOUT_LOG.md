@@ -2,6 +2,15 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## An edit shows on a graphics card at once · _v2.18.1 (engine/image-edit.ts regionEdit)
+
+- Kind: fix · logged 2026-12-29. Issue 71, a tablet on Android 17: after Liquify or Blur > Average the canvas stayed as it was, and Undo and Redo made the result appear. The same on every system whose canvas a graphics card draws.
+- A GPU display keeps a layer's texture until `Raster.version` moves. Up to 1.66.4 the shared `regionEdit` called `raster.touch()` after its `apply`; the rewrite in 1.66.5 left that out, and each `apply` that draws on `raster.ctx` itself stopped showing: Average, Liquify, Fill, Paint Bucket, Patch, Content-Aware Move, Red Eye, Remove Wires and Cables, and Fill Path. Those that end in `raster.write` kept working. Undo and Redo go through `raster.write`, which is why they brought the picture back.
+- `regionEdit` now touches the edited box after `apply`, so a caller cannot forget it. For one that wrote with `raster.write` it is one more version and the same rectangle, which `damageSince` joins into one upload.
+- Not seen before because the browser tests draw on the processor, where every frame reads the canvas itself.
+- No removed code.
+- Verified in Chromium with the WebGL2 display on a software graphics card, before and after: 17 commands, the screen after each compared with a full redraw. Also on a mask, in a phone-sized touch window, and after undo and redo.
+
 ## Vector artwork over Send To · _v2.18.0 (ui/form-link.ts layerFiles, svgOf, answer, bring, replace, sendBack; ui/vector-art.ts replaceFile, projectOf, put; vector/library.ts projectFromArtwork; engine/link-ops.ts replaceFromLink; backend app/services/form_link.py ACCEPTS)
 
 - Kind: feature · logged 2026-12-26. An artwork layer goes out as its SVG and, to an app that takes `fpth`, a FormPath project beside it with the layer's artboard alone and its pictures as files. FormPath opens the project first and answers with both, so the drawing keeps its objects both ways. formvis now says it takes `fpth`.
