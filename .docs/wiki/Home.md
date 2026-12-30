@@ -12,7 +12,7 @@ formvis is a layered image editor for the web and the desktop, built in the Node
 | Desktop apps for macOS, Windows and Linux | Stable, built and released by formcompiler; the download index lists v2.16.0 as the newest published build |
 | Agents over MCP, the command line, Agent Connect | Stable, released |
 | Local models (Krea 2 Turbo, FLUX.2 klein, LaMa, Real-ESRGAN and the rest) | Working; each downloads on request and needs a capable computer |
-| Android (Android 14 or later, arm64) | **In testing.** The APK builds in formcompiler's experimental Android job; no FormVis APK is in the download index yet, and it has not been checked on a physical device. Several features say "Not available on Android" ([[Android]]) |
+| Android (Android 14 or later, arm64) | **In testing.** formcompiler's experimental Android job builds the APK for each release and it is in the download index, but it has not been checked on a physical device. Several features say "Not available on Android" ([[Android]]) |
 | Linux arm64 | Built and published, but marked optional in formcompiler, so a failed arm64 build does not stop a release |
 | Linux riscv64 | **Experimental** formcompiler extra: a browser bundle and a tarball, not a desktop app |
 | Windows arm64, Windows x86 | **Not built** |
