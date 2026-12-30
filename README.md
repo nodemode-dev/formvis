@@ -108,6 +108,21 @@ formvis hosts Form extensions (the Form Extension Contract, API 1): FormPortal i
 - **Size:** about 179,600 lines of TypeScript, 2,800 of CSS, 27,400 of Python and 6,900 of Rust (product code, tests excluded; `./formvis counts --check` verifies it).
 - **Tested:** unit, backend and browser suites, run with `./formvis test`.
 
+<!-- formbench:start -->
+## FormBench
+
+<p>
+  <a href="https://formai.tools/benchmarks/formvis/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://formai.tools/benchmarks/formvis/score-dark.svg">
+      <img src="https://formai.tools/benchmarks/formvis/score.svg" alt="FormVis's current FormBench scores: Parity and Beyond" width="720">
+    </picture>
+  </a>
+</p>
+
+How FormVis compares with what it replaces and with its open rivals, check by check: [formai.tools/benchmarks/formvis](https://formai.tools/benchmarks/formvis/). The picture always shows the newest scores.
+<!-- formbench:end -->
+
 ## Download
 
 | Platform | Download | Release |
