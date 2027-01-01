@@ -1,5 +1,5 @@
-/** Every number field in the window, built or not yet built: typed arithmetic (100+20, 50%*2), a draggable label and
- *  unit, and a pop-up slider. One set of delegated listeners on the document, installed once; no field is rebuilt.
+/** Every number field in the window, built or not yet built: typed arithmetic (100+20, 50%*2), arrows that step it, a
+ *  draggable label and unit, and a pop-up slider. One set of delegated listeners on the document, installed once; no field is rebuilt.
  *  While a field has focus it is a text box (a number box would refuse the operators); on leaving it is a number box
  *  again and the tools' own change handlers hear one ordinary value. */
 
@@ -88,6 +88,32 @@ function parse(f: HTMLInputElement): number | null {
   return evalExpr(raw, percent || !Number.isFinite(held) || held === 0 ? 100 : held);
 }
 
+/** The next value `times` steps up (1) or down (-1) on the step's grid; a value between two steps goes to the nearer one that way. */
+function stepped(f: HTMLInputElement, dir: 1 | -1, times: number): number {
+  const { step } = limits(f), held = f.type === 'text' ? parse(f) ?? Number(originals.get(f) ?? 0) : Number(f.value), to = (Number.isFinite(held) ? held : 0) + dir * times * step;
+  if (f.getAttribute('step') === 'any') return to;
+  return (dir > 0 ? Math.floor(to / step + 1e-6) : Math.ceil(to / step - 1e-6)) * step;
+}
+
+/** Steps a field and tells its owner; one that is being typed in stays a text box, selected, its pop-up slider following. */
+function stepField(f: HTMLInputElement, dir: 1 | -1, times: number): void {
+  put(f, stepped(f, dir, times), ['input', 'change'], true);
+  if (f.type !== 'text') return;
+  originals.set(f, f.value);
+  f.select();
+  if (popFor === f) paintPop(f);
+}
+
+/** The width of the arrows at a number field's end, as `--cv-num-spin` in dialogs.css. */
+const SPIN_W = 17;
+/** Which arrow of the field is under the pointer: 1 the upper, -1 the lower, 0 neither. */
+function spinAt(f: HTMLInputElement, x: number, y: number): 1 | -1 | 0 {
+  if (f.disabled || f.readOnly || f.closest('.cv-pick-row')) return 0;
+  const r = f.getBoundingClientRect(), k = r.width / Math.max(1, f.offsetWidth), from = getComputedStyle(f).direction === 'rtl' ? x - r.left : r.right - x;
+  if (from < 0 || from > SPIN_W * k || y < r.top || y > r.bottom) return 0;
+  return y < r.top + r.height / 2 ? 1 : -1;
+}
+
 function leave(f: HTMLInputElement, keep: boolean): void {
   if (f.type !== 'text') return;
   const before = originals.get(f) ?? '', v = keep ? parse(f) : null;
@@ -138,7 +164,7 @@ function paintPop(f: HTMLInputElement): void {
 
 function showPop(f: HTMLInputElement): void {
   const { lo, hi } = limits(f);
-  if (lo === null || hi === null || hi <= lo || f.closest('[data-nopop]') || f.parentElement?.querySelector('input[type="range"]')) return;
+  if (lo === null || hi === null || hi <= lo || f.closest('[data-nopop], .cv-angle-ctl') || f.parentElement?.querySelector('input[type="range"]')) return;
   const { box } = popParts(), r = f.getBoundingClientRect(), w = 150;
   popFor = f;
   paintPop(f);
@@ -201,11 +227,7 @@ export function installNumberFields(): void {
       f.value = originals.get(f) ?? f.value;
     } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const { step } = limits(f), now = parse(f) ?? Number(originals.get(f) ?? 0);
-      put(f, (Number.isFinite(now) ? now : 0) + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1), ['input', 'change'], true, true);
-      originals.set(f, f.value);
-      f.select();
-      paintPop(f);
+      stepField(f, e.key === 'ArrowUp' ? 1 : -1, e.shiftKey ? 10 : 1);
     }
   }, true);
   document.addEventListener('keydown', (e) => {
@@ -215,6 +237,40 @@ export function installNumberFields(): void {
     const frame = f.closest<HTMLElement>('.cv-dialog');
     if (frame) frame.focus(); else f.blur();
   });
+
+  // A press on a field's arrows steps it and, held, goes on stepping (Shift ten at a time). The press never focuses the
+  // field, which would turn it into a text box and open its slider; a field already typed in keeps its focus.
+  let press: { f: HTMLInputElement; id: number; dir: 1 | -1; times: number; timer: number } | null = null, over: HTMLInputElement | null = null;
+  const release = (): void => { if (!press) return; window.clearTimeout(press.timer); press.f.removeAttribute('data-spin'); press = null; };
+  const again = (): void => {
+    if (!press) return;
+    if (!press.f.isConnected || press.f.disabled) { release(); return; }
+    stepField(press.f, press.dir, press.times);
+    if (press) press.timer = window.setTimeout(again, 60);
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const f = e.target;
+    if (e.button !== 0 || e.pointerType === 'touch' || !isNum(f)) return;
+    const dir = spinAt(f, e.clientX, e.clientY), at = document.activeElement;
+    if (!dir) return;
+    release();
+    if (at !== f && isNum(at)) at.blur();
+    press = { f, id: e.pointerId, dir, times: e.shiftKey ? 10 : 1, timer: 0 };
+    f.setAttribute('data-spin', dir > 0 ? 'up' : 'down');
+    stepField(f, dir, press.times);
+    if (press) press.timer = window.setTimeout(again, 400);
+  }, true);
+  document.addEventListener('mousedown', (e) => { if (press && e.target === press.f) e.preventDefault(); }, true);
+  for (const t of ['pointerup', 'pointercancel'] as const) document.addEventListener(t, (e) => { if (press?.id === e.pointerId) release(); }, true);
+  window.addEventListener('blur', release);
+  document.addEventListener('pointermove', (e) => {
+    const f = isNum(e.target) ? e.target : null, dir = f ? spinAt(f, e.clientX, e.clientY) : 0;
+    if (over && (over !== f || !dir)) { over.removeAttribute('data-spin-over'); over = null; }
+    if (!f || !dir) return;
+    over = f;
+    const at = dir > 0 ? 'up' : 'down';
+    if (f.getAttribute('data-spin-over') !== at) f.setAttribute('data-spin-over', at);
+  }, true);
 
   // A drag on a field's label or unit moves its value; Shift ten times faster, Alt ten times finer.
   const labelOf = (t: EventTarget | null): { span: HTMLElement; f: HTMLInputElement } | null => {

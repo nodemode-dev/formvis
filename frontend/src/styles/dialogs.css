@@ -205,6 +205,16 @@
 .cv-field.is-off .cv-range-track { pointer-events: none; }
 .cv-range-nums .cv-num { width: 64px; height: var(--ctl-sm, var(--ctl-md)); }
 .cv-field > span.cv-scrub, span.cv-scrubnum { cursor: ew-resize; touch-action: none; user-select: none; }
+input[type="number"]:not([data-plain]), input[data-numtext] { --cv-num-spin: 17px; --cv-num-up: var(--text-muted); --cv-num-down: var(--text-muted); appearance: textfield; padding-inline-end: var(--cv-num-spin) !important; background-image: conic-gradient(from 135deg at 50% 0, var(--cv-num-up) 90deg, transparent 0), conic-gradient(from -45deg at 50% 100%, var(--cv-num-down) 90deg, transparent 0) !important; background-size: 8px 4px !important; background-repeat: no-repeat !important; background-position: right 5px top calc(50% - 4px), right 5px top calc(50% + 4px) !important; }
+input[type="number"]:not([data-plain])::-webkit-inner-spin-button, input[type="number"]:not([data-plain])::-webkit-outer-spin-button { appearance: none; margin: 0; }
+[dir="rtl"] input[type="number"]:not([data-plain]), [dir="rtl"] input[data-numtext] { background-position: left 5px top calc(50% - 4px), left 5px top calc(50% + 4px) !important; }
+input[data-spin-over] { cursor: default; }
+input[data-spin-over="up"] { --cv-num-up: var(--text-primary) !important; }
+input[data-spin-over="down"] { --cv-num-down: var(--text-primary) !important; }
+input[data-spin="up"] { --cv-num-up: var(--accent-color) !important; }
+input[data-spin="down"] { --cv-num-down: var(--accent-color) !important; }
+input[type="number"]:disabled { --cv-num-up: var(--border-light); --cv-num-down: var(--border-light); }
+.cv-pick-row input[type="number"]:not([data-plain]), .cv-pick-row input[data-numtext] { padding-inline-end: 0 !important; background-image: none !important; }
 .cv-numpop { position: fixed; z-index: var(--z-context); height: 22px; padding: 0 var(--space-3); display: flex; align-items: center; border: 1px solid var(--border-color, var(--surface-2)); border-radius: var(--radius); background: var(--bg-secondary); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .cv-numpop[hidden] { display: none; }
 .cv-numpop-track { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--bg-tertiary); touch-action: none; cursor: ew-resize; }
