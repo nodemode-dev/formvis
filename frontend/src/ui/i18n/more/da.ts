@@ -1461,4 +1461,6 @@ export const da: Record<string, string> = {
   'Cancel deletes these copies for good.': 'Annuller sletter disse kopier permanent.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Denne gendannelseskopi kunne ikke åbnes, så den er beholdt. formvis prøver igen ved næste start.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Tekststørrelse skalerer grænsefladens tekst. Grænsefladestørrelse zoomer hele vinduet, fra 50 til 200 %; Vis-menuens kommandoer til at zoome grænsefladen ind og ud ændrer den i trin på 10 %.',
+  'Edges only': 'Kun kanter', 'Whole surface': 'Hele overfladen', 'Ring - Wide': 'Ring, bred',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Hele overfladen sender lyset på hele formen gennem glanskonturen, også på den flade side, sådan som .psd-filer tegnes. Kun kanter er formvis\' egen måde: konturen former højlyset og skyggen langs kanterne.',
 };

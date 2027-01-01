@@ -382,4 +382,6 @@ export const ko: Record<string, string> = {
   'Cancel deletes these copies for good.': '취소를 누르면 이 사본이 영구적으로 삭제됩니다.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': '이 복구 사본을 열 수 없어 그대로 보관했습니다. formvis가 다음에 시작할 때 다시 시도합니다.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': '텍스트 크기는 인터페이스의 글자 크기를 조절합니다. 인터페이스 크기는 창 전체를 50에서 200%까지 확대하거나 축소하며, 보기 메뉴의 인터페이스 확대 및 축소 명령으로 10%씩 바꿀 수 있습니다.',
+  'Edges only': '가장자리만', 'Whole surface': '표면 전체', 'Ring - Wide': '링 - 넓게',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': '표면 전체는 .psd 파일이 그려지는 방식처럼 평평한 면을 포함한 모양 전체의 빛을 광택 윤곽선에 통과시킵니다. 가장자리만은 formvis 고유의 방식으로, 윤곽선이 가장자리를 따라 하이라이트와 그림자의 모양을 만듭니다.',
 };

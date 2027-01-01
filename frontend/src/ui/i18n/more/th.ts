@@ -382,4 +382,6 @@ export const th: Record<string, string> = {
   'Cancel deletes these copies for good.': 'การกด “ยกเลิก” จะลบสำเนาเหล่านี้อย่างถาวร',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'ไม่สามารถเปิดสำเนากู้คืนนี้ได้ จึงเก็บไว้ formvis จะลองอีกครั้งเมื่อเริ่มโปรแกรมครั้งถัดไป',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'ขนาดข้อความปรับขนาดตัวอักษรของอินเทอร์เฟซ ขนาดอินเทอร์เฟซซูมทั้งหน้าต่าง ตั้งแต่ 50 ถึง 200% คำสั่งขยายและย่ออินเทอร์เฟซในเมนูมุมมองจะเปลี่ยนครั้งละ 10%',
+  'Edges only': 'เฉพาะขอบ', 'Whole surface': 'ทั้งพื้นผิว', 'Ring - Wide': 'วงแหวน - กว้าง',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'ทั้งพื้นผิวจะส่งแสงบนรูปทรงทั้งหมดผ่านเส้นโค้งความเงา รวมถึงด้านเรียบ ตามแบบที่ไฟล์ .psd ถูกวาด ส่วนเฉพาะขอบเป็นวิธีของ formvis เอง โดยเส้นโค้งจะกำหนดรูปร่างของไฮไลต์และเงาตามแนวขอบ',
 };

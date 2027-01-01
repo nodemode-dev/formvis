@@ -1461,4 +1461,6 @@ export const el: Record<string, string> = {
   'Cancel deletes these copies for good.': 'Η «Ακύρωση» διαγράφει οριστικά αυτά τα αντίγραφα.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Αυτό το αντίγραφο ανάκτησης δεν ήταν δυνατό να ανοίξει, γι\' αυτό διατηρήθηκε. Το formvis θα δοκιμάσει ξανά στην επόμενη εκκίνηση.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Το μέγεθος κειμένου κλιμακώνει τα κείμενα της διεπαφής. Το μέγεθος διεπαφής μεγεθύνει όλο το παράθυρο, από 50 έως 200%· οι εντολές μεγέθυνσης και σμίκρυνσης της διεπαφής στο μενού Προβολή το αλλάζουν ανά 10%.',
+  'Edges only': 'Μόνο άκρες', 'Whole surface': 'Ολόκληρη η επιφάνεια', 'Ring - Wide': 'Δακτύλιος, φαρδύς',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Το «Ολόκληρη η επιφάνεια» περνά το φως σε όλο το σχήμα μέσα από το περίγραμμα γυαλάδας, και στην επίπεδη όψη του, όπως σχεδιάζονται τα αρχεία .psd. Το «Μόνο άκρες» είναι ο τρόπος του formvis: το περίγραμμα διαμορφώνει τις φωτεινές περιοχές και τη σκιά κατά μήκος των άκρων.',
 };

@@ -395,4 +395,6 @@ export const hi: Record<string, string> = {
   'Cancel deletes these copies for good.': '"रद्द करें" इन प्रतियों को हमेशा के लिए हटा देता है।',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'यह रिकवरी प्रति खोली नहीं जा सकी, इसलिए इसे रखा गया है। formvis अगली बार शुरू होने पर इसे फिर से खोलने की कोशिश करेगा।',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'टेक्स्ट आकार इंटरफ़ेस के टेक्स्ट को छोटा-बड़ा करता है। इंटरफ़ेस आकार पूरी विंडो को 50 से 200% तक ज़ूम करता है; देखें मेनू के इंटरफ़ेस ज़ूम इन और ज़ूम आउट कमांड इसे 10% के चरणों में बदलते हैं।',
+  'Edges only': 'केवल किनारे', 'Whole surface': 'पूरी सतह', 'Ring - Wide': 'छल्ला - चौड़ा',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'पूरी सतह पूरे आकार की रोशनी को, उसके सपाट भाग को भी, चमक कंटूर से गुज़ारती है, जैसे .psd फ़ाइलें बनाई जाती हैं। केवल किनारे formvis का अपना तरीका है: कंटूर किनारों पर हाइलाइट और छाया को आकार देता है।',
 };

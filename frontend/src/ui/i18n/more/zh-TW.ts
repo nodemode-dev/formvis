@@ -382,4 +382,6 @@ export const zhTW: Record<string, string> = {
   'Cancel deletes these copies for good.': '按下「取消」會永久刪除這些副本。',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': '無法開啟此復原副本，因此已將其保留。formvis 會在下次啟動時再試一次。',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': '文字大小縮放介面上的文字。介面大小縮放整個視窗，範圍為 50% 到 200%；檢視選單中的介面放大與縮小命令以 10% 為一步變更它。',
+  'Edges only': '僅邊緣', 'Whole surface': '整個表面', 'Ring - Wide': '環形 - 寬',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': '「整個表面」讓整個形狀（包括平坦的正面）的光線都經過光澤輪廓，與 .psd 檔案的繪製方式相同。「僅邊緣」是 formvis 自己的方式：輪廓沿著邊緣塑造亮部和陰影。',
 };

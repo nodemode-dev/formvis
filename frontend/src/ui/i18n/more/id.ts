@@ -382,4 +382,6 @@ export const id: Record<string, string> = {
   'Cancel deletes these copies for good.': 'Batal menghapus salinan ini secara permanen.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Salinan pemulihan ini tidak dapat dibuka, jadi tetap disimpan. formvis akan mencobanya lagi saat dijalankan berikutnya.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Ukuran teks menskalakan teks antarmuka. Ukuran antarmuka memperbesar seluruh jendela, dari 50 hingga 200%; perintah perbesar dan perkecil antarmuka di menu Tampilan mengubahnya dengan langkah 10%.',
+  'Edges only': 'Hanya tepi', 'Whole surface': 'Seluruh permukaan', 'Ring - Wide': 'Cincin - Lebar',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Seluruh permukaan melewatkan cahaya di seluruh bentuk melalui kontur kilap, termasuk sisi datarnya, seperti berkas .psd digambar. Hanya tepi adalah cara formvis sendiri: kontur membentuk sorotan dan bayangan di sepanjang tepi.',
 };

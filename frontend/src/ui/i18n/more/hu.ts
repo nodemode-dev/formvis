@@ -1461,4 +1461,6 @@ export const hu: Record<string, string> = {
   'Cancel deletes these copies for good.': 'A Mégse gomb véglegesen törli ezeket a másolatokat.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Ezt a helyreállítási másolatot nem sikerült megnyitni, ezért megmaradt. A formvis a következő indításkor újra megpróbálja.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'A szövegméret a felület szövegeit méretezi. A felület mérete az egész ablakot nagyítja 50 és 200% között; a Nézet menü felületnagyító és -kicsinyítő parancsai 10%-os lépésekben módosítják.',
+  'Edges only': 'Csak az élek', 'Whole surface': 'Teljes felület', 'Ring - Wide': 'Gyűrű - széles',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'A Teljes felület az egész alakzat fényét átvezeti a fénykontúron, a sík lapján is, ahogyan a .psd fájlokat rajzolják. A Csak az élek a formvis saját módja: a kontúr az élek mentén formálja a kiemelést és az árnyékot.',
 };

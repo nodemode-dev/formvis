@@ -1461,4 +1461,6 @@ export const cs: Record<string, string> = {
   'Cancel deletes these copies for good.': 'Tlačítko Zrušit tyto kopie nenávratně smaže.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Tuto záchrannou kopii se nepodařilo otevřít, proto byla ponechána. formvis to zkusí znovu při příštím spuštění.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Velikost textu mění velikost textů rozhraní. Velikost rozhraní zvětšuje nebo zmenšuje celé okno, od 50 do 200 %; příkazy pro přiblížení a oddálení rozhraní v nabídce Zobrazení ji mění po krocích 10 %.',
+  'Edges only': 'Jen okraje', 'Whole surface': 'Celý povrch', 'Ring - Wide': 'Prstenec - široký',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Celý povrch vede světlo na celém tvaru přes obrys lesku, i na jeho rovné ploše, tak jak se kreslí soubory .psd. Jen okraje je vlastní způsob formvis: obrys tvaruje zvýraznění a stín podél okrajů.',
 };

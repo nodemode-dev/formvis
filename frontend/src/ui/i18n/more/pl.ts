@@ -1461,4 +1461,6 @@ export const pl: Record<string, string> = {
   'Cancel deletes these copies for good.': 'Przycisk Anuluj trwale usuwa te kopie.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Nie udało się otworzyć tej kopii odzyskiwania, więc została zachowana. formvis spróbuje ponownie przy następnym uruchomieniu.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Rozmiar tekstu skaluje teksty interfejsu. Rozmiar interfejsu powiększa całe okno, od 50 do 200%; polecenia powiększania i pomniejszania interfejsu w menu Widok zmieniają go co 10%.',
+  'Edges only': 'Tylko krawędzie', 'Whole surface': 'Cała powierzchnia', 'Ring - Wide': 'Pierścień - szeroki',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Cała powierzchnia przepuszcza światło na całym kształcie przez kontur połysku, także na jego płaskiej części, tak jak rysowane są pliki .psd. Tylko krawędzie to własny sposób formvis: kontur kształtuje podświetlenie i cień wzdłuż krawędzi.',
 };
