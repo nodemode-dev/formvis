@@ -4,6 +4,7 @@ import { patternById } from './patterns';
 import { midCurve } from './gradients';
 import { applyContour, contourCurve, contourLut, withGlobalLight, type ContourId } from './style-extras';
 import { canvasBlend, compositeOp, instances, type BlendMode, type Doc, type ID, type Layer, type Sampling, type Transform, effectsActive, type LayerEffects, type RGB, type Rect, type BlendIf, blendIfActive, type BevelContour, type BevelTexture, type Pt } from './types';
+import { surfaceHeight, surfaceReach, surfaceRegion, surfaceRise, surfaceSplit } from './bevel-light';
 import { distanceSquared } from './matting';
 import { createSurface, ctxOf, rasterOf, sizeSurface, type Ctx2D, type Raster, type Surface } from './surface';
 import { translation, IDENTITY, applyMat, invert, matScale, mul, placement, scaling, setMat, boundsOf, integral, intersectRect, sameTransform, type Mat } from './geometry';
@@ -813,7 +814,8 @@ export class Renderer {
    *  softened by three box blurs approximating a Gaussian of half the size is the height map (Smooth; the chisels slope
    *  evenly by distance), then its Contour and Texture; each pixel's normal comes from its
    *  slopes, steepened by depth, and its lighting from the angle and altitude, flat ground scoring zero. Highlight and
-   *  shadow are kept inside, outside or on both sides of the edge by style, then softened. */
+   *  shadow are kept inside, outside or on both sides of the edge by style, then softened. With Whole Surface lighting
+   *  (bevel-light.ts) the slope ends exactly at the size and the light itself takes the gloss contour, flat face too. */
   /** An effect's rendered coverage passed through its contour, in place; Linear leaves the surface as it is. The
    *  shadows and glows here come from canvas shadows, whose coverage at the silhouette's edge is about a half, while a
    *  contour's input runs from full at the edge to nothing at the effect's reach, so coverage is doubled (capped at
@@ -910,27 +912,32 @@ export class Renderer {
   private bevelMaps(A: Float32Array, w: number, h: number, bv: LayerEffects['bevel'], scale: number, origin: Pt): [ImageData, ImageData] {
     const n = w * h;
     const blur = (src: Float32Array, r: number): Float32Array => blur1(src, w, h, r);
-    const size = Math.max(0.5, bv.size * scale), H = bv.technique ? chiselHeight(A, w, h, bv, size) : blur(A, Math.max(1, Math.round(size / 2)));
+    const size = Math.max(0.5, bv.size * scale), whole = bv.lighting === 'surface', reach = surfaceReach(bv.style, size), soft = Math.round(bv.soften * scale);
+    const H = bv.technique ? chiselHeight(A, w, h, bv, size) : whole ? surfaceHeight(A, w, h, reach, (r) => blur(A, r)) : blur(A, Math.max(1, Math.round(size / 2)));
     if (bv.technique === 'chiselSoft') H.set(blur(H, Math.max(1, Math.round(size / 8))));
     if (bv.contour?.enabled) contourHeight(H, bv.contour, bv.technique ? null : bv.style === 'inner' || bv.style === 'stroke' ? 'inner' : bv.style === 'outer' ? 'outer' : null);
     if (bv.texture?.enabled) textureHeight(H, w, h, bv.texture, size, scale, origin);
     const th = (bv.angle * Math.PI) / 180, ph = (Math.max(0, Math.min(90, bv.altitude)) * Math.PI) / 180;
-    const lx = Math.cos(ph) * Math.cos(th), ly = -Math.cos(ph) * Math.sin(th), lz = Math.sin(ph), steep = (bv.depth / 100) * size * 2;
+    const lx = Math.cos(ph) * Math.cos(th), ly = -Math.cos(ph) * Math.sin(th), lz = Math.sin(ph), steep = whole ? surfaceRise(bv, size) : (bv.depth / 100) * size * 2;
+    const cover = whole ? surfaceRegion(A, w, h, bv.style, reach) : null, split = whole ? surfaceSplit(bv.gloss, lz) : null;
     let hiMap: Float32Array = new Float32Array(n), shMap: Float32Array = new Float32Array(n);
     for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
         const p = j * w + i, inside = A[p];
-        const region = bv.style === 'inner' || bv.style === 'stroke' ? inside : bv.style === 'outer' ? 1 - inside : 1;
+        const region = cover ? (soft > 0 ? 1 : cover[p]) : bv.style === 'inner' || bv.style === 'stroke' ? inside : bv.style === 'outer' ? 1 - inside : 1;
         if (region <= 0) continue;
         let gx = (H[j * w + Math.min(w - 1, i + 1)] - H[j * w + Math.max(0, i - 1)]) / 2, gy = (H[Math.min(h - 1, j + 1) * w + i] - H[Math.max(0, j - 1) * w + i]) / 2;
         if (bv.down !== (bv.style === 'pillow' && inside < 0.5)) { gx = -gx; gy = -gy; }
         const nx = -gx * steep, ny = -gy * steep, len = Math.hypot(nx, ny, 1), shade = (nx * lx + ny * ly + lz) / len;
-        if (shade > lz) hiMap[p] = region * Math.min(1, (shade - lz) / Math.max(1e-6, 1 - lz));
+        if (split) { const s = split(shade); if (s > 0) hiMap[p] = region * s; else shMap[p] = -region * s; }
+        else if (shade > lz) hiMap[p] = region * Math.min(1, (shade - lz) / Math.max(1e-6, 1 - lz));
         else if (shade < lz) shMap[p] = region * Math.min(1, (lz - shade) / Math.max(1e-6, lz));
       }
     }
-    const soft = Math.round(bv.soften * scale);
-    if (soft > 0) { hiMap = blur(hiMap, soft); shMap = blur(shMap, soft); }
+    if (soft > 0) {
+      hiMap = blur(hiMap, soft); shMap = blur(shMap, soft);
+      if (cover) for (let i = 0; i < n; i++) { hiMap[i] *= cover[i]; shMap[i] *= cover[i]; }
+    }
     const paint = (m: Float32Array, col: { r: number; g: number; b: number }): ImageData => {
       const img = new ImageData(w, h), d = img.data;
       for (let i = 0; i < n; i++) { const o = i * 4; d[o] = col.r; d[o + 1] = col.g; d[o + 2] = col.b; d[o + 3] = Math.round(Math.min(1, m[i]) * 255); }
@@ -1157,8 +1164,7 @@ export class Renderer {
           for (let i = 0; i < n; i++) A[i] = Math.max(0, outer[i] - inner[i]) / 255;
         }
         const [hi, sh] = this.bevelMaps(A, bw, bh, bv, scale, bv.texture?.link === false ? { x: docOrigin.x - bx, y: docOrigin.y - by } : { x: bounds.x - bx, y: bounds.y - by });
-        applyContour(hi.data, bv.gloss);
-        applyContour(sh.data, bv.gloss);
+        if (bv.lighting !== 'surface') { applyContour(hi.data, bv.gloss); applyContour(sh.data, bv.gloss); }
         if (bv.antiAlias) { this.smoothAlpha(hi.data, bw, bh); this.smoothAlpha(sh.data, bw, bh); }
         const named = { inner: 'Inner Bevel', outer: 'Outer Bevel', emboss: 'Emboss', pillow: 'Pillow Emboss', stroke: 'Stroke Emboss' }[bv.style];
         if (bv.highlightOpacity > 0) { const s = this.slot(9, bw, bh); s.c.putImageData(hi, 0, 0); lay(s.s, bv.highlightOpacity * opacity, compositeOp(bv.highlightBlend), `${named} Highlights`, bv.style === 'inner'); }

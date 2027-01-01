@@ -314,8 +314,9 @@ export function overlayStopsFrom(raw: unknown): GradientOverlayStop[] | undefine
 /** Bevel and Emboss: the silhouette, softened over `size`, taken as a height map and lit from `angle` (as Drop Shadow's)
  *  at `altitude` degrees; slopes facing the light take the highlight, those facing away the shadow. Inner shades inside
  *  the edge, outer outside it, emboss both, pillow both with the outside pressed in, stroke the layer's stroke; `down`
- *  swaps light and dark; a chisel `technique` slopes evenly from the edge. */
-export interface BevelEffect { enabled: boolean; style: 'inner' | 'outer' | 'emboss' | 'pillow' | 'stroke'; depth: number; down: boolean; size: number; soften: number; angle: number; altitude: number; highlight: RGB; highlightOpacity: number; highlightBlend: BlendMode; shadow: RGB; shadowOpacity: number; shadowBlend: BlendMode; gloss?: ContourId; useGlobal?: boolean; technique?: 'chiselHard' | 'chiselSoft'; contour?: BevelContour; texture?: BevelTexture; antiAlias?: boolean }
+ *  swaps light and dark; a chisel `technique` slopes evenly from the edge. `lighting` `surface` puts the whole shape's
+ *  light through the gloss contour, as .psd files are drawn; left out, formvis lights the edges only (bevel-light.ts). */
+export interface BevelEffect { enabled: boolean; style: 'inner' | 'outer' | 'emboss' | 'pillow' | 'stroke'; depth: number; down: boolean; size: number; soften: number; angle: number; altitude: number; highlight: RGB; highlightOpacity: number; highlightBlend: BlendMode; shadow: RGB; shadowOpacity: number; shadowBlend: BlendMode; gloss?: ContourId; useGlobal?: boolean; technique?: 'chiselHard' | 'chiselSoft'; lighting?: 'surface'; contour?: BevelContour; texture?: BevelTexture; antiAlias?: boolean }
 /** Bevel & Emboss's Contour (1.65.2): the height through `id` over `range` (0.01 to 1). */
 export interface BevelContour { enabled: boolean; id: ContourId; range: number }
 /** Bevel & Emboss's Texture (1.65.2): a pattern's brightness added to the height, tiled from the layer's corner. */
@@ -399,6 +400,7 @@ export function effectsFromData(raw: unknown, keepOff = false): LayerEffects | n
   const gloss = contour(bv.gloss);
   if (gloss) fx.bevel.gloss = gloss;
   if (bv.technique === 'chiselHard' || bv.technique === 'chiselSoft') fx.bevel.technique = bv.technique;
+  if (bv.lighting === 'surface') fx.bevel.lighting = 'surface';
   const bc = bv.contour && typeof bv.contour === 'object' ? (bv.contour as Record<string, unknown>) : null, bt = bv.texture && typeof bv.texture === 'object' ? (bv.texture as Record<string, unknown>) : null;
   if (bc) fx.bevel.contour = { enabled: bc.enabled === true, id: isContour(bc.id) ? bc.id : 'linear', range: num(bc.range, 0.5, 0.01, 1) };
   if (bt) fx.bevel.texture = { enabled: bt.enabled === true, pattern: typeof bt.pattern === 'string' && bt.pattern ? bt.pattern.slice(0, 120) : 'builtin:checker', scale: num(bt.scale, 1, 0.01, 10), depth: num(bt.depth, 1, -10, 10), invert: bt.invert === true, ...(bt.link === false ? { link: false } : {}) };

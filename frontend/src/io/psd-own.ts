@@ -85,6 +85,10 @@ export function readLayerBlocks(buf: ArrayBuffer, psd: Psd, key: string): Map<Ps
   return out;
 }
 
+/** `fvBV`: marks a layer whose bevel has formvis's own Edges Only lighting. The format's bevel is lit over the whole
+ *  surface, so one without the mark opens that way. */
+export const BEVEL_LIGHT_KEY = 'fvBV';
+
 /** `fvCA`: a layer's appearance in each layer comp (opacity, blend, fill, layer style and whether the style shows), as
  *  JSON keyed by the comp's number in the file's list. The format's own comp record holds visibility and position only. */
 export const COMP_APPEARANCE_KEY = 'fvCA';

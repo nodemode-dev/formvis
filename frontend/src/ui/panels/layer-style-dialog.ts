@@ -303,6 +303,12 @@ export class LayerStyleDialog extends Dialog {
     check('Bevel & Emboss', () => fx().bevel.enabled, (v) => { fx().bevel.enabled = v; });
     choice('Style', [['inner', 'Inner Bevel'], ['outer', 'Outer Bevel'], ['emboss', 'Emboss'], ['pillow', 'Pillow Emboss'], ['stroke', 'Stroke Emboss']], () => fx().bevel.style, (v) => { fx().bevel.style = v === 'outer' || v === 'emboss' || v === 'pillow' || v === 'stroke' ? v : 'inner'; });
     choice('Technique', [['smooth', 'Smooth'], ['chiselHard', 'Chisel Hard'], ['chiselSoft', 'Chisel Soft']], () => fx().bevel.technique ?? 'smooth', (v) => { if (v === 'chiselHard' || v === 'chiselSoft') fx().bevel.technique = v; else delete fx().bevel.technique; });
+    choice('Lighting', [['edges', 'Edges only'], ['surface', 'Whole surface']], () => fx().bevel.lighting ?? 'edges', (v) => {
+      const b = fx().bevel, whole = v === 'surface';
+      if (whole) b.lighting = 'surface'; else delete b.lighting;
+      if (b.gloss === (whole ? 'ring' : 'ringWide')) b.gloss = whole ? 'ringWide' : 'ring';
+      for (const s of this.syncs) s();
+    });
     slider('Depth (%)', 1, 1000, () => fx().bevel.depth, (v) => { fx().bevel.depth = v; });
     check('Direction down', () => fx().bevel.down, (v) => { fx().bevel.down = v; });
     slider('Size (px)', 0, 250, () => fx().bevel.size, (v) => { fx().bevel.size = v; });
@@ -318,6 +324,10 @@ export class LayerStyleDialog extends Dialog {
     choice('Shadow mode', blends, () => fx().bevel.shadowBlend, (v) => { fx().bevel.shadowBlend = v as BlendMode; });
     colour('Shadow', () => fx().bevel.shadow, (c) => { fx().bevel.shadow = c; });
     slider('Shadow opacity (%)', 0, 100, () => Math.round(fx().bevel.shadowOpacity * 100), (v) => { fx().bevel.shadowOpacity = v / 100; });
+    const lit = el('<p class="cv-dialog-note"></p>'), sayLit = (): void => setText(lit, t('Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.'));
+    sayLit();
+    onLanguage(sayLit);
+    this.body.appendChild(lit);
     const bc = (): BevelContour => (fx().bevel.contour ??= { enabled: false, id: 'linear', range: 0.5 }), bt = (): BevelTexture => (fx().bevel.texture ??= { enabled: false, pattern: 'builtin:checker', scale: 1, depth: 1, invert: false });
     page('bevelContour');
     check('Contour', () => !!fx().bevel.contour?.enabled, (v) => { bc().enabled = v; });

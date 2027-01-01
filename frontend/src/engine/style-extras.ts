@@ -5,7 +5,7 @@ import type { LayerEffects } from './types';
  *  alone, Cone makes a ring, Ring Double two rings, and so on. Global Light is the document's one light: effects
  *  marked Use Global Light take its angle (and Bevel its altitude) instead of their own, so they all move together. */
 
-export type ContourId = 'linear' | 'cone' | 'coneInverted' | 'gaussian' | 'halfRound' | 'ring' | 'ringDouble' | 'rollingSlope' | 'roundedSteps' | 'sawtooth' | 'coveDeep' | 'coveShallow' | 'sawtooth2' | `custom:${string}`;
+export type ContourId = 'linear' | 'cone' | 'coneInverted' | 'gaussian' | 'halfRound' | 'ring' | 'ringWide' | 'ringDouble' | 'rollingSlope' | 'roundedSteps' | 'sawtooth' | 'coveDeep' | 'coveShallow' | 'sawtooth2' | `custom:${string}`;
 
 /** A custom contour is its points in the id, `custom:x,y;x,y;...` with x and y from 0 to 1, so it is saved with the style. */
 export type ContourPoint = { x: number; y: number };
@@ -64,6 +64,7 @@ export const CONTOURS: ReadonlyArray<{ id: ContourId; label: string; f: (t: numb
   { id: 'gaussian', label: 'Gaussian', f: smooth },
   { id: 'halfRound', label: 'Half Round', f: (t) => Math.sqrt(Math.max(0, 1 - (1 - t) * (1 - t))) },
   { id: 'ring', label: 'Ring', f: (t) => Math.sin(Math.PI * t) ** 2 },
+  { id: 'ringWide', label: 'Ring - Wide', f: (t) => Math.sin(Math.PI * t) },
   { id: 'ringDouble', label: 'Ring - Double', f: (t) => Math.sin(2 * Math.PI * t) ** 2 },
   { id: 'rollingSlope', label: 'Rolling Slope - Descending', f: (t) => Math.min(1, Math.max(0, t + 0.12 * Math.sin(2 * Math.PI * t))) },
   { id: 'roundedSteps', label: 'Rounded Steps', f: (t) => Math.min(1, (Math.floor(t * 4) + smooth(frac(t * 4))) / 4) },
