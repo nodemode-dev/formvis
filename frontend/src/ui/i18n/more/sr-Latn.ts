@@ -1461,4 +1461,6 @@ export const srLatn: Record<string, string> = {
   'Cancel deletes these copies for good.': 'Dugme Otkaži trajno briše ove kopije.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Ova kopija za oporavak nije mogla da se otvori, pa je zadržana. formvis će pokušati ponovo pri sledećem pokretanju.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Veličina teksta menja veličinu tekstova interfejsa. Veličina interfejsa zumira ceo prozor, od 50 do 200%; komande za uvećanje i umanjenje interfejsa u meniju Prikaz menjaju je u koracima od 10%.',
+  'Edges only': 'Samo ivice', 'Whole surface': 'Cela površina', 'Ring - Wide': 'Prsten, široki',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Cela površina propušta svetlo na celom obliku kroz konturu sjaja, i na njegovom ravnom delu, onako kako se crtaju .psd datoteke. Samo ivice je sopstveni način formvisa: kontura oblikuje svetle tonove i senku duž ivica.',
 };

@@ -381,4 +381,6 @@ export const ja: Record<string, string> = {
   'Cancel deletes these copies for good.': '「キャンセル」を押すと、これらのコピーは完全に削除されます。',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'この復元用コピーは開けなかったため、残してあります。formvis は次回の起動時にもう一度試します。',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'テキストサイズはインターフェイスの文字の大きさを変えます。インターフェイスのサイズはウィンドウ全体を 50 から 200% まで拡大縮小し、表示メニューのインターフェイスの拡大と縮小のコマンドで 10% ずつ変更できます。',
+  'Edges only': 'エッジのみ', 'Whole surface': '面全体', 'Ring - Wide': 'リング - ワイド',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': '「面全体」は、.psd ファイルの描画と同じように、平らな面も含めた形全体の光を光沢輪郭に通します。「エッジのみ」は formvis 独自の方法で、輪郭がエッジに沿ったハイライトとシャドウの形を決めます。',
 };

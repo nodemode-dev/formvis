@@ -1461,4 +1461,6 @@ export const de: Record<string, string> = {
   'Cancel deletes these copies for good.': '„Abbrechen“ löscht diese Kopien endgültig.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Diese Wiederherstellungskopie konnte nicht geöffnet werden und wurde deshalb behalten. formvis versucht es beim nächsten Start erneut.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Die Textgröße skaliert die Texte der Oberfläche. Die Oberflächengröße zoomt das ganze Fenster, von 50 bis 200 %; Ansicht > Oberfläche vergrößern und verkleinern ändern sie in Schritten von 10 %.',
+  'Edges only': 'Nur Kanten', 'Whole surface': 'Ganze Fläche', 'Ring - Wide': 'Ring, breit',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Ganze Fläche führt das Licht auf der gesamten Form durch die Glanzkontur, auch auf ihrer flachen Seite, so wie .psd-Dateien gezeichnet werden. Nur Kanten ist die eigene Art von formvis: Die Kontur formt Lichter und Schatten entlang der Kanten.',
 };

@@ -1461,4 +1461,6 @@ export const ru: Record<string, string> = {
   'Cancel deletes these copies for good.': 'Кнопка «Отмена» удаляет эти копии безвозвратно.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Не удалось открыть эту копию для восстановления, поэтому она сохранена. formvis попробует ещё раз при следующем запуске.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Размер текста меняет размер надписей интерфейса. Размер интерфейса масштабирует всё окно, от 50 до 200%; команды увеличения и уменьшения интерфейса в меню Просмотр меняют его шагами по 10%.',
+  'Edges only': 'Только края', 'Whole surface': 'Вся поверхность', 'Ring - Wide': 'Кольцо - широкое',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': '«Вся поверхность» пропускает свет на всей фигуре через контур глянца, включая плоскую часть, как рисуются файлы .psd. «Только края» - собственный способ formvis: контур формирует подсветку и тень вдоль краёв.',
 };

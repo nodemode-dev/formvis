@@ -1461,4 +1461,6 @@ export const nl: Record<string, string> = {
   'Cancel deletes these copies for good.': 'Annuleren verwijdert deze kopieën definitief.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Deze herstelkopie kon niet worden geopend en is daarom bewaard. formvis probeert het bij de volgende start opnieuw.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Tekstgrootte schaalt de teksten van de interface. Interfacegrootte zoomt het hele venster, van 50 tot 200%; de opdrachten voor in- en uitzoomen van de interface in het menu Weergave veranderen haar in stappen van 10%.',
+  'Edges only': 'Alleen randen', 'Whole surface': 'Hele oppervlak', 'Ring - Wide': 'Ring, breed',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Hele oppervlak voert het licht op de hele vorm door de glanscontour, ook op het vlakke deel, zoals .psd-bestanden worden getekend. Alleen randen is de eigen manier van formvis: de contour vormt de hoge lichten en de schaduw langs de randen.',
 };

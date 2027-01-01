@@ -381,4 +381,6 @@ export const vi: Record<string, string> = {
   'Cancel deletes these copies for good.': 'Nút Hủy sẽ xóa vĩnh viễn các bản sao này.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Không thể mở bản sao khôi phục này nên nó đã được giữ lại. formvis sẽ thử lại vào lần khởi động tiếp theo.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Cỡ chữ thay đổi kích thước chữ của giao diện. Kích thước giao diện phóng to cả cửa sổ, từ 50 đến 200%; các lệnh phóng to và thu nhỏ giao diện trong menu Xem thay đổi nó theo từng bước 10%.',
+  'Edges only': 'Chỉ các cạnh', 'Whole surface': 'Toàn bộ bề mặt', 'Ring - Wide': 'Vòng - Rộng',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Toàn bộ bề mặt đưa ánh sáng trên cả hình qua đường viền độ bóng, kể cả mặt phẳng, như cách vẽ tệp .psd. Chỉ các cạnh là cách riêng của formvis: đường viền tạo dáng vùng sáng và bóng dọc theo các cạnh.',
 };

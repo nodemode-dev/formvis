@@ -16,7 +16,7 @@ import { addExtraChannels, readExtraChannels, readIccProfile } from './psd-chann
 import { readPsdChannelMode, readPsdIndexedRaw, writeMultichannelPsd } from './psd-modes';
 import { readChannelRestrictions } from './psd-blend';
 import { conformLevels, edgeContourKeys, patternFillItems, readBevelDetails, readPatternFills, type BevelDetail, type PatternFillRaw } from './psd-raw';
-import { ADJUSTMENT_KEY, COMP_APPEARANCE_KEY, SMART_STACK_KEY, addLayerBlocks, adjustmentFromBlock, filterEffectMask, filterMaskPlane, measureScaleBytes, measureScaleFrom, readLayerBlocks, type OwnBlock } from './psd-own';
+import { ADJUSTMENT_KEY, BEVEL_LIGHT_KEY, COMP_APPEARANCE_KEY, SMART_STACK_KEY, addLayerBlocks, adjustmentFromBlock, filterEffectMask, filterMaskPlane, measureScaleBytes, measureScaleFrom, readLayerBlocks, type OwnBlock } from './psd-own';
 import { vectorCoverage } from '../engine/vector-mask';
 import { fromBase64, toBase64 } from './icc-read';
 import { rasteriseSvg, svgSize } from './images';
@@ -419,6 +419,7 @@ function fromPsdEffects(info: LayerEffectsInfo, patterns: PatternInfo[] | undefi
     fx.bevel = { enabled: on(bv), style, depth: Math.max(1, Math.min(1000, Math.round((bv.strength ?? 1) * 100))), down: bv.direction === 'down', size: px(bv.size, 5), soften: px(bv.soften, 0), angle: bv.angle ?? 120, altitude: bv.altitude ?? 30,
       highlight: col(bv.highlightColor, fx.bevel.highlight), highlightOpacity: op(bv.highlightOpacity, 0.75), highlightBlend: bm(bv.highlightBlendMode, 'screen'), shadow: col(bv.shadowColor, fx.bevel.shadow), shadowOpacity: op(bv.shadowOpacity, 0.75), shadowBlend: bm(bv.shadowBlendMode, 'multiply') };
     if (bv.useGlobalLight) fx.bevel.useGlobal = true;
+    fx.bevel.lighting = 'surface';
     if (bv.technique === 'chisel hard' || bv.technique === 'chisel soft') fx.bevel.technique = bv.technique === 'chisel hard' ? 'chiselHard' : 'chiselSoft';
     if (detail) {
       const gloss = fromPsdContour(detail.gloss), edge = fromPsdContour(detail.edge);
@@ -813,7 +814,7 @@ export async function readPsdFile(file: File, siblings: readonly File[] = []): P
     if (!links.has(g)) links.set(g, uid());
     return { link: links.get(g) as ID };
   };
-  const closedGroups: ID[] = [], restrictions = readChannelRestrictions(buffer, psd), bevels = readBevelDetails(buffer, psd), patternFills = readPatternFills(buffer, psd), ownStacks = readLayerBlocks(buffer, psd, SMART_STACK_KEY), ownAdjusts = readLayerBlocks(buffer, psd, ADJUSTMENT_KEY), ownCompLooks = readLayerBlocks(buffer, psd, COMP_APPEARANCE_KEY);
+  const closedGroups: ID[] = [], restrictions = readChannelRestrictions(buffer, psd), bevels = readBevelDetails(buffer, psd), patternFills = readPatternFills(buffer, psd), ownStacks = readLayerBlocks(buffer, psd, SMART_STACK_KEY), ownAdjusts = readLayerBlocks(buffer, psd, ADJUSTMENT_KEY), edgeLit = readLayerBlocks(buffer, psd, BEVEL_LIGHT_KEY), ownCompLooks = readLayerBlocks(buffer, psd, COMP_APPEARANCE_KEY);
   const maskOf =(mk: PsdLayer['mask']): Layer['mask'] | null => {
     if (!mk?.canvas || !mk.canvas.width || !mk.canvas.height) return null;
     // PSD masks are grey; formvis's are white with the level in alpha.
@@ -868,7 +869,7 @@ export async function readPsdFile(file: File, siblings: readonly File[] = []): P
         const gmask = maskOf(pl.mask), gvec = vectorMaskOf(pl);
         if (gmask) group.mask = gmask;
         if (gvec) group.vectorMask = gvec;
-        if (pl.effects) { const gfx = fromPsdEffects(pl.effects, psd.patterns, name, notes, false, bevels.get(pl)); if (gfx) group.effects = gfx; }
+        if (pl.effects) { const gfx = fromPsdEffects(pl.effects, psd.patterns, name, notes, false, bevels.get(pl)); if (gfx) group.effects = gfx; if (gfx && edgeLit.has(pl)) delete gfx.bevel.lighting; }
         if (pl.opened === false) closedGroups.push(group.id);
         walk(pl.children, group.id);
         psdIds.set(pl, group.id);
@@ -1037,7 +1038,7 @@ export async function readPsdFile(file: File, siblings: readonly File[] = []): P
           else if (frame.kind === 'path') kept.push(`"${name}" keeps its type on a path.`);
         }
       }
-      if (pl.effects) { const fx = fromPsdEffects(pl.effects, psd.patterns, name, notes, false, bevels.get(pl)); if (fx) layer.effects = fx; }
+      if (pl.effects) { const fx = fromPsdEffects(pl.effects, psd.patterns, name, notes, false, bevels.get(pl)); if (fx) layer.effects = fx; if (fx && edgeLit.has(pl)) delete fx.bevel.lighting; }
       // Blend Interior Effects as Group and Layer Mask Hides Effects belong to the layer style; they are kept when it has one.
       if (pl.blendInteriorElements) { layer.blendInterior = true; if (layer.effects) layer.effects.blendInterior = true; }
       if (pl.layerMaskAsGlobalMask === false) { layer.layerMaskHides = false; if (layer.effects) layer.effects.layerMaskHides = false; }
@@ -1175,7 +1176,7 @@ export async function writePsdFile(doc: Doc, composite: Surface, psb = false, pa
   const multi = writeMultichannelPsd(doc, psb);
   if (multi) return multi;
   const { writePsd } = await import('ag-psd');
-  const notes: string[] = [], linked: LinkedFile[] = [], sources = new Map<ID, { data: Uint8Array; name: string; type: string }>(), psdPatterns: PatternInfo[] = [], own = new Map<PsdLayer, OwnBlock>(), edgeKeys = new Set<PsdLayer>(), patternRaw = new Map<PsdLayer, PatternFillRaw>();
+  const notes: string[] = [], linked: LinkedFile[] = [], sources = new Map<ID, { data: Uint8Array; name: string; type: string }>(), psdPatterns: PatternInfo[] = [], own = new Map<PsdLayer, OwnBlock>(), edgeLit = new Map<PsdLayer, OwnBlock>(), edgeKeys = new Set<PsdLayer>(), patternRaw = new Map<PsdLayer, PatternFillRaw>();
   for (const l of doc.layers) if (l.smart) sources.set(l.id, await embedOf(l, notes));
   const engineItems: Array<{ text: NonNullable<PsdLayer['text']>; frame: FrameWrite }> = [];
   let shapedText = false;
@@ -1206,6 +1207,7 @@ export async function writePsdFile(doc: Doc, composite: Surface, psb = false, pa
     const tag: Pick<PsdLayer, 'layerColor'> = l.label ? { layerColor: l.label } : {};
     if (l.isGroup) {
       const out: PsdLayer = { name: l.name, hidden: !l.visible, opacity: l.opacity, blendMode: groupIsolated(l) ? TO_PSD[l.blend] ?? 'normal' : 'pass through', opened: !(doc.collapsed ?? []).includes(l.id), children: build(l.id), ...(effectsPresent(l.effects) ? (() => { const e = toPsdEffects(l.effects as LayerEffects, psdPatterns); return e ? { effects: e } : {}; })() : {}), ...tag, ...toPsdArtboard(l) };
+      if (out.effects?.bevel && l.effects?.bevel.lighting !== 'surface') edgeLit.set(out, { key: BEVEL_LIGHT_KEY, json: { lighting: 'edges' } });
       maskOnto(l, out);
       const gv = l.vectorMask;
       if (gv?.path.subpaths.some((sp) => sp.anchors.length)) out.vectorMask = { paths: psdOutlines(gv.path.subpaths, 0, 0), ...(gv.inverted ? { invert: true } : {}), ...(gv.linked ? {} : { notLink: true }), ...(gv.enabled ? {} : { disable: true }) };
@@ -1246,6 +1248,7 @@ export async function writePsdFile(doc: Doc, composite: Surface, psb = false, pa
     if (l.blendChannels?.some((on) => !on)) out.channelBlendingRestrictions = l.blendChannels.flatMap((on, i) => (on ? [] : [i]));
     const bv = l.effects?.bevel;
     if (bv?.enabled) {
+      if (bv.lighting !== 'surface') edgeLit.set(out, { key: BEVEL_LIGHT_KEY, json: { lighting: 'edges' } });
       const edgeCurved = bv.contour?.enabled === true && bv.contour.id !== 'linear', edgeInGloss = edgeCurved && !toPsdContour(bv.gloss);
       if (edgeInGloss) edgeKeys.add(out);
       const left = [...(edgeCurved && !edgeInGloss ? ['edge Contour curve while the gloss Contour is curved too'] : []), ...(bv.texture?.enabled && (bv.texture.invert || bv.texture.depth !== 1) ? ['Texture depth and invert'] : [])];
@@ -1412,5 +1415,5 @@ export async function writePsdFile(doc: Doc, composite: Surface, psb = false, pa
   const exif = metaWritable(doc.meta) ? exifBlockOf(doc.meta) : null;
   const withExif = (bytes: ArrayBuffer): ArrayBuffer => (exif && exif.length <= 64000 ? addResourceBytes(bytes, resourceBlock(1058, '', exif)) : bytes);   // image resource 1058, the Exif block
   const scale = doc.measureScale, withScale = (bytes: ArrayBuffer): ArrayBuffer => (scale && scale.pixels > 0 && scale.length > 0 && Number.isFinite(scale.pixels) && Number.isFinite(scale.length) ? addResourceBytes(bytes, resourceBlock(1074, '', measureScaleBytes(scale))) : bytes);   // image resource 1074
-  return { bytes: withScale(withExif(addExtraChannels(addIccResource(addPathResources(addLayerBlocks(addLayerBlocks(patternFillItems(edgeContourKeys(conformLevels(writePsd(psd, { generateThumbnail: maximize, psb })), psd, edgeKeys), psd, patternRaw), psd.children ?? [], own), psd.children ?? [], compLooks), paths, doc.width, doc.height), icc), alphas))), notes };
+  return { bytes: withScale(withExif(addExtraChannels(addIccResource(addPathResources(addLayerBlocks(addLayerBlocks(addLayerBlocks(patternFillItems(edgeContourKeys(conformLevels(writePsd(psd, { generateThumbnail: maximize, psb })), psd, edgeKeys), psd, patternRaw), psd.children ?? [], own), psd.children ?? [], compLooks), psd.children ?? [], edgeLit), paths, doc.width, doc.height), icc), alphas))), notes };
 }

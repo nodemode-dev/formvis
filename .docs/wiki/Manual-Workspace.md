@@ -50,6 +50,7 @@ A second view or a floating frame pans, zooms and rotates but does not take tool
 - View > Proof Setup and Proof Colors simulate a printer; see [[Manual-Color-and-Modes]].
 - View > Screen Mode: standard, with the menu bar, or Full Screen Mode. View > Pasteboard picks the color around the picture.
 - Scrolling and zooming keep the picture in view: while it fits it stays centered until you drag it, and zoomed in its edges stop just inside the window. Preferences > Interface > Keep View on Canvas turns this off.
+- Click the arrows at the end of a number field to step its value, or hold one to go on stepping; Shift steps ten at a time. The arrow keys do the same while you type in it.
 
 ## The task bar
 

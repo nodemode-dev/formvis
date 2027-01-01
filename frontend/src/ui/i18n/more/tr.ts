@@ -1461,4 +1461,6 @@ export const tr: Record<string, string> = {
   'Cancel deletes these copies for good.': 'İptal, bu kopyaları kalıcı olarak siler.',
   'This recovery copy could not be opened, so it was kept. formvis tries it again at the next start.': 'Bu kurtarma kopyası açılamadığı için saklandı. formvis bir sonraki başlangıçta yeniden deneyecek.',
   'Text size scales the interface\'s text. Interface size zooms the whole window, from 50 to 200%; View > Interface Zoom In and Out change it in steps of 10%.': 'Metin boyutu arayüzün yazılarını ölçekler. Arayüz boyutu tüm pencereyi %50 ile %200 arasında yakınlaştırır; Görünüm menüsündeki arayüzü yakınlaştırma ve uzaklaştırma komutları onu %10\'luk adımlarla değiştirir.',
+  'Edges only': 'Yalnızca kenarlar', 'Whole surface': 'Tüm yüzey', 'Ring - Wide': 'Halka - Geniş',
+  'Whole surface puts the light on the entire shape through the gloss contour, its flat face too, as .psd files are drawn. Edges only is formvis\'s own way: the contour shapes the highlight and the shadow along the edges.': 'Tüm yüzey, .psd dosyalarının çizildiği gibi, düz yüzü de dahil olmak üzere bütün şeklin ışığını parlaklık konturundan geçirir. Yalnızca kenarlar formvis\'in kendi yoludur: kontur, kenarlar boyunca vurguyu ve gölgeyi biçimlendirir.',
 };
