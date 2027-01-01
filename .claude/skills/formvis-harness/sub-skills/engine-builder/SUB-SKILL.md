@@ -21,7 +21,8 @@ The engine is the only code that changes a document. It has no DOM access and ca
 | `paint-ops.ts` | `PaintHost` operations: `fill`, gradient drag, `flipLayers`, `nudge`, `growLayer` |
 | `image-edit.ts` | `EditHost` operations: `regionEdit`, `applyImageEdit`, `previewImageEdit`, `contentAwareFill` |
 | `transform.ts`, `transform-entry.ts`, `transform-commit.ts`, `pixel-move.ts` | Handles, entry and commit of transforms and floating selections |
-| `renderer.ts`, `blend.ts`, `compose-float.ts` | Blend modes, masks, clipping, adjustments; the float compositor |
+| `renderer.ts`, `blend.ts`, `compose-float.ts` | Blend modes, masks, clipping, adjustments, layer styles; the float compositor |
+| `bevel-light.ts` | Bevel & Emboss's Whole surface lighting, fitted to a reference picture (numbers in `frontend/HASHOUT_LOG.md`, _v2.19.0); formvis's own Edges only bevel stays in `renderer.ts` and must not change |
 | `deep.ts`, `derive.ts`, `lab.ts`, `colour-lut.ts` | 16 and 32 bit pixels, deriving channels, Lab, colour tables |
 | `tiled.ts` | `TiledRaster` (`TILE` 2048), giant layers kept as tiles |
 | `document-size.ts` | Image Size, Canvas Size, crop |

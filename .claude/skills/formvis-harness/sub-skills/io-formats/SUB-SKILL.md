@@ -58,7 +58,8 @@ A project is `manifest.json` plus `images/`. formvis writes `com.nodemode.formvi
 3. A breaking change bumps `FORMAT_VERSION` and the accepted range in `SUPPORTED`; keep reading every older version.
 4. Update `.docs/wiki/Project-Format.md` and add round-trip cases to the sidecar `TEST_PLAN.md`.
 5. PSD work: test with layers, folders, masks, clipping, opacity, blend modes, visibility, live adjustment and fill layers and paths; what a PSD cannot hold is reported in the `notes` array the reader and writer return, never dropped silently.
-6. Depth and ink are never dropped quietly: if a format cannot hold 16 bit, float or CMYK, say so in a notice or a disabled menu entry.
+6. What only formvis knows about a PSD layer goes in a tagged block of its own (`frontend/src/io/psd-own.ts`: `fvSF` smart filters, `fvAJ` an adjustment, `fvCA` looks per layer comp, `fvBV` a bevel with Edges only lighting), which other readers skip. A PSD bevel without `fvBV` opens with Whole surface lighting.
+7. Depth and ink are never dropped quietly: if a format cannot hold 16 bit, float or CMYK, say so in a notice or a disabled menu entry.
 
 ## Facts that bite
 

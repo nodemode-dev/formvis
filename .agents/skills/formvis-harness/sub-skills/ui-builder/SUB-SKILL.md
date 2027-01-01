@@ -32,6 +32,7 @@ Render once, then patch. Never clear and refill a live container.
 - Every angle is `angleRow` or `angleControl` (`frontend/src/ui/panels/controls.ts`): a wheel with its number beside it; `isAngleParam(key, label)` picks it in spec-built rows.
 - A range (Levels, Threshold, Limit to, Blend If, depth limits) is `rangeRow` or `rangeControl`: one gradient bar (`ramp`) with handles beneath, pairs that Alt splits, `mid` for a dependent handle.
 - Every gradient is edited with `GradientStrip` (`frontend/src/ui/panels/gradient-strip.ts`): colour stops below the bar, opacity stops above, midpoints, Color, Opacity, Location. `modelOf` reads stops with alpha, `stopsOf` writes them with midpoints, `plainStops` bakes midpoints for renderers without them.
+- A number is a plain `input type="number"` with `min`, `max` and `step`; `frontend/src/ui/number-fields.ts` gives every one its arrows, typed arithmetic, label drag and pop-up slider by listening on the document. Focus turns the field into a text box, so the browser's own arrows cannot work: do not bring them back, and do not wire a stepper per field. The arrows' width is `SPIN_W` there and `--cv-num-spin` in `dialogs.css`; change both together.
 - Pickers with previews pass `thumb` to `enhanceSelect` (or `selectRow`'s fifth argument): `contourThumb` and `patternThumb` in `frontend/src/ui/panels/thumbs.ts`.
 - Adjustment and fill layers are edited live in Properties (`frontend/src/ui/adjust-props.ts`): the Adjustment editor's `dock()` and `showLayer(id)`; the dialog is only for Image > Adjustments.
 
