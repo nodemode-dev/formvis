@@ -2,6 +2,50 @@
 
 Living log for the frontend side, _v0.1.0. Read the map and the TOC first; entries are anchored by file and symbol, and removed code is quoted in full.
 
+## Bevel & Emboss lights the whole surface, beside formvis's own way · _v2.19.0 (engine/bevel-light.ts new: surfaceReach, surfaceRise, surfaceHeight, surfaceRegion, surfaceSplit; engine/renderer.ts bevelMaps, effects; engine/types.ts BevelEffect.lighting, effectsFromData; engine/style-extras.ts ringWide; ui/panels/layer-style-dialog.ts Lighting; io/psd-own.ts BEVEL_LIGHT_KEY; io/psd.ts fromPsdEffects, readPsdFile, writePsdFile edgeLit; ui/i18n/more/*.ts)
+
+- Kind: feature · logged 2027-01-01, written 2026-12-23 on 2.17.1 and moved onto 2.18.2. The owner set the same bevel (Inner, Smooth, depth 1000, size 5, angle 0, altitude 29, Ring, black type) in formvis and in another editor and got two pictures: there a grey face with black edges and bright corners, here black type with a few glints. He wants both ways.
+- Cause: the order of two steps. formvis splits the light into highlight and shadow against the flat face's own light and then puts each through the gloss contour, so a flat face (0 in both) is never touched. A .psd's bevel puts the light itself through the contour first and splits after, so the flat face moves too: at altitude 29 its light is 0.485, the ring there is nearly 1, and the face takes the full highlight (75% white on black, 191; the screenshot reads 188).
+- `BevelEffect.lighting` `'surface'` is that way; absent is formvis's own, whose code path is untouched. `surfaceSplit` holds the light's contour as a 1,024-step table. `surfaceRegion` keeps the light on the shape, or on the band `reach` wide round it for Outer, both for the embosses, because the flat ground is lit too. Soften blurs before that mask is laid on, so a lit face does not fade at its edge.
+- The slope was fitted to the owner's screenshot (166.67%, pixels read along a stem, a bar and a 46 degree diagonal). The best simple form is a Gaussian of half the size cut off at the size, 0.8 of the size high at 100% depth: 6.0, 6.3 and 2.9 levels RMS out of 255 on the three edges, antialiasing included. formvis's own blur and height under the same light miss the first two by 84. `surfaceHeight` runs it directly up to a reach of 10 px and past that through the three box blurs with their tail cut (`TAIL`), where the slope at the edge is about 6% lower.
+- The other editor's Ring is a sine arch; formvis's is that squared, narrower. With the narrow one the diagonals came out black where the screenshot has a grey band. `ringWide` is the arch, a preset of its own; `ring` is unchanged. Choosing Whole surface moves `ring` to `ringWide`, and Edges only moves it back.
+- PSD: a bevel read from a .psd gets `lighting: 'surface'`. writePsdFile marks a layer lit formvis's way with a block of its own, `fvBV`, so it comes back as it was. A .psd written by formvis before this version has no mark and opens with Whole surface.
+- Not calibrated: the chisel techniques under Whole surface (a chisel climbs its size at 100% depth, by geometry) and any size or depth other than the screenshot's. Not done: .asl files, whose reader has never read a gloss contour; their bevels stay Edges Only.
+- Verified on this version in Chromium: 72 combinations of style, technique, contour and size give the same pixels as 2.18.2 under Edges only, and the same pixels as the 2.17.1 build of this work under Whole surface, by hash; .psd round trip of both kinds and of a file without the mark; Lighting switched with the processor slowed 4 times and a slow network, no row rebuilt.
+
+```text
+engine/renderer.ts bevelMaps:
+    const size = Math.max(0.5, bv.size * scale), H = bv.technique ? chiselHeight(A, w, h, bv, size) : blur(A, Math.max(1, Math.round(size / 2)));
+    lz = Math.sin(ph), steep = (bv.depth / 100) * size * 2;
+        const region = bv.style === 'inner' || bv.style === 'stroke' ? inside : bv.style === 'outer' ? 1 - inside : 1;
+    const soft = Math.round(bv.soften * scale);
+    if (soft > 0) { hiMap = blur(hiMap, soft); shMap = blur(shMap, soft); }
+engine/renderer.ts effects:
+        applyContour(hi.data, bv.gloss);
+        applyContour(sh.data, bv.gloss);
+```
+
+## The arrows on number fields step them · _v2.19.0 (ui/number-fields.ts stepped, stepField, SPIN_W, spinAt, installNumberFields press, over; styles/dialogs.css input[type="number"], data-spin, data-spin-over, .cv-pick-row)
+
+- Kind: fix · logged 2027-01-01, written 2026-12-23 on 2.17.1 and moved onto 2.18.2. A click on a field's arrow opened the pop-up slider and left the value alone.
+- Cause: focusing a number field turns it into a text box, for typed arithmetic. The browser focuses the field before its arrow acts, and the change of type takes the arrows away in the middle of the press.
+- Now the arrows are formvis's own, two gradients in the theme's colours at the field's end, the same focused or not, and the browser's are off. A press there is caught before focus: it steps, waits 400 ms, then steps every 60 ms until released; Shift steps ten. It never focuses the field, so no slider opens, and typing left in another field is committed first. A finger still opens the field.
+- `stepped` serves the arrow keys too: a value between two steps goes to the next one that way (12.5 up is 13; it was 14).
+- The pop-up slider stays closed for a number beside an angle wheel (`.cv-angle-ctl`): it lay over the Layer Style list and did what the wheel does.
+- The vector editor (2.18.0) is under the same listeners, so its options get the arrows. Its color picker's fields (`.cv-pick-row`) are 31 px wide and show none by design: the arrows cut 100 to 10 there, so those fields are left out in both places.
+- The same file, with the same fault, is in formfabric, formCAD, formrig, formmorpheus and formsubstrate (looked at on their main, 2026-12-23).
+
+```text
+ui/number-fields.ts keydown:
+      const { step } = limits(f), now = parse(f) ?? Number(originals.get(f) ?? 0);
+      put(f, (Number.isFinite(now) ? now : 0) + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1), ['input', 'change'], true, true);
+      originals.set(f, f.value);
+      f.select();
+      paintPop(f);
+ui/number-fields.ts showPop:
+  if (lo === null || hi === null || hi <= lo || f.closest('[data-nopop]') || f.parentElement?.querySelector('input[type="range"]')) return;
+```
+
 ## An edit shows on a graphics card at once · _v2.18.1 (engine/image-edit.ts regionEdit)
 
 - Kind: fix · logged 2026-12-29. Issue 71, a tablet on Android 17: after Liquify or Blur > Average the canvas stayed as it was, and Undo and Redo made the result appear. The same on every system whose canvas a graphics card draws.

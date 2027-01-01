@@ -31,6 +31,7 @@ Each layer has a blend mode (27 of them), opacity and fill, a layer mask and a v
 
 - **Layer > New:** Layer..., Layer via Copy (Ctrl+J), Layer via Cut (Shift+Ctrl+J), Layer from Background..., Group from Layers..., Artboard..., Frame from Layers.
 - **Layer > Layer Style:** Blending Options and each effect (Drop Shadow, Inner Shadow, Outer and Inner Glow, Bevel and Emboss, Satin, Color, Gradient and Pattern Overlay, Stroke), Global Light, Create Layers, Hide All Effects, Scale Effects.
+- **Bevel and Emboss > Lighting:** Edges only shades the slopes and leaves a flat face as it is. Whole surface puts the light on the entire shape through the Gloss Contour, its flat face too, the way .psd files are drawn; Ring - Wide is the arch those files call Ring.
 - **Layer > Layer Mask:** Reveal All, Hide All, Reveal Selection, Hide Selection, From Transparency, Delete, Apply, Invert. Layer > Vector Mask does the same from a path. Layer > Mask All Objects adds a masked folder per object it finds.
 - **Layer > Arrange** (Bring to Front, Bring Forward, Send Backward, Send to Back, Reverse), **Align** and **Distribute** (on the selected layers), **Combine Shapes**, **Flip**.
 - **Merge, Merge Visible, Stamp Visible** (Alt+Shift+Ctrl+E), **Flatten Image**.

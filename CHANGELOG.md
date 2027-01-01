@@ -4,6 +4,23 @@ Versions follow `v*.*.*` with dots. Dates are UTC. From 1.50.1 the last number r
 
 The app was renamed formvis at 1.50.5; its projects were `.fmv` until 1.87.0 and are `.fvd` since. The entries below read with the new name throughout; the git history keeps the former one.
 
+## 2.19.0 · 2027-01-01
+
+### Added
+
+- Layer Style > Bevel & Emboss has Lighting. Edges only is formvis's own bevel, unchanged and still the default. Whole surface lights the entire shape through the gloss contour, its flat face too, the way .psd files are drawn: with a ring contour a black letter gets a bright face, dark edges and bright corners.
+- The Ring - Wide contour, the arch .psd files call Ring. Choosing Whole surface changes Ring to it, and Edges only changes it back.
+
+### Changed
+
+- A PSD's bevels open with Whole surface lighting, as they were drawn. A PSD saved by this version keeps the lighting each bevel had; one that an earlier formvis saved opens with Whole surface, and Lighting > Edges only brings its look back.
+- An angle's number no longer opens a slider beside the dialog; its wheel is next to it.
+
+### Fixed
+
+- The arrows on number fields work, also in the vector editor: a click steps the value, holding goes on stepping, Shift steps ten at a time, and they stay in place while you type. Before, a click on one opened a slider and changed nothing.
+- An arrow key on a value between two steps goes to the next step, not past it.
+
 ## 2.18.2 · 2026-12-29
 
 A small release for Android. On macOS, Windows and Linux nothing changes.

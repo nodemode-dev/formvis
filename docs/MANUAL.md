@@ -64,6 +64,8 @@ ask it questions.
   zoomed in its edges stop just inside the window. Preferences > Interface > Keep View on Canvas turns this off, and
   Canvas Overscroll then sets how far past the edge the view may go. Preferences > Tools > When Changing Tools can drop the selection
   whenever a tool other than a selection tool is chosen; Keep the Selection is the default.
+- The arrows at the end of a number field step its value; hold one to go on stepping, and hold Shift for ten steps at a
+  time. The arrow keys do the same while you type in the field.
 - The task bar under the canvas (Generate, Select Subject and the rest) starts pinned at the bottom centre. Drag its
   grip to pin it elsewhere; in its ••• menu, Pin Task Bar off lets it follow the selection, and Reset Task Bar Position
   pins it at the bottom centre again.
@@ -159,7 +161,10 @@ ask it questions.
   is one, and painting it paints the mask; Layer > Rasterize > Rasterize Fill Content turns it into pixels.
 - Layer > Layer Style shows the Layer Style dialog at Blending Options or at any effect, turning that effect on. Bevel
   and Emboss is Smooth, Chisel Hard or Chisel Soft; inner, outer, emboss, pillow or on the layer's stroke (Stroke
-  Emboss); with a Contour shaping its profile and a Texture pressing a pattern into it. Global Light sets the light
+  Emboss); with a Contour shaping its profile and a Texture pressing a pattern into it. Its Lighting is Edges only,
+  formvis's own, which shades the slopes and leaves a flat face as it is, or Whole surface, which puts the light on the
+  entire shape through the Gloss Contour, its flat face too, the way .psd files are drawn. A bevel that comes from a
+  .psd has Whole surface; the contour those files call Ring is Ring - Wide here. Global Light sets the light
   that effects using it share; Create Layers turns a style into layers of their own that look the same; Hide All
   Effects hides every style until Show All Effects; Scale Effects scales a style's sizes and distances.
 - Tools and commands work on every kind of layer they can: painting an adjustment layer paints its mask, as does painting a fill
